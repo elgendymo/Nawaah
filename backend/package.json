@@ -8,6 +8,7 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "test": "jest",
+    "lint": "eslint 'src/**/*.{js,jsx,ts,tsx}' --fix",
     "test:security": "npm run test:sast && npm run test:dast",
     "test:sast": "npm run audit && npm run type-check",
     "test:dast": "npm run test:integration:security",
