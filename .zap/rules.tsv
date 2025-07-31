@@ -1,0 +1,33 @@
+# ZAP Security Scan Rules Configuration
+
+# Ignore false positives and expected behaviors
+10010	IGNORE	(Cookie No HttpOnly Flag)	http://localhost:3000	# Development cookies
+10011	IGNORE	(Cookie Without Secure Flag)	http://localhost:3000	# Development environment
+10015	IGNORE	(Incomplete or No Cache-control Header)	http://localhost:3000/static/	# Static assets
+
+# Medium risk rules - fail the build
+40018	FAIL	(SQL Injection)
+40019	FAIL	(SQL Injection - MySQL)
+40020	FAIL	(SQL Injection - Hypersonic SQL)
+40021	FAIL	(SQL Injection - Oracle)
+40022	FAIL	(SQL Injection - PostgreSQL)
+90018	FAIL	(SQL Injection - SQLite)
+
+# High risk rules - fail the build
+40012	FAIL	(Cross Site Scripting (Reflected))
+40014	FAIL	(Cross Site Scripting (Persistent))
+40016	FAIL	(Cross Site Scripting (Persistent) - Prime)
+40017	FAIL	(Cross Site Scripting (Persistent) - Spider)
+
+# Authentication rules
+10101	FAIL	(Insecure Authentication Method)
+10105	FAIL	(Weak Authentication Method)
+
+# Session management
+10112	FAIL	(Session Fixation)
+10202	FAIL	(Absence of Anti-CSRF Tokens)
+
+# Information disclosure
+10056	WARN	(X-Frame-Options Header Not Set)
+10020	WARN	(X-Content-Type-Options Header Missing)
+10021	WARN	(X-XSS-Protection Header Not Set)

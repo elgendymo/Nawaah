@@ -103,6 +103,7 @@ export interface Match {
 }
 
 export interface MatchCandidate {
+  id: string;
   firstName: string;
   age: number;
   city: string;

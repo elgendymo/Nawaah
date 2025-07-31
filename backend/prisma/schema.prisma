@@ -55,7 +55,7 @@ model Profile {
   bio       String?
 
   // Phase 1: Core Filtering (CSP) answers
-  willingToRelocate     String // RelocatePreference enum values: YES, NO, WITHIN_CITY, WITHIN_COUNTRY
+  willingToRelocate    String // RelocatePreference enum values: YES, NO, WITHIN_CITY, WITHIN_COUNTRY
   prayerFrequency      String // PrayerFrequency enum values: FIVE_TIMES_DAILY, REGULARLY, SOMETIMES, RARELY
   hijabView            String // HijabView enum values: OBLIGATORY, RECOMMENDED, PERSONAL_CHOICE, UNIMPORTANT
   educationLevel       String // EducationLevel enum values: HIGH_SCHOOL, BACHELORS, MASTERS, PHD, VOCATIONAL, OTHER

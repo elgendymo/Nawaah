@@ -1,0 +1,48 @@
+# Security Test Configuration
+
+# SAST (Static Application Security Testing) Tools
+rules:
+  # SQL Injection Detection
+  - id: sql-injection
+    patterns:
+      - pattern: $X + "SELECT * FROM " + $Y
+      - pattern: $X + "INSERT INTO " + $Y
+      - pattern: $X + "UPDATE " + $Y
+      - pattern: $X + "DELETE FROM " + $Y
+    message: Potential SQL injection vulnerability
+    severity: ERROR
+    languages: [typescript, javascript]
+
+  # XSS Prevention
+  - id: xss-vulnerability
+    patterns:
+      - pattern: res.send($X)
+      - pattern: res.write($X)
+    message: Potential XSS vulnerability - use proper escaping
+    severity: ERROR
+    languages: [typescript, javascript]
+
+  # Hardcoded Secrets
+  - id: hardcoded-secrets
+    patterns:
+      - pattern-regex: '(password|pwd|secret|key|token)\s*[:=]\s*["\'][^"\']{8,}["\']'
+    message: Hardcoded secret detected
+    severity: ERROR
+    languages: [typescript, javascript]
+    
+  # Insecure Random
+  - id: insecure-random
+    patterns:
+      - pattern: Math.random()
+    message: Use crypto.randomBytes() for security-sensitive operations
+    severity: WARNING
+    languages: [typescript, javascript]
+    
+  # JWT Security
+  - id: jwt-no-secret
+    patterns:
+      - pattern: jwt.sign($PAYLOAD, "")
+      - pattern: jwt.sign($PAYLOAD, null)
+    message: JWT signed without secret
+    severity: ERROR
+    languages: [typescript, javascript]
