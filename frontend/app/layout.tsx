@@ -37,7 +37,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body className={`${inter.className} bg-emerald-50 text-sage-500`}>
         <Header />
         <main className="container mx-auto p-4">{children}</main>

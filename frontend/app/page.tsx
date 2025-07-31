@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiClient } from '@/lib/api';
 import { AuthForm } from '@/components/AuthForm';
-import { Header } from '@/components/Header';
 import { Hero } from '@/components/Hero';
 
 export default function HomePage() {
@@ -58,7 +57,6 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen">
-      <Header />
       <main className="container mx-auto px-4 py-8">
         <Hero />
         <AuthForm />
