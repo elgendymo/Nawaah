@@ -1,0 +1,574 @@
+# 🗄️ Database Schema Documentation
+
+## Overview
+
+The Shajrah Match database is designed with Islamic principles in mind, emphasizing privacy, community structure, and meaningful relationships. The schema supports the core matching algorithm while maintaining data integrity and performance.
+
+## Database Technology
+
+- **Development**: SQLite with Prisma ORM
+- **Production Recommendation**: PostgreSQL with connection pooling
+- **ORM**: Prisma for type-safe database operations
+- **Migrations**: Prisma Migrate for schema evolution
+
+## Core Entities
+
+### User Management
+
+#### Users Table
+```sql
+CREATE TABLE users (
+    id TEXT PRIMARY KEY,
+    email TEXT UNIQUE NOT NULL,
+    role TEXT DEFAULT 'SEEKER' NOT NULL,
+    isActive BOOLEAN DEFAULT true NOT NULL,
+    communityPoolId TEXT,
+    accessCodeId TEXT,
+    createdAt DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updatedAt DATETIME NOT NULL,
+    FOREIGN KEY (communityPoolId) REFERENCES community_pools(id),
+    FOREIGN KEY (accessCodeId) REFERENCES access_codes(id)
+);
+```
+
+**Field Descriptions:**
+- `id`: UUID primary key for user identification
+- `email`: Unique email address (only PII stored)
+- `role`: User role (SEEKER, GUARDIAN, ORGANIZER, ADMIN)
+- `isActive`: Soft delete flag for user accounts
+- `communityPoolId`: Reference to user's community pool
+- `accessCodeId`: Reference to the access code used for registration
+
+#### Profiles Table
+```sql
+CREATE TABLE profiles (
+    id TEXT PRIMARY KEY,
+    userId TEXT UNIQUE NOT NULL,
+    firstName TEXT NOT NULL,
+    lastName TEXT NOT NULL,
+    age INTEGER NOT NULL,
+    gender TEXT NOT NULL,
+    city TEXT NOT NULL,
+    bio TEXT,
+    -- Phase 1: Core Filtering (CSP) Fields
+    willingToRelocate TEXT NOT NULL,
+    prayerFrequency TEXT NOT NULL,
+    hijabView TEXT NOT NULL,
+    educationLevel TEXT NOT NULL,
+    smokingView TEXT NOT NULL,
+    hasChildren BOOLEAN NOT NULL,
+    wantsChildren BOOLEAN NOT NULL,
+    -- Phase 2: Value Rankings (MCDM) Fields
+    deenRank INTEGER NOT NULL,
+    familyRank INTEGER NOT NULL,
+    careerRank INTEGER NOT NULL,
+    financialStabilityRank INTEGER NOT NULL,
+    lifestyleRank INTEGER NOT NULL,
+    -- Completion Status
+    isComplete BOOLEAN DEFAULT false NOT NULL,
+    completedAt DATETIME,
+    createdAt DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updatedAt DATETIME NOT NULL,
+    FOREIGN KEY (userId) REFERENCES users(id) ON DELETE CASCADE
+);
+```
+
+**Enum Values:**
+```typescript
+// Gender options
+gender: 'MALE' | 'FEMALE'
+
+// Relocation preferences
+willingToRelocate: 'YES' | 'NO' | 'WITHIN_CITY' | 'WITHIN_COUNTRY'
+
+// Prayer frequency levels
+prayerFrequency: 'FIVE_TIMES_DAILY' | 'REGULARLY' | 'SOMETIMES' | 'RARELY'
+
+// Hijab viewpoints
+hijabView: 'OBLIGATORY' | 'RECOMMENDED' | 'PERSONAL_CHOICE' | 'UNIMPORTANT'
+
+// Education levels
+educationLevel: 'HIGH_SCHOOL' | 'BACHELORS' | 'MASTERS' | 'PHD' | 'VOCATIONAL' | 'OTHER'
+
+// Smoking preferences
+smokingView: 'NEVER' | 'SOCIALLY' | 'REGULARLY' | 'NO_PREFERENCE'
+```
+
+### Community Management
+
+#### Community Pools Table
+```sql
+CREATE TABLE community_pools (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT,
+    location TEXT NOT NULL,
+    isActive BOOLEAN DEFAULT true NOT NULL,
+    organizerName TEXT NOT NULL,
+    organizerEmail TEXT NOT NULL,
+    createdAt DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updatedAt DATETIME NOT NULL
+);
+```
+
+#### Access Codes Table
+```sql
+CREATE TABLE access_codes (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    isUsed BOOLEAN DEFAULT false NOT NULL,
+    communityPoolId TEXT,
+    createdAt DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    usedAt DATETIME,
+    FOREIGN KEY (communityPoolId) REFERENCES community_pools(id)
+);
+```
+
+### Matching System
+
+#### Matches Table
+```sql
+CREATE TABLE matches (
+    id TEXT PRIMARY KEY,
+    seekerId TEXT NOT NULL,
+    candidateId TEXT NOT NULL,
+    communityPoolId TEXT NOT NULL,
+    status TEXT DEFAULT 'PENDING_REVIEW' NOT NULL,
+    compatibilityScore REAL NOT NULL,
+    matchRound INTEGER DEFAULT 1 NOT NULL,
+    createdAt DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updatedAt DATETIME NOT NULL,
+    FOREIGN KEY (seekerId) REFERENCES users(id),
+    FOREIGN KEY (candidateId) REFERENCES users(id),
+    FOREIGN KEY (communityPoolId) REFERENCES community_pools(id)
+);
+```
+
+**Match Status Values:**
+```typescript
+status: 'PENDING_REVIEW' | 'INTEREST_SHOWN' | 'MUTUAL_INTEREST' | 'DECLINED' | 'EXPIRED'
+```
+
+#### Match Decisions Table
+```sql
+CREATE TABLE match_decisions (
+    id TEXT PRIMARY KEY,
+    matchId TEXT NOT NULL,
+    userId TEXT NOT NULL,
+    decision TEXT NOT NULL,
+    notes TEXT,
+    createdAt DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    FOREIGN KEY (matchId) REFERENCES matches(id) ON DELETE CASCADE,
+    FOREIGN KEY (userId) REFERENCES users(id),
+    UNIQUE(matchId, userId)
+);
+```
+
+**Decision Types:**
+```typescript
+decision: 'INTERESTED' | 'DECLINED' | 'MAYBE'
+```
+
+## Relationships & Constraints
+
+### Entity Relationship Diagram
+
+```mermaid
+erDiagram
+    User ||--o| Profile : "has one"
+    User }|--|| CommunityPool : "belongs to"
+    User ||--o{ Match : "seeker (female only)"
+    User ||--o{ Match : "candidate (male only)"
+    User ||--o{ MatchDecision : "makes"
+    CommunityPool ||--o{ AccessCode : "generates"
+    CommunityPool ||--o{ Match : "contains"
+    Match ||--o{ MatchDecision : "receives"
+    AccessCode ||--o| User : "used by"
+    
+    User {
+        string id PK
+        string email UK
+        string role
+        boolean isActive
+        string communityPoolId FK
+        string accessCodeId FK
+        datetime createdAt
+        datetime updatedAt
+    }
+    
+    Profile {
+        string id PK
+        string userId FK "UNIQUE"
+        string firstName
+        string lastName
+        int age "18-65"
+        string gender
+        string city
+        string bio "OPTIONAL"
+        string willingToRelocate
+        string prayerFrequency
+        string hijabView
+        string educationLevel
+        string smokingView
+        boolean hasChildren
+        boolean wantsChildren
+        int deenRank "1-5"
+        int familyRank "1-5"
+        int careerRank "1-5"
+        int financialStabilityRank "1-5"
+        int lifestyleRank "1-5"
+        boolean isComplete
+        datetime completedAt "NULLABLE"
+        datetime createdAt
+        datetime updatedAt
+    }
+    
+    CommunityPool {
+        string id PK
+        string name
+        string description "OPTIONAL"
+        string location
+        boolean isActive
+        string organizerName
+        string organizerEmail
+        datetime createdAt
+        datetime updatedAt
+    }
+    
+    Match {
+        string id PK
+        string seekerId FK
+        string candidateId FK
+        string communityPoolId FK
+        string status
+        float compatibilityScore "0.0-20.0"
+        int matchRound "DEFAULT 1"
+        datetime createdAt
+        datetime updatedAt
+    }
+    
+    MatchDecision {
+        string id PK
+        string matchId FK
+        string userId FK
+        string decision
+        string notes "OPTIONAL"
+        datetime createdAt
+    }
+    
+    AccessCode {
+        string id PK
+        string code UK
+        boolean isUsed
+        string communityPoolId FK "OPTIONAL"
+        datetime createdAt
+        datetime usedAt "NULLABLE"
+    }
+```
+
+### Key Constraints & Rules
+
+1. **User-Profile Relationship**
+   - One user can have only one profile
+   - Profile is deleted when user is deleted (CASCADE)
+   - Profile must be complete to participate in matching
+
+2. **Community Pool Membership**
+   - Each user belongs to exactly one community pool
+   - Users can only match within their community pool
+   - Access codes are tied to specific community pools
+
+3. **Matching Rules**
+   - Only female users can be seekers (receive matches)
+   - Only male users can be candidates (be matched)
+   - Users cannot match with themselves
+   - No duplicate matches within the same round
+
+4. **Value Rankings Constraint**
+   - All five values must have unique ranks (1-5)
+   - Rankings are mandatory for profile completion
+
+## Indexing Strategy
+
+### Primary Indexes
+
+```sql
+-- Automatic indexes on primary keys and unique constraints
+CREATE UNIQUE INDEX idx_users_email ON users(email);
+CREATE UNIQUE INDEX idx_profiles_userId ON profiles(userId);
+CREATE UNIQUE INDEX idx_access_codes_code ON access_codes(code);
+CREATE UNIQUE INDEX idx_match_decisions_match_user ON match_decisions(matchId, userId);
+```
+
+### Performance Indexes
+
+```sql
+-- Matching algorithm optimization
+CREATE INDEX idx_users_community_active ON users(communityPoolId, isActive);
+CREATE INDEX idx_profiles_gender_complete ON profiles(gender, isComplete);
+CREATE INDEX idx_matches_seeker_status ON matches(seekerId, status);
+CREATE INDEX idx_matches_community_created ON matches(communityPoolId, createdAt);
+
+-- Query optimization
+CREATE INDEX idx_profiles_age ON profiles(age);
+CREATE INDEX idx_profiles_city ON profiles(city);
+CREATE INDEX idx_matches_compatibility ON matches(compatibilityScore);
+CREATE INDEX idx_access_codes_used ON access_codes(isUsed);
+```
+
+## Data Validation Rules
+
+### Profile Validation
+
+```typescript
+const ProfileValidation = {
+  age: {
+    min: 18,
+    max: 65,
+    message: "Age must be between 18 and 65"
+  },
+  valueRanks: {
+    unique: true,
+    range: [1, 5],
+    message: "All values must have unique ranks from 1 to 5"
+  },
+  gender: {
+    required: true,
+    enum: ['MALE', 'FEMALE'],
+    message: "Gender is required"
+  },
+  bio: {
+    maxLength: 500,
+    message: "Bio cannot exceed 500 characters"
+  }
+};
+```
+
+### Match Validation
+
+```typescript
+const MatchValidation = {
+  genderRule: "seekerId must be female, candidateId must be male",
+  communityRule: "Both users must belong to the same community pool",
+  completionRule: "Both users must have completed profiles",
+  duplicateRule: "No duplicate matches in the same round",
+  cooldownRule: "Seeker must not be in cooldown period"
+};
+```
+
+## Data Privacy & Security
+
+### PII (Personally Identifiable Information)
+
+**Stored PII:**
+- Email address (for authentication only)
+- First name and last name
+- Age and city (for matching purposes)
+
+**NOT Stored:**
+- Phone numbers
+- Full addresses
+- Government ID numbers
+- Photos/images
+- Financial information
+
+### Data Access Patterns
+
+```typescript
+// Users can only access their own data
+const getUserProfile = async (requestUserId: string, profileUserId: string) => {
+  if (requestUserId !== profileUserId && !isAdmin(requestUserId)) {
+    throw new Error('Unauthorized access');
+  }
+  // ... fetch profile
+};
+
+// Organizers can only see basic member info
+const getPoolMembers = async (organizerId: string, poolId: string) => {
+  // Return only: id, firstName, age, gender, isComplete, joinedDate
+  // Hide: email, bio, detailed preferences, rankings
+};
+```
+
+## Query Patterns & Optimization
+
+### Common Queries
+
+#### 1. Matching Algorithm Queries
+
+```sql
+-- Get eligible female seekers in a community
+SELECT u.id, u.email, p.*
+FROM users u
+JOIN profiles p ON u.id = p.userId
+WHERE u.communityPoolId = ?
+  AND u.isActive = true
+  AND p.isComplete = true
+  AND p.gender = 'FEMALE'
+  AND u.id NOT IN (
+    SELECT seekerId FROM matches 
+    WHERE createdAt > datetime('now', '-7 days')
+  );
+
+-- Get male candidates for CSP filtering
+SELECT u.id, p.*
+FROM users u
+JOIN profiles p ON u.id = p.userId
+WHERE u.communityPoolId = ?
+  AND u.isActive = true
+  AND p.isComplete = true
+  AND p.gender = 'MALE'
+  AND u.id NOT IN (
+    SELECT candidateId FROM matches 
+    WHERE seekerId = ? 
+    AND status IN ('DECLINED', 'INTEREST_SHOWN')
+  );
+```
+
+#### 2. Dashboard Queries
+
+```sql
+-- Get user's pending matches
+SELECT m.*, 
+       p.firstName, p.age, p.city, p.educationLevel, p.bio,
+       p.deenRank, p.familyRank, p.careerRank, 
+       p.financialStabilityRank, p.lifestyleRank
+FROM matches m
+JOIN users u ON m.candidateId = u.id
+JOIN profiles p ON u.id = p.userId
+WHERE m.seekerId = ?
+  AND m.status = 'PENDING_REVIEW'
+ORDER BY m.compatibilityScore ASC;
+
+-- Get match history
+SELECT m.*, p.firstName, p.age, md.decision
+FROM matches m
+JOIN users u ON m.candidateId = u.id
+JOIN profiles p ON u.id = p.userId
+LEFT JOIN match_decisions md ON m.id = md.matchId AND md.userId = ?
+WHERE m.seekerId = ?
+  AND m.status != 'PENDING_REVIEW'
+ORDER BY m.createdAt DESC;
+```
+
+### Performance Considerations
+
+1. **Connection Pooling**
+   ```typescript
+   // Production recommendation
+   const prisma = new PrismaClient({
+     datasources: {
+       db: {
+         url: process.env.DATABASE_URL,
+       },
+     },
+     log: ['query', 'error'],
+   });
+   ```
+
+2. **Query Optimization**
+   - Use SELECT only required fields
+   - Implement pagination for large result sets
+   - Cache frequently accessed data
+   - Use database transactions for data consistency
+
+3. **Batch Operations**
+   ```typescript
+   // Create multiple matches efficiently
+   await prisma.match.createMany({
+     data: matches.map(match => ({
+       seekerId: seekerId,
+       candidateId: match.candidateId,
+       communityPoolId: communityPoolId,
+       compatibilityScore: match.score,
+       status: 'PENDING_REVIEW'
+     }))
+   });
+   ```
+
+## Database Migrations
+
+### Migration Strategy
+
+```typescript
+// Example migration for adding new field
+-- CreateIndex
+CREATE INDEX "idx_profiles_willing_to_relocate" ON "profiles"("willingToRelocate");
+
+-- AddColumn
+ALTER TABLE "profiles" ADD COLUMN "religiousLevel" TEXT;
+
+-- UpdateData
+UPDATE "profiles" SET "religiousLevel" = 'PRACTICING' WHERE "prayerFrequency" = 'FIVE_TIMES_DAILY';
+```
+
+### Migration Best Practices
+
+1. **Backward Compatibility**
+   - Add new columns as nullable first
+   - Populate data before making required
+   - Use default values for new columns
+
+2. **Performance Considerations**
+   - Create indexes during low-traffic periods
+   - Test migrations on production-like data
+   - Monitor query performance after migrations
+
+3. **Data Integrity**
+   - Use transactions for complex migrations
+   - Backup database before major changes
+   - Validate data consistency after migrations
+
+## Backup & Recovery
+
+### Backup Strategy
+
+```bash
+# SQLite backup (development)
+sqlite3 dev.db ".backup backup_$(date +%Y%m%d_%H%M%S).db"
+
+# PostgreSQL backup (production)
+pg_dump -h hostname -U username -d database_name -f backup_$(date +%Y%m%d_%H%M%S).sql
+```
+
+### Data Retention Policies
+
+1. **User Data**: Retain until account deletion request
+2. **Match History**: Retain for 1 year for analytics
+3. **Access Codes**: Retain indefinitely for audit purposes
+4. **Application Logs**: Retain for 90 days
+5. **Audit Logs**: Retain for 7 years for compliance
+
+## Monitoring & Analytics
+
+### Key Metrics to Track
+
+```sql
+-- User engagement metrics
+SELECT 
+  COUNT(*) as total_users,
+  COUNT(CASE WHEN isActive = true THEN 1 END) as active_users,
+  COUNT(CASE WHEN createdAt > datetime('now', '-30 days') THEN 1 END) as new_users_30d
+FROM users;
+
+-- Profile completion rates
+SELECT 
+  COUNT(*) as total_profiles,
+  COUNT(CASE WHEN isComplete = true THEN 1 END) as completed_profiles,
+  ROUND(COUNT(CASE WHEN isComplete = true THEN 1 END) * 100.0 / COUNT(*), 2) as completion_rate
+FROM profiles;
+
+-- Matching success rates
+SELECT 
+  COUNT(*) as total_matches,
+  COUNT(CASE WHEN status = 'INTEREST_SHOWN' THEN 1 END) as interest_matches,
+  ROUND(COUNT(CASE WHEN status = 'INTEREST_SHOWN' THEN 1 END) * 100.0 / COUNT(*), 2) as interest_rate
+FROM matches;
+```
+
+### Database Health Monitoring
+
+1. **Query Performance**: Monitor slow queries and optimize
+2. **Connection Usage**: Track connection pool utilization
+3. **Storage Growth**: Monitor database size and plan scaling
+4. **Index Usage**: Ensure indexes are being utilized effectively

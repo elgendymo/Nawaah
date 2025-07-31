@@ -1,0 +1,88 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Amiri:wght@400;700&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+
+  body {
+    @apply bg-gradient-to-br from-emerald-50 via-white to-sage-50 text-gray-900;
+    min-height: 100vh;
+  }
+
+  /* Islamic geometric patterns background */
+  .islamic-pattern {
+    background-image:
+      radial-gradient(circle at 25% 25%, rgba(16, 185, 129, 0.05) 0%, transparent 50%),
+      radial-gradient(circle at 75% 75%, rgba(245, 158, 11, 0.05) 0%, transparent 50%);
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-3 px-6 rounded-xl transition-all duration-200 shadow-soft hover:shadow-glow;
+  }
+
+  .btn-secondary {
+    @apply bg-white hover:bg-gray-50 text-emerald-600 font-medium py-3 px-6 rounded-xl border-2 border-emerald-600 transition-all duration-200 shadow-soft;
+  }
+
+  .btn-outline {
+    @apply bg-transparent hover:bg-emerald-50 text-emerald-600 font-medium py-2 px-4 rounded-lg border border-emerald-300 hover:border-emerald-400 transition-all duration-200;
+  }
+
+  .card {
+    @apply bg-white rounded-2xl shadow-soft border border-gray-100 p-6;
+  }
+
+  .input-field {
+    @apply w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors duration-200 bg-white;
+  }
+
+  .select-field {
+    @apply w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors duration-200 bg-white appearance-none;
+  }
+
+  .progress-bar {
+    @apply w-full bg-gray-200 rounded-full h-2;
+  }
+
+  .progress-fill {
+    @apply bg-gradient-to-r from-emerald-500 to-emerald-600 h-2 rounded-full transition-all duration-300;
+  }
+
+  .islamic-divider {
+    @apply relative flex items-center justify-center my-8;
+  }
+
+  .islamic-divider::before {
+    content: '';
+    @apply absolute left-0 top-1/2 w-full h-px bg-gradient-to-r from-transparent via-emerald-200 to-transparent;
+  }
+
+  .islamic-divider-text {
+    @apply bg-white px-4 text-emerald-600 font-medium relative z-10;
+  }
+}
+
+@layer utilities {
+  .text-gradient {
+    @apply bg-gradient-to-r from-emerald-600 to-emerald-700 bg-clip-text text-transparent;
+  }
+
+  .animate-float {
+    animation: float 3s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-10px); }
+  }
+
+  .glass-effect {
+    @apply bg-white/80 backdrop-blur-sm border border-white/20;
+  }
+}

@@ -1,0 +1,85 @@
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+import dotenv from 'dotenv';
+import { PrismaClient } from '@prisma/client';
+import cron from 'node-cron';
+
+// Import routes
+import authRoutes from './routes/auth';
+import profileRoutes from './routes/profile';
+import matchRoutes from './routes/match';
+import communityRoutes from './routes/community';
+
+// Import services
+import { MatchingEngine } from './services/MatchingEngine';
+import { logger } from './utils/logger';
+
+dotenv.config();
+
+const app = express();
+const PORT = process.env.PORT || 3001;
+const prisma = new PrismaClient();
+
+// Middleware
+app.use(helmet());
+app.use(cors({
+  origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+  credentials: true
+}));
+
+// Rate limiting
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100 // limit each IP to 100 requests per windowMs
+});
+app.use('/api', limiter);
+
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Health check
+app.get('/health', (req, res) => {
+  res.json({ status: 'OK', timestamp: new Date().toISOString() });
+});
+
+// API Routes
+app.use('/api/auth', authRoutes);
+app.use('/api/profile', profileRoutes);
+app.use('/api/matches', matchRoutes);
+app.use('/api/community', communityRoutes);
+
+// Error handling middleware
+app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  logger.error('Unhandled error:', err);
+  res.status(500).json({
+    error: 'Internal server error',
+    message: process.env.NODE_ENV === 'development' ? err.message : 'Something went wrong'
+  });
+});
+
+// Matching engine cron job - runs every Sunday at 9 AM
+cron.schedule('0 9 * * 0', async () => {
+  logger.info('Starting weekly matching process...');
+  try {
+    const matchingEngine = new MatchingEngine(prisma);
+    await matchingEngine.runWeeklyMatching();
+    logger.info('Weekly matching process completed successfully');
+  } catch (error) {
+    logger.error('Error in weekly matching process:', error);
+  }
+});
+
+// Graceful shutdown
+process.on('SIGTERM', async () => {
+  logger.info('Received SIGTERM, shutting down gracefully...');
+  await prisma.$disconnect();
+  process.exit(0);
+});
+
+app.listen(PORT, () => {
+  logger.info(`Server running on port ${PORT}`);
+});
+
+export { prisma };

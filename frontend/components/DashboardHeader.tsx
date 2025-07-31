@@ -1,0 +1,106 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { apiClient } from '@/lib/api';
+import { Leaf, LogOut, User, Settings } from 'lucide-react';
+
+export function DashboardHeader() {
+  const [communityPool, setCommunityPool] = useState('');
+  const [userName, setUserName] = useState('');
+  const [showMenu, setShowMenu] = useState(false);
+  const router = useRouter();
+
+  useEffect(() => {
+    const loadUserData = async () => {
+      try {
+        const [poolData, profileStatus] = await Promise.all([
+          apiClient.getCommunityPool(),
+          apiClient.getProfileStatus()
+        ]);
+        setCommunityPool(poolData.name);
+        setUserName(profileStatus.name || 'User');
+      } catch (err) {
+        console.error('Failed to load user data');
+      }
+    };
+    loadUserData();
+  }, []);
+
+  const handleLogout = () => {
+    apiClient.logout();
+  };
+
+  return (
+    <header className="bg-white/80 backdrop-blur-sm border-b border-emerald-100 sticky top-0 z-50">
+      <div className="container mx-auto px-4 py-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-4">
+            <div className="flex items-center space-x-3">
+              <div className="bg-emerald-600 p-2 rounded-xl">
+                <Leaf className="h-6 w-6 text-white" />
+              </div>
+              <div>
+                <h1 className="text-xl font-bold text-gradient">Shajrah Match</h1>
+                {communityPool && (
+                  <p className="text-sm text-emerald-600">{communityPool}</p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center space-x-4">
+            <div className="hidden md:block text-right">
+              <p className="text-sm font-medium text-gray-900">Welcome back</p>
+              <p className="text-sm text-gray-600">{userName}</p>
+            </div>
+
+            {/* User Menu */}
+            <div className="relative">
+              <button
+                onClick={() => setShowMenu(!showMenu)}
+                className="flex items-center space-x-2 bg-emerald-50 hover:bg-emerald-100 rounded-xl px-3 py-2 transition-colors"
+              >
+                <User className="h-5 w-5 text-emerald-600" />
+                <span className="hidden md:inline text-emerald-700 font-medium">Menu</span>
+              </button>
+
+              {showMenu && (
+                <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-soft border border-gray-100 py-2 z-50">
+                  <button
+                    onClick={() => {
+                      router.push('/profile/edit');
+                      setShowMenu(false);
+                    }}
+                    className="w-full text-left px-4 py-2 text-gray-700 hover:bg-gray-50 flex items-center space-x-2"
+                  >
+                    <Settings className="h-4 w-4" />
+                    <span>Edit Profile</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      router.push('/matches/history');
+                      setShowMenu(false);
+                    }}
+                    className="w-full text-left px-4 py-2 text-gray-700 hover:bg-gray-50 flex items-center space-x-2"
+                  >
+                    <User className="h-4 w-4" />
+                    <span>Match History</span>
+                  </button>
+                  <hr className="my-2" />
+                  <button
+                    onClick={handleLogout}
+                    className="w-full text-left px-4 py-2 text-red-600 hover:bg-red-50 flex items-center space-x-2"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    <span>Logout</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+  );
+}

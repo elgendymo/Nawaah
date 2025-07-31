@@ -1,0 +1,170 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  role      String   @default("SEEKER") // UserRole enum values: SEEKER, GUARDIAN, ORGANIZER, ADMIN
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Profile data
+  profile Profile?
+
+  // Community Pool relationship
+  communityPoolId String?
+  communityPool   CommunityPool? @relation(fields: [communityPoolId], references: [id])
+
+  // Matches where this user is the seeker
+  matchesAsSeeker Match[] @relation("SeekerMatches")
+
+  // Matches where this user is the candidate
+  matchesAsCandidate Match[] @relation("CandidateMatches")
+
+  // Match decisions made by this user
+  matchDecisions MatchDecision[]
+
+  // Access codes used by this user
+  accessCodeUsed AccessCode? @relation(fields: [accessCodeId], references: [id])
+  accessCodeId   String?
+
+  @@map("users")
+}
+
+model Profile {
+  id     String @id @default(uuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Basic info
+  firstName String
+  lastName  String
+  age       Int
+  gender    String // Gender enum values: MALE, FEMALE
+  city      String
+  bio       String?
+
+  // Phase 1: Core Filtering (CSP) answers
+  willingToRelocate     String // RelocatePreference enum values: YES, NO, WITHIN_CITY, WITHIN_COUNTRY
+  prayerFrequency      String // PrayerFrequency enum values: FIVE_TIMES_DAILY, REGULARLY, SOMETIMES, RARELY
+  hijabView            String // HijabView enum values: OBLIGATORY, RECOMMENDED, PERSONAL_CHOICE, UNIMPORTANT
+  educationLevel       String // EducationLevel enum values: HIGH_SCHOOL, BACHELORS, MASTERS, PHD, VOCATIONAL, OTHER
+  smokingView          String // SmokingView enum values: NEVER, SOCIALLY, REGULARLY, NO_PREFERENCE
+  hasChildren          Boolean
+  wantsChildren        Boolean
+
+  // Phase 2: Value rankings (MCDM)
+  deenRank             Int // 1-5 ranking
+  familyRank           Int
+  careerRank           Int
+  financialStabilityRank Int
+  lifestyleRank        Int
+
+  // Profile completion status
+  isComplete   Boolean  @default(false)
+  completedAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("profiles")
+}
+
+model CommunityPool {
+  id          String @id @default(uuid())
+  name        String
+  description String?
+  location    String
+  isActive    Boolean @default(true)
+
+  // Organizer info
+  organizerName  String
+  organizerEmail String
+
+  // Pool members
+  users User[]
+
+  // Matches within this pool
+  matches Match[]
+
+  // Access codes for this pool
+  accessCodes AccessCode[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("community_pools")
+}
+
+model Match {
+  id       String      @id @default(uuid())
+  status   String @default("PENDING_REVIEW") // MatchStatus enum values: PENDING_REVIEW, INTEREST_SHOWN, MUTUAL_INTEREST, DECLINED, EXPIRED
+
+  // The female seeker receiving matches
+  seekerId String
+  seeker   User   @relation("SeekerMatches", fields: [seekerId], references: [id])
+
+  // The male candidates (up to 4)
+  candidateId String
+  candidate   User   @relation("CandidateMatches", fields: [candidateId], references: [id])
+
+  // Community pool context
+  communityPoolId String
+  communityPool   CommunityPool @relation(fields: [communityPoolId], references: [id])
+
+  // Compatibility score (lower = more compatible)
+  compatibilityScore Float
+
+  // Match round info
+  matchRound Int @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Match decisions
+  decisions MatchDecision[]
+
+  @@map("matches")
+}
+
+model MatchDecision {
+  id String @id @default(uuid())
+
+  matchId String
+  match   Match  @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  decision String // DecisionType enum values: INTERESTED, DECLINED, MAYBE
+  notes    String?
+
+  createdAt DateTime @default(now())
+
+  @@unique([matchId, userId])
+  @@map("match_decisions")
+}
+
+model AccessCode {
+  id           String @id @default(uuid())
+  code         String @unique
+  isUsed       Boolean @default(false)
+  usedBy       User[]
+  communityPoolId String?
+  communityPool   CommunityPool? @relation(fields: [communityPoolId], references: [id])
+
+  createdAt DateTime @default(now())
+  usedAt    DateTime?
+
+  @@map("access_codes")
+}
