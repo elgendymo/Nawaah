@@ -25,7 +25,11 @@ const prisma = new PrismaClient();
 // Middleware
 app.use(helmet());
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+  origin: [
+    'http://localhost:3000',
+    'https://shajrah-match.netlify.app',
+    process.env.FRONTEND_URL || ''
+  ].filter((origin): origin is string => Boolean(origin) && origin !== ''),
   credentials: true
 }));
 
@@ -51,7 +55,7 @@ app.use('/api/matches', matchRoutes);
 app.use('/api/community', communityRoutes);
 
 // Error handling middleware
-app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+app.use((err: any, req: express.Request, res: express.Response) => {
   logger.error('Unhandled error:', err);
   res.status(500).json({
     error: 'Internal server error',
