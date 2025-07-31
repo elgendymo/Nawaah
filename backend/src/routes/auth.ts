@@ -13,8 +13,11 @@ router.post('/register', [
   body('email').isEmail().withMessage('Valid email is required'),
 ], async (req: Request, res: Response) => {
   try {
+    logger.info('Registration attempt:', { body: req.body, headers: req.headers });
+
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
+      logger.warn('Validation errors:', errors.array());
       return res.status(400).json({ errors: errors.array() });
     }
 
@@ -27,6 +30,7 @@ router.post('/register', [
     });
 
     if (!validCode) {
+      logger.warn('Invalid access code attempt:', { accessCode, email });
       return res.status(400).json({ error: 'Invalid or used access code' });
     }
 
@@ -36,6 +40,7 @@ router.post('/register', [
     });
 
     if (existingUser) {
+      logger.warn('Email already registered:', { email });
       return res.status(400).json({ error: 'Email already registered' });
     }
 
@@ -71,7 +76,7 @@ router.post('/register', [
 
   } catch (error) {
     logger.error('Registration error:', error);
-    res.status(500).json({ error: 'Registration failed' });
+    res.status(500).json({ error: 'Registration failed', details: process.env.NODE_ENV === 'development' ? error : undefined });
   }
 });
 
