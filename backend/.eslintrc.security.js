@@ -29,19 +29,19 @@ module.exports = {
     'security/detect-disable-mustache-escape': 'error',
     'security/detect-new-buffer': 'error',
     'security/detect-no-csrf-before-method-override': 'error',
-
+    
     // Additional security rules
     'no-eval': 'error',
     'no-implied-eval': 'error',
     'no-new-func': 'error',
     'no-script-url': 'error',
     'no-console': 'warn',
-
+    
     // Node.js security
     'node/no-process-env': 'off', // We need process.env for config
     'node/no-process-exit': 'error',
     'node/no-sync': 'error',
-
+    
     // TypeScript security
     '@typescript-eslint/no-explicit-any': 'error',
     '@typescript-eslint/no-unsafe-assignment': 'error',

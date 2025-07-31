@@ -1,9 +1,9 @@
 import axios, { AxiosInstance } from 'axios';
-import {
-  AuthResponse,
-  Profile,
-  ProfileStatus,
-  Phase1FormData,
+import { 
+  AuthResponse, 
+  Profile, 
+  ProfileStatus, 
+  Phase1FormData, 
   Phase2FormData,
   Match,
   MatchDecision,

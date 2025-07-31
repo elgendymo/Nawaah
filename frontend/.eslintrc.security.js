@@ -30,18 +30,18 @@ module.exports = {
     'security/detect-buffer-noassert': 'error',
     'security/detect-disable-mustache-escape': 'error',
     'security/detect-new-buffer': 'error',
-
+    
     // XSS Prevention
     'react/no-danger': 'error',
     'react/no-danger-with-children': 'error',
-
+    
     // Additional security rules
     'no-eval': 'error',
     'no-implied-eval': 'error',
     'no-new-func': 'error',
     'no-script-url': 'error',
     'no-console': 'warn',
-
+    
     // Accessibility rules
     'jsx-a11y/alt-text': 'error',
     'jsx-a11y/anchor-has-content': 'error',
@@ -74,11 +74,11 @@ module.exports = {
     'jsx-a11y/role-supports-aria-props': 'error',
     'jsx-a11y/scope': 'error',
     'jsx-a11y/tabindex-no-positive': 'error',
-
+    
     // React Hooks rules
     'react-hooks/rules-of-hooks': 'error',
     'react-hooks/exhaustive-deps': 'warn',
-
+    
     // TypeScript security
     '@typescript-eslint/no-explicit-any': 'error',
     '@typescript-eslint/no-unsafe-assignment': 'error',
