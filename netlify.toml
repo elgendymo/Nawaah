@@ -1,8 +1,7 @@
 [build]
-  command = "cd frontend && npm install && npm run build"
-  publish = "frontend/.next"
+  command = "npm install && npm run build"
+  publish = ".next"
   base = "frontend"
 
 [[plugins]]
   package = "@netlify/plugin-nextjs"
-
