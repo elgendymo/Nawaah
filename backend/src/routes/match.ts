@@ -1,14 +1,39 @@
-import express from 'express';
+import express, { Response } from 'express';
 import { body, validationResult } from 'express-validator';
-import { PrismaClient, DecisionType, MatchStatus, Gender } from '@prisma/client';
+import { PrismaClient } from '@prisma/client';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
 import { logger } from '../utils/logger';
 
 const router = express.Router();
 const prisma = new PrismaClient();
 
+// Define the enums as const objects instead of types so they can be used as values
+const Gender = {
+  MALE: 'MALE' as const,
+  FEMALE: 'FEMALE' as const
+} as const;
+
+const MatchStatus = {
+  PENDING: 'PENDING' as const,
+  ACTIVE: 'ACTIVE' as const,
+  EXPIRED: 'EXPIRED' as const,
+  PENDING_REVIEW: 'PENDING_REVIEW' as const,
+  INTEREST_SHOWN: 'INTEREST_SHOWN' as const,
+  DECLINED: 'DECLINED' as const
+} as const;
+
+const DecisionType = {
+  INTERESTED: 'INTERESTED' as const,
+  NOT_INTERESTED: 'NOT_INTERESTED' as const,
+  DECLINED: 'DECLINED' as const
+} as const;
+
+type GenderType = typeof Gender[keyof typeof Gender];
+type MatchStatusType = typeof MatchStatus[keyof typeof MatchStatus];
+type DecisionTypeType = typeof DecisionType[keyof typeof DecisionType];
+
 // Get current user's pending matches
-router.get('/', authenticateToken, async (req: AuthRequest, res) => {
+router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const user = await prisma.user.findUnique({
       where: { id: req.user!.id },
@@ -68,10 +93,9 @@ router.get('/', authenticateToken, async (req: AuthRequest, res) => {
 });
 
 // Express interest or decline a match
-router.post('/:matchId/decision', authenticateToken, [
-  body('decision').isIn(['INTERESTED', 'DECLINED', 'MAYBE']).withMessage('Valid decision required'),
-  body('notes').optional().isString().withMessage('Notes must be a string')
-], async (req: AuthRequest, res) => {
+router.post('/:matchId/decision', [
+  body('decision').isIn(['INTERESTED', 'NOT_INTERESTED']).withMessage('Decision must be INTERESTED or NOT_INTERESTED'),
+], authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -130,13 +154,13 @@ router.post('/:matchId/decision', authenticateToken, [
       data: {
         matchId,
         userId: req.user!.id,
-        decision: decision as DecisionType,
+        decision: decision as keyof typeof DecisionType,
         notes
       }
     });
 
     // Update match status based on decision
-    let newStatus = MatchStatus.PENDING_REVIEW;
+    let newStatus: keyof typeof MatchStatus = MatchStatus.PENDING_REVIEW;
     if (decision === DecisionType.INTERESTED) {
       newStatus = MatchStatus.INTEREST_SHOWN;
     } else if (decision === DecisionType.DECLINED) {
@@ -163,7 +187,7 @@ router.post('/:matchId/decision', authenticateToken, [
 });
 
 // Get match history
-router.get('/history', authenticateToken, async (req: AuthRequest, res) => {
+router.get('/history', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const matches = await prisma.match.findMany({
       where: {
@@ -210,7 +234,7 @@ router.get('/history', authenticateToken, async (req: AuthRequest, res) => {
 });
 
 // Get cooldown status
-router.get('/cooldown', authenticateToken, async (req: AuthRequest, res) => {
+router.get('/cooldown', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const lastMatch = await prisma.match.findFirst({
       where: { seekerId: req.user!.id },

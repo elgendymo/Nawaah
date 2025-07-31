@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { Request, Response } from 'express';
 import { body, validationResult } from 'express-validator';
 import { PrismaClient } from '@prisma/client';
 import { generateAccessToken } from '../middleware/auth';
@@ -11,7 +11,7 @@ const prisma = new PrismaClient();
 router.post('/register', [
   body('accessCode').notEmpty().withMessage('Access code is required'),
   body('email').isEmail().withMessage('Valid email is required'),
-], async (req, res) => {
+], async (req: Request, res: Response) => {
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -78,7 +78,7 @@ router.post('/register', [
 // Login with email (for returning users)
 router.post('/login', [
   body('email').isEmail().withMessage('Valid email is required'),
-], async (req, res) => {
+], async (req: Request, res: Response) => {
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -118,7 +118,7 @@ router.post('/login', [
 // Verify access code (without registration)
 router.post('/verify-code', [
   body('accessCode').notEmpty().withMessage('Access code is required'),
-], async (req, res) => {
+], async (req: Request, res: Response) => {
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {

@@ -2,9 +2,9 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
-import dotenv from 'dotenv';
 import { PrismaClient } from '@prisma/client';
-import cron from 'node-cron';
+import * as cron from 'node-cron';
+import dotenv from 'dotenv';
 
 // Import routes
 import authRoutes from './routes/auth';
@@ -18,7 +18,7 @@ import { logger } from './utils/logger';
 
 dotenv.config();
 
-const app = express();
+export const app = express();
 const PORT = process.env.PORT || 3001;
 const prisma = new PrismaClient();
 

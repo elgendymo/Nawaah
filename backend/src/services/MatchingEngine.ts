@@ -1,5 +1,26 @@
-import { PrismaClient, Gender, MatchStatus, DecisionType } from '@prisma/client';
+import { PrismaClient } from '@prisma/client';
 import { logger } from '../utils/logger';
+
+// Define the enums as const objects instead of types so they can be used as values
+const Gender = {
+  MALE: 'MALE' as const,
+  FEMALE: 'FEMALE' as const
+} as const;
+
+const MatchStatus = {
+  PENDING: 'PENDING' as const,
+  ACTIVE: 'ACTIVE' as const,
+  EXPIRED: 'EXPIRED' as const,
+  PENDING_REVIEW: 'PENDING_REVIEW' as const,
+  INTEREST_SHOWN: 'INTEREST_SHOWN' as const,
+  DECLINED: 'DECLINED' as const
+} as const;
+
+const DecisionType = {
+  INTERESTED: 'INTERESTED' as const,
+  NOT_INTERESTED: 'NOT_INTERESTED' as const,
+  DECLINED: 'DECLINED' as const
+} as const;
 
 export class MatchingEngine {
   constructor(private prisma: PrismaClient) {}

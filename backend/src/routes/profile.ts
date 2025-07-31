@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { Response } from 'express';
 import { body, validationResult } from 'express-validator';
 import { PrismaClient } from '@prisma/client';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
@@ -8,7 +8,7 @@ const router = express.Router();
 const prisma = new PrismaClient();
 
 // Get current user's profile
-router.get('/', authenticateToken, async (req: AuthRequest, res) => {
+router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const profile = await prisma.profile.findUnique({
       where: { userId: req.user!.id }
@@ -35,7 +35,7 @@ router.post('/phase1', authenticateToken, [
   body('smokingView').isIn(['NEVER', 'SOCIALLY', 'REGULARLY', 'NO_PREFERENCE']).withMessage('Smoking view is required'),
   body('hasChildren').isBoolean().withMessage('Has children must be true or false'),
   body('wantsChildren').isBoolean().withMessage('Wants children must be true or false'),
-], async (req: AuthRequest, res) => {
+], async (req: AuthRequest, res: Response) => {
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -48,18 +48,28 @@ router.post('/phase1', authenticateToken, [
       educationLevel, smokingView, hasChildren, wantsChildren
     } = req.body;
 
+    const profileData = {
+      firstName,
+      lastName,
+      age: parseInt(age, 10),
+      gender,
+      city,
+      bio,
+      willingToRelocate,
+      prayerFrequency,
+      hijabView,
+      educationLevel,
+      smokingView,
+      hasChildren: hasChildren === 'true' || hasChildren === true,
+      wantsChildren: wantsChildren === 'true' || wantsChildren === true,
+    };
+
     const profile = await prisma.profile.upsert({
       where: { userId: req.user!.id },
-      update: {
-        firstName, lastName, age, gender, city, bio,
-        willingToRelocate, prayerFrequency, hijabView,
-        educationLevel, smokingView, hasChildren, wantsChildren
-      },
+      update: profileData,
       create: {
         userId: req.user!.id,
-        firstName, lastName, age, gender, city, bio,
-        willingToRelocate, prayerFrequency, hijabView,
-        educationLevel, smokingView, hasChildren, wantsChildren,
+        ...profileData,
         // Initialize rankings with defaults
         deenRank: 1,
         familyRank: 2,
@@ -89,7 +99,7 @@ router.post('/phase2', authenticateToken, [
   body('careerRank').isInt({ min: 1, max: 5 }).withMessage('Career rank must be 1-5'),
   body('financialStabilityRank').isInt({ min: 1, max: 5 }).withMessage('Financial stability rank must be 1-5'),
   body('lifestyleRank').isInt({ min: 1, max: 5 }).withMessage('Lifestyle rank must be 1-5'),
-], async (req: AuthRequest, res) => {
+], async (req: AuthRequest, res: Response) => {
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -133,7 +143,7 @@ router.post('/phase2', authenticateToken, [
 });
 
 // Get profile completion status
-router.get('/status', authenticateToken, async (req: AuthRequest, res) => {
+router.get('/status', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const profile = await prisma.profile.findUnique({
       where: { userId: req.user!.id },
