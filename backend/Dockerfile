@@ -1,22 +1,19 @@
-# Dockerfile for Shajrah Match Backend
+# Dockerfile for Nawaah Backend - Production Ready
 
-# Use an official Node.js runtime as a parent image
-FROM node:18-alpine
+# Use multi-stage build for optimization
+FROM node:18-alpine AS builder
 
-# Set the working directory in the container
-WORKDIR /usr/src/app/backend
+# Set the working directory
+WORKDIR /usr/src/app
 
-# Copy package.json and package-lock.json to leverage Docker cache
+# Copy package files
 COPY backend/package*.json ./
 
-# Install app dependencies
+# Install dependencies (use install if no lock file exists)
 RUN npm install
 
-# Copy the rest of the backend source code
+# Copy source code and prisma schema
 COPY backend/ .
-
-# Copy prisma schema
-COPY backend/prisma ./prisma/
 
 # Generate Prisma client
 RUN npx prisma generate
@@ -24,9 +21,45 @@ RUN npx prisma generate
 # Build the TypeScript code
 RUN npm run build
 
-# Expose the port the app runs on
+# Production stage
+FROM node:18-alpine AS production
+
+# Install security updates
+RUN apk update && apk upgrade && apk add --no-cache dumb-init
+
+# Create app user for security
+RUN addgroup -g 1001 -S nodejs && \
+    adduser -S nodejs -u 1001
+
+# Set the working directory
+WORKDIR /usr/src/app
+
+# Copy package files
+COPY backend/package*.json ./
+
+# Install only production dependencies
+RUN npm install --only=production && npm cache clean --force
+
+# Copy built application from builder stage
+COPY --from=builder /usr/src/app/dist ./dist
+COPY --from=builder /usr/src/app/node_modules/.prisma ./node_modules/.prisma
+COPY --from=builder /usr/src/app/prisma ./prisma
+
+# Change ownership to nodejs user
+RUN chown -R nodejs:nodejs /usr/src/app
+
+# Switch to non-root user
+USER nodejs
+
+# Expose the port
 EXPOSE 3001
+
+# Add healthcheck
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD node -e "require('http').get('http://localhost:3001/health', (res) => { process.exit(res.statusCode === 200 ? 0 : 1) })"
+
+# Use dumb-init to handle signals properly
+ENTRYPOINT ["dumb-init", "--"]
 
 # Define the command to run the app
 CMD ["npm", "start"]
-

@@ -26,8 +26,8 @@ export function DashboardHeader() {
           setCommunityPool(poolData.value.name);
         }
 
-        if (profileStatus.status === 'fulfilled') {
-          setUserName(profileStatus.value.name || 'User');
+        if (profileStatus.status === 'fulfilled' && profileStatus.value && typeof profileStatus.value === 'object' && 'name' in profileStatus.value) {
+          setUserName((profileStatus.value as any).name || 'User');
         }
       } catch (err) {
         console.error('Failed to load user data');
