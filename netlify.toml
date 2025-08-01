@@ -1,14 +1,16 @@
+# Use the repository root as the build context
 [build]
-base = "frontend"
-command = "npm run build"
-publish = ".next"
+base    = "."
+# Install dependencies then build the frontend in `frontend/`
+command = "npm ci && npm run build --prefix frontend"
+publish = "frontend/.next"
 
 [[plugins]]
 package = "@netlify/plugin-nextjs"
 
 [build.environment]
-NODE_ENV = "production"
-NEXT_PUBLIC_API_URL = "https://nawaah.netlify.app"
+NODE_ENV                 = "production"
+NEXT_PUBLIC_API_URL      = "https://nawaah.netlify.app"
 NEXT_PUBLIC_FRONTEND_URL = "https://nawaah.netlify.app"
 
 # Secrets scanning configuration
@@ -44,6 +46,6 @@ omit_paths = [
 ]
 
 [[redirects]]
-from = "/*"
-to = "/index.html"
+from   = "/*"
+to     = "/index.html"
 status = 200
