@@ -1,13 +1,19 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Minimal configuration for Netlify deployment
+  // Configure for pure App Router without Pages Router compatibility
   images: {
     unoptimized: true
   },
-  // Disable static optimization to prevent 404 generation issues
+  // Use static export to avoid server-side rendering conflicts
   output: 'export',
-  trailingSlash: true,
-  skipTrailingSlashRedirect: true,
+  // Disable trailing slash to prevent routing conflicts
+  trailingSlash: false,
+  // Explicitly disable Pages Router features
+  experimental: {
+    missingSuspenseWithCSRBailout: false,
+  },
+  // Ensure clean build output
+  cleanDistDir: true,
 }
 
 module.exports = nextConfig

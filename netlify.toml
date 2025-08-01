@@ -1,7 +1,14 @@
 [build]
-  command = "npm install && npm run build"
-  publish = ".next"
   base = "frontend"
+  command = "npm install && npm run build"
+  publish = "frontend/out"
 
-[[plugins]]
-  package = "@netlify/plugin-nextjs"
+[build.environment]
+  NODE_ENV = "production"
+  NEXT_PUBLIC_API_URL = "https://nawaah.netlify.app"
+  NEXT_PUBLIC_FRONTEND_URL = "https://nawaah.netlify.app"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
