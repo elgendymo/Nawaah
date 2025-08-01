@@ -14,16 +14,51 @@ import { apiCache } from './cache';
 
 // Environment-based API URL configuration
 const getApiBaseUrl = () => {
-  // Check if we're in production
-  if (process.env.NODE_ENV === 'production') {
-    return process.env.NEXT_PUBLIC_API_URL || 'https://nawaah.netlify.app';
+  // Log all environment variables for debugging
+  console.log('Environment check:', {
+    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
+    NODE_ENV: process.env.NODE_ENV,
+    HOSTNAME: process.env.HOSTNAME,
+    PORT: process.env.PORT
+  });
+
+  // Priority 1: Explicit NEXT_PUBLIC_API_URL (Docker/deployment override)
+  if (process.env.NEXT_PUBLIC_API_URL) {
+    console.log('Using NEXT_PUBLIC_API_URL:', process.env.NEXT_PUBLIC_API_URL);
+    return process.env.NEXT_PUBLIC_API_URL;
   }
 
-  // Development/local environment
-  return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+  // Priority 2: Check if we're in a browser and detect localhost vs container
+  if (typeof window !== 'undefined') {
+    const currentHost = window.location.hostname;
+    console.log('Current hostname:', currentHost);
+
+    // If accessing via localhost, use localhost backend
+    if (currentHost === 'localhost' || currentHost === '127.0.0.1') {
+      console.log('Detected localhost access, using localhost backend');
+      return 'http://localhost:3001';
+    }
+  }
+
+  // Priority 3: Server-side environment detection
+  // Check for Docker-specific environment indicators
+  if (process.env.HOSTNAME === '0.0.0.0' ||
+      process.env.PORT === '3000' ||
+      process.env.NODE_ENV === 'production') {
+
+    // In Docker containers, always try backend container first
+    console.log('Detected Docker/container environment');
+    return 'http://backend:3001';
+  }
+
+  // Priority 4: Development fallback
+  console.log('Using development fallback: http://localhost:3001');
+  return 'http://localhost:3001';
 };
 
 const API_BASE_URL = getApiBaseUrl();
+
+console.log('Final API_BASE_URL:', API_BASE_URL);
 
 // Static fallback data for better UX
 const FALLBACK_DATA = {

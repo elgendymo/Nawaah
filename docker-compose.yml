@@ -13,6 +13,7 @@ services:
     environment:
       - NODE_ENV=development
       - DATABASE_URL=file:./prisma/dev.db
+      - SEED_DATABASE=true
     networks:
       - nawaah-net
 
@@ -25,10 +26,13 @@ services:
     volumes:
       - ./frontend:/usr/src/app/frontend
       - /usr/src/app/frontend/node_modules
+      - ./frontend/.env.local:/usr/src/app/frontend/.env.local
     depends_on:
       - backend
     environment:
-      - NEXT_PUBLIC_API_URL=http://backend:3001
+      - NEXT_PUBLIC_API_URL=http://localhost:3001
+      - NEXT_PUBLIC_FRONTEND_URL=http://localhost:3000
+      - NODE_ENV=development
       - HOSTNAME=0.0.0.0
       - PORT=3000
     networks:

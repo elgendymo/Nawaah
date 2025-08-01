@@ -21,7 +21,11 @@ WORKDIR /usr/src/app
 COPY --from=deps /usr/src/app/node_modules ./node_modules
 
 # Copy source code
-COPY frontend/ .
+COPY frontend .
+
+# Set build-time environment variables for Next.js
+ENV NEXT_PUBLIC_API_URL=http://backend:3001
+ENV NODE_ENV=production
 
 # Build the Next.js app
 RUN npm run build
