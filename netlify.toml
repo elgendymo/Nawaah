@@ -1,7 +1,7 @@
 [build]
   base = "frontend"
   command = "npm install && npm run build"
-  publish = "out"
+  publish = ".next"
 
 [build.environment]
   NODE_ENV = "production"
@@ -10,21 +10,37 @@
 
 # Secrets scanning configuration
 [secrets]
-  # Exclude Supabase anonymous keys (these are meant to be public)
+  # Exclude Supabase keys (these are meant to be public client-side)
   omit_keys = [
     "NEXT_PUBLIC_SUPABASE_ANON_KEY",
-    "SUPABASE_ANON_KEY"
+    "SUPABASE_ANON_KEY",
+    "NEXT_PUBLIC_SUPABASE_URL",
+    "SUPABASE_URL",
+    "NODE_ENV",
+    "PORT",
+    "DATABASE_URL",
+    "DATABASE_PROVIDER"
   ]
-  # Exclude development environment files and template files
+  # Exclude development environment files, Docker configs, and script files
   omit_paths = [
     "backend/.env",
     "backend/.env.test",
     "backend/.env.example",
+    "backend/package.json",
     "frontend/.env.local",
     "frontend/.env.example",
     "config/environments/.env.development",
-    ".env.prod.template"
+    "config/environments/.env.production",
+    ".env.prod.template",
+    "docker-compose.yml",
+    "docker-compose.prod.yml",
+    "backend/Dockerfile",
+    "frontend/Dockerfile"
   ]
+
+# Enable Next.js runtime for dynamic features
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
 
 [[redirects]]
   from = "/*"

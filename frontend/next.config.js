@@ -1,11 +1,11 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Configure for pure App Router without Pages Router compatibility
+  // Configure for Netlify deployment
   images: {
     unoptimized: true
   },
-  // Use static export to avoid server-side rendering conflicts
-  output: 'export',
+  // Remove static export for full Next.js features on Netlify
+  // output: 'export', // Commented out for Netlify deployment
   // Disable trailing slash to prevent routing conflicts
   trailingSlash: false,
   // Explicitly disable Pages Router features
