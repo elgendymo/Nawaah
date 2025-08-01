@@ -1,51 +1,7 @@
-# Use the repository root as the build context
 [build]
-base    = "."
-# Install dependencies then build the frontend in `frontend/`
-command = "npm ci && npm run build --prefix frontend"
-publish = "frontend/.next"
+  command = "npm install && npm run build"
+  publish = ".next"
+  base = "frontend"
 
 [[plugins]]
-package = "@netlify/plugin-nextjs"
-
-[build.environment]
-NODE_ENV                 = "production"
-NEXT_PUBLIC_API_URL      = "https://nawaah.netlify.app"
-NEXT_PUBLIC_FRONTEND_URL = "https://nawaah.netlify.app"
-
-# Secrets scanning configuration
-[secrets]
-# Exclude Supabase keys (these are meant to be public client-side)
-omit_keys = [
-    "NEXT_PUBLIC_SUPABASE_ANON_KEY",
-    "SUPABASE_ANON_KEY",
-    "NEXT_PUBLIC_SUPABASE_URL",
-    "SUPABASE_URL",
-    "NODE_ENV",
-    "PORT",
-    "DATABASE_URL",
-    "DATABASE_PROVIDER",
-    "package-lock.json"
-]
-
-# Exclude development environment files, Docker configs, and script files
-omit_paths = [
-    "backend/.env",
-    "backend/.env.test",
-    "backend/.env.example",
-    "backend/package.json",
-    "frontend/.env.local",
-    "frontend/.env.example",
-    "config/environments/.env.development",
-    "config/environments/.env.production",
-    ".env.prod.template",
-    "docker-compose.yml",
-    "docker-compose.prod.yml",
-    "backend/Dockerfile",
-    "frontend/Dockerfile"
-]
-
-[[redirects]]
-from   = "/*"
-to     = "/index.html"
-status = 200
+  package = "@netlify/plugin-nextjs"
