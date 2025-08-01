@@ -1,4 +1,4 @@
-import type { Metadata, Viewport } from 'next';
+import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
 import { Header } from '@/components/Header';
@@ -6,29 +6,33 @@ import { Header } from '@/components/Header';
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'Nawaah - Faith-First Marriage Platform',
-  description: 'A faith-first, decision-tree-based marriage platform for serious Muslims. Rooted in Islamic values. Grown through clarity. Matched with purpose.',
-  keywords: ['islamic marriage', 'muslim matchmaking', 'nawaah', 'halal marriage'],
-  authors: [{ name: 'Nawaah Team' }],
-  creator: 'Nawaah',
-  publisher: 'Nawaah',
+  title: 'Nawaah - Meaningful Connections',
+  description: 'Connect with like-minded people through shared interests and values',
   manifest: '/manifest.json',
   icons: {
-    icon: '/favicon.ico',
-    shortcut: '/favicon-16x16.png',
-    apple: '/apple-touch-icon.png',
+    icon: '/assets/photos/nawaah-logo.png',
+    apple: '/assets/photos/nawaah-logo.png',
   },
-};
-
-export const viewport: Viewport = {
-  width: 'device-width',
-  initialScale: 1,
-  maximumScale: 1,
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#059669' },
-  ],
-  colorScheme: 'light dark',
+  viewport: {
+    width: 'device-width',
+    initialScale: 1,
+    maximumScale: 1,
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
+  openGraph: {
+    title: 'Nawaah - Meaningful Connections',
+    description: 'Connect with like-minded people through shared interests and values',
+    type: 'website',
+    locale: 'en_US',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Nawaah - Meaningful Connections',
+    description: 'Connect with like-minded people through shared interests and values',
+  },
 };
 
 export default function RootLayout({
@@ -38,9 +42,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${inter.className} bg-emerald-50 text-sage-500`} suppressHydrationWarning>
+      <body className={inter.className}>
         <Header />
-        <main className="container mx-auto p-4">{children}</main>
+        {children}
       </body>
     </html>
   );
