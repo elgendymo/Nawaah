@@ -1,16 +1,13 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Configure image optimization for Netlify
+  // Minimal configuration for Netlify deployment
   images: {
     unoptimized: true
   },
-  // Environment variables configuration
-  env: {
-    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
-    NEXT_PUBLIC_FRONTEND_URL: process.env.NEXT_PUBLIC_FRONTEND_URL,
-  },
-  // Configure build output for Netlify
-  distDir: '.next'
+  // Disable static optimization to prevent 404 generation issues
+  output: 'export',
+  trailingSlash: true,
+  skipTrailingSlashRedirect: true,
 }
 
 module.exports = nextConfig
