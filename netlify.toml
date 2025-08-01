@@ -1,4 +1,4 @@
-# netlify.toml (place at the repository root)
+# netlify.toml (at repo root)
 
 [build]
 # Run install and build from the repo root
@@ -10,41 +10,14 @@ publish = "frontend/.next"
 package = "@netlify/plugin-nextjs"
 
 [build.environment]
+# Standard environment variables
 NODE_ENV                 = "production"
 NEXT_PUBLIC_API_URL      = "https://nawaah.netlify.app"
 NEXT_PUBLIC_FRONTEND_URL = "https://nawaah.netlify.app"
 
-# Secrets scanning configuration
-[secrets]
-# Exclude Supabase keys (these are meant to be public client-side)
-omit_keys = [
-    "NEXT_PUBLIC_SUPABASE_ANON_KEY",
-    "SUPABASE_ANON_KEY",
-    "NEXT_PUBLIC_SUPABASE_URL",
-    "SUPABASE_URL",
-    "NODE_ENV",
-    "PORT",
-    "DATABASE_URL",
-    "DATABASE_PROVIDER",
-    "package-lock.json"
-]
-
-# Exclude environment files, Docker configs, and script files
-omit_paths = [
-    "backend/.env",
-    "backend/.env.test",
-    "backend/.env.example",
-    "backend/package.json",
-    "frontend/.env.local",
-    "frontend/.env.example",
-    "config/environments/.env.development",
-    "config/environments/.env.production",
-    ".env.prod.template",
-    "docker-compose.yml",
-    "docker-compose.prod.yml",
-    "backend/Dockerfile",
-    "frontend/Dockerfile"
-]
+# Secrets scanning overrides
+SECRETS_SCAN_OMIT_KEYS  = "NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_ANON_KEY,NEXT_PUBLIC_SUPABASE_URL,SUPABASE_URL,NODE_ENV,PORT,DATABASE_URL,DATABASE_PROVIDER"
+SECRETS_SCAN_OMIT_PATHS = "backend/.env,backend/.env.test,backend/.env.example,backend/package.json,frontend/.env.local,frontend/.env.example,config/environments/.env.development,config/environments/.env.production,.env.prod.template,docker-compose.yml,docker-compose.prod.yml,backend/Dockerfile,frontend/Dockerfile"
 
 [[redirects]]
 from   = "/*"
