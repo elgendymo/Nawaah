@@ -1,6 +1,6 @@
 [build]
   base = "frontend"
-  command = "npm install && npm run build"
+  command = "npm ci && npm run build"
   publish = ".next"
 
 [build.environment]
@@ -37,10 +37,6 @@
     "backend/Dockerfile",
     "frontend/Dockerfile"
   ]
-
-# Enable Next.js runtime for dynamic features
-[[plugins]]
-  package = "@netlify/plugin-nextjs"
 
 [[redirects]]
   from = "/*"
