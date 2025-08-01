@@ -22,7 +22,8 @@
     "NODE_ENV",
     "PORT",
     "DATABASE_URL",
-    "DATABASE_PROVIDER"
+    "DATABASE_PROVIDER",
+    "package-lock.json"
   ]
   # Exclude development environment files, Docker configs, and script files
   omit_paths = [
