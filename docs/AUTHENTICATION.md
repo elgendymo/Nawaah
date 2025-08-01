@@ -234,7 +234,7 @@ class ApiClient {
 
 ```typescript
 // Current Implementation (Development)
-localStorage.setItem('shajrah_auth_token', token);
+localStorage.setItem('nawaah_auth_token', token);
 
 // Recommended for Production
 // Use httpOnly cookies instead of localStorage

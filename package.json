@@ -1,50 +1,62 @@
 {
-  "name": "shajrah-match",
+  "name": "nawaah-platform",
   "version": "1.0.0",
-  "description": "A faith-first, decision-tree-based marriage platform for serious Muslims",
+  "description": "Faith-first marriage platform for serious Muslims",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend",
+    "tools"
+  ],
   "scripts": {
     "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
     "dev:frontend": "cd frontend && npm run dev",
     "dev:backend": "cd backend && npm run dev",
-    "build": "cd frontend && npm run build",
-    "start": "cd backend && npm start",
-    "lint": "eslint 'src/**/*.{js,jsx,ts,tsx}' --fix",
-    "install:all": "npm install && cd frontend && npm install && cd ../backend && npm install",
+    "build": "npm run build:backend && npm run build:frontend",
+    "build:frontend": "cd frontend && npm run build",
+    "build:backend": "cd backend && npm run build",
     "test": "npm run test:backend && npm run test:frontend",
     "test:backend": "cd backend && npm test",
     "test:frontend": "cd frontend && npm test",
-    "test:security": "npm run test:security:backend && npm run test:security:frontend",
-    "test:security:backend": "cd backend && npm run test:security",
-    "test:security:frontend": "cd frontend && npm run test:security",
-    "test:sast": "npm run test:sast:backend && npm run test:sast:frontend",
-    "test:sast:backend": "cd backend && npm run test:sast",
-    "test:sast:frontend": "cd frontend && npm run test:sast",
-    "test:dast": "cd backend && npm run test:dast",
-    "lint:security": "npm run lint:security:backend && npm run lint:security:frontend",
-    "lint:security:backend": "cd backend && npm run lint:security",
-    "lint:security:frontend": "cd frontend && npm run lint:security",
-    "audit": "npm run audit:backend && npm run audit:frontend",
-    "audit:backend": "cd backend && npm audit --audit-level=moderate",
-    "audit:frontend": "cd frontend && npm audit --audit-level=moderate",
-    "security:scan": "npm run test:security && npm run audit",
-    "security:full": "npm run security:scan && npm run lint:security"
+    "test:e2e": "cd tests && npm run test:e2e",
+    "lint": "npm run lint:backend && npm run lint:frontend",
+    "lint:backend": "cd backend && npm run lint",
+    "lint:frontend": "cd frontend && npm run lint",
+    "setup": "npm run setup:backend && npm run setup:frontend",
+    "setup:backend": "cd backend && npm install && npm run db:setup",
+    "setup:frontend": "cd frontend && npm install",
+    "clean": "npm run clean:backend && npm run clean:frontend",
+    "clean:backend": "cd backend && rm -rf dist node_modules/.cache",
+    "clean:frontend": "cd frontend && rm -rf .next out node_modules/.cache",
+    "db:reset": "cd backend && npm run db:reset",
+    "db:seed": "cd backend && npm run seed",
+    "security:scan": "npm run security:scan:backend && npm run security:scan:frontend",
+    "security:scan:backend": "cd backend && npm run security:scan",
+    "security:scan:frontend": "cd frontend && npm audit",
+    "deploy:staging": "npm run build && npm run deploy:netlify:staging",
+    "deploy:production": "npm run build && npm run deploy:netlify:production"
   },
   "devDependencies": {
-    "@eslint/js": "^9.32.0",
-    "@types/jest": "^30.0.0",
-    "@types/supertest": "^6.0.3",
     "concurrently": "^8.2.2",
-    "eslint": "^9.32.0",
-    "eslint-plugin-react": "^7.37.5",
-    "globals": "^16.3.0",
-    "supertest": "^7.1.4",
-    "typescript-eslint": "^8.38.0"
+    "cross-env": "^7.0.3"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=18.0.0",
+    "npm": ">=8.0.0"
   },
-  "dependencies": {
-    "jiti": "^2.5.1",
-    "prettier": "^3.6.2"
-  }
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nawaah-platform/nawaah.git"
+  },
+  "keywords": [
+    "marriage",
+    "islamic",
+    "muslim",
+    "matrimonial",
+    "halal",
+    "matchmaking"
+  ],
+  "author": "Nawaah Team",
+  "license": "MIT"
 }
+

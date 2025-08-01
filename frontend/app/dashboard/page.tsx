@@ -15,33 +15,80 @@ export default function DashboardPage() {
   const [cooldownStatus, setCooldownStatus] = useState<CooldownStatus | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
+  const [connectionStatus, setConnectionStatus] = useState<'online' | 'cached' | 'offline'>('online');
   const [interestCount, setInterestCount] = useState(0);
+  const [loadingTimeout, setLoadingTimeout] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
-    loadDashboardData();
-  }, []);
+    // Set a timeout to show friendly message if loading takes too long
+    const timeoutId = setTimeout(() => {
+      setLoadingTimeout(true);
+    }, 3000); // 3 seconds
+
+    // Check if user is authenticated before loading dashboard data
+    if (!apiClient.isAuthenticated()) {
+      router.push('/');
+      return;
+    }
+
+    loadDashboardData().finally(() => {
+      clearTimeout(timeoutId);
+    });
+
+    return () => clearTimeout(timeoutId);
+  }, []); // Empty dependency array to prevent re-renders
 
   const loadDashboardData = async () => {
     setIsLoading(true);
+    setError('');
+    setLoadingTimeout(false);
+
     try {
-      const [matchesData, cooldownData] = await Promise.all([
-        apiClient.getMatches(),
-        apiClient.getCooldownStatus()
+      // Check authentication again before making API calls
+      if (!apiClient.isAuthenticated()) {
+        router.push('/');
+        return;
+      }
+
+      // Use cached methods with fallbacks
+      const [matchesResult, cooldownResult] = await Promise.all([
+        apiClient.getMatchesWithFallback(),
+        apiClient.getCooldownStatusWithFallback()
       ]);
 
-      setMatches(matchesData);
-      setCooldownStatus(cooldownData);
-
-      // Count current interests
-      const currentInterests = matchesData.filter(match =>
-        // This would need to be tracked from match decisions
-        false // Placeholder - would need backend support
-      ).length;
+      // Handle matches data
+      setMatches(matchesResult.data);
+      const currentInterests = matchesResult.data.filter(() => false).length; // Placeholder
       setInterestCount(currentInterests);
 
+      // Handle cooldown data
+      setCooldownStatus(cooldownResult.data);
+
+      // Set connection status for user feedback
+      const hasErrors = matchesResult.error || cooldownResult.error;
+      const fromCache = matchesResult.fromCache || cooldownResult.fromCache;
+
+      if (hasErrors && !fromCache) {
+        setConnectionStatus('offline');
+        setError('Using default data - connection issues detected');
+      } else if (fromCache) {
+        setConnectionStatus('cached');
+        if (hasErrors) {
+          setError(matchesResult.error || cooldownResult.error || 'Using cached data');
+        }
+      } else {
+        setConnectionStatus('online');
+      }
+
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to load dashboard');
+      // This should rarely happen with our fallback system
+      setConnectionStatus('offline');
+      setError('Unable to load dashboard. Please check your connection and try again.');
+
+      // Set fallback data to prevent empty state
+      setMatches([]);
+      setCooldownStatus({ inCooldown: false });
     } finally {
       setIsLoading(false);
     }
@@ -70,9 +117,25 @@ export default function DashboardPage() {
       <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-sage-50">
         <div className="container mx-auto px-4 py-8">
           <div className="flex items-center justify-center min-h-96">
-            <div className="text-center">
+            <div className="text-center max-w-md">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-600 mx-auto mb-4"></div>
-              <p className="text-gray-600">Loading your matches...</p>
+              {!loadingTimeout ? (
+                <p className="text-gray-600">Loading your matches...</p>
+              ) : (
+                <div className="space-y-3">
+                  <p className="text-gray-700 font-medium">This is taking longer than usual</p>
+                  <p className="text-gray-600 text-sm">
+                    We're having trouble connecting to our servers. Don't worry - we'll show you
+                    your cached data in a moment, or you can try refreshing the page.
+                  </p>
+                  <button
+                    onClick={() => window.location.reload()}
+                    className="btn-outline text-sm mt-4"
+                  >
+                    Refresh Page
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -85,6 +148,39 @@ export default function DashboardPage() {
       <DashboardHeader />
 
       <main className="container mx-auto px-4 py-8">
+        {/* Connection Status Banner */}
+        {connectionStatus !== 'online' && (
+          <div className={`rounded-lg px-4 py-3 mb-6 flex items-center space-x-3 ${
+            connectionStatus === 'cached' 
+              ? 'bg-yellow-50 border border-yellow-200 text-yellow-800' 
+              : 'bg-red-50 border border-red-200 text-red-700'
+          }`}>
+            <div className={`w-2 h-2 rounded-full ${
+              connectionStatus === 'cached' ? 'bg-yellow-500' : 'bg-red-500'
+            }`}></div>
+            <div className="flex-1">
+              <p className="font-medium">
+                {connectionStatus === 'cached'
+                  ? 'Showing cached data'
+                  : 'Connection issues detected'
+                }
+              </p>
+              <p className="text-sm opacity-90">
+                {connectionStatus === 'cached'
+                  ? 'Your data may not be completely up to date. We\'ll refresh it automatically when connection improves.'
+                  : 'We\'re showing you default information. Please check your internet connection and try refreshing.'
+                }
+              </p>
+            </div>
+            <button
+              onClick={loadDashboardData}
+              className="text-sm underline hover:no-underline"
+            >
+              Try Again
+            </button>
+          </div>
+        )}
+
         {/* Cooldown Banner */}
         {cooldownStatus?.inCooldown && (
           <CooldownBanner cooldownStatus={cooldownStatus} />

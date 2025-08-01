@@ -14,18 +14,31 @@ export function DashboardHeader() {
   useEffect(() => {
     const loadUserData = async () => {
       try {
-        const [poolData, profileStatus] = await Promise.all([
+        // Add delay to prevent concurrent requests with dashboard
+        await new Promise(resolve => setTimeout(resolve, 200));
+
+        const [poolData, profileStatus] = await Promise.allSettled([
           apiClient.getCommunityPool(),
-          apiClient.getProfileStatus()
+          new Promise(resolve => setTimeout(() => resolve(apiClient.getProfileStatus()), 100))
         ]);
-        setCommunityPool(poolData.name);
-        setUserName(profileStatus.name || 'User');
+
+        if (poolData.status === 'fulfilled') {
+          setCommunityPool(poolData.value.name);
+        }
+
+        if (profileStatus.status === 'fulfilled') {
+          setUserName(profileStatus.value.name || 'User');
+        }
       } catch (err) {
         console.error('Failed to load user data');
       }
     };
-    loadUserData();
-  }, []);
+
+    // Only load if we have authentication
+    if (apiClient.isAuthenticated()) {
+      loadUserData();
+    }
+  }, []); // Empty dependency array to prevent re-renders
 
   const handleLogout = () => {
     apiClient.logout();
@@ -41,7 +54,7 @@ export function DashboardHeader() {
                 <Leaf className="h-6 w-6 text-white" />
               </div>
               <div>
-                <h1 className="text-xl font-bold text-gradient">Shajrah Match</h1>
+                <h1 className="text-xl font-bold text-gradient">Nawaah</h1>
                 {communityPool && (
                   <p className="text-sm text-emerald-600">{communityPool}</p>
                 )}

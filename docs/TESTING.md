@@ -658,7 +658,7 @@ describe('useAuth Hook', () => {
 
   it('should logout user', () => {
     // Set initial authenticated state
-    localStorage.setItem('shajrah_auth_token', 'mock-token');
+    localStorage.setItem('nawaah_auth_token', 'mock-token');
     
     const { result } = renderHook(() => useAuth());
 
@@ -668,7 +668,7 @@ describe('useAuth Hook', () => {
 
     expect(result.current.isAuthenticated).toBe(false);
     expect(result.current.user).toBeNull();
-    expect(localStorage.getItem('shajrah_auth_token')).toBeNull();
+    expect(localStorage.getItem('nawaah_auth_token')).toBeNull();
   });
 });
 ```
@@ -1323,7 +1323,7 @@ jobs:
         image: postgres:13
         env:
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: shajrah_test
+          POSTGRES_DB: nawaah_test
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
@@ -1351,12 +1351,12 @@ jobs:
         npx prisma generate
         npx prisma migrate deploy
       env:
-        DATABASE_URL: postgresql://postgres:postgres@localhost:5432/shajrah_test
+        DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nawaah_test
 
     - name: Run backend tests
       run: cd backend && npm test
       env:
-        DATABASE_URL: postgresql://postgres:postgres@localhost:5432/shajrah_test
+        DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nawaah_test
         JWT_SECRET: test-secret-key
 
     - name: Run frontend tests
@@ -1369,7 +1369,7 @@ jobs:
         sleep 10
         npx cypress run
       env:
-        DATABASE_URL: postgresql://postgres:postgres@localhost:5432/shajrah_test
+        DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nawaah_test
 
     - name: Upload coverage reports
       uses: codecov/codecov-action@v3

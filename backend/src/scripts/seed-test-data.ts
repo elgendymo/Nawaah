@@ -65,7 +65,7 @@ async function createCommunityPool() {
       description: 'A diverse community pool for practicing Muslims worldwide seeking marriage',
       location: 'Global',
       organizerName: 'Community Organizer',
-      organizerEmail: 'organizer@shajrah-match.com',
+      organizerEmail: 'organizer@nawaah.com',
       isActive: true
     }
   });

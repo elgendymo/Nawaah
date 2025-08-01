@@ -18,8 +18,8 @@ Shajrah Match is built to serve the Muslim community with Islamic principles at 
 ### 1. Fork and Clone
 ```bash
 # Fork the repository on GitHub
-git clone https://github.com/your-username/shajrah-match.git
-cd shajrah-match
+git clone https://github.com/your-username/nawaah.git
+cd nawaah
 ```
 
 ### 2. Set Up Development Environment
@@ -255,7 +255,7 @@ Include screenshots for UI changes.
 ### Communication Channels
 - **GitHub Issues**: Bug reports and feature requests
 - **GitHub Discussions**: General questions and ideas
-- **Email**: tech@shajrahmatch.com for sensitive matters
+- **Email**: tech@nawaah.com for sensitive matters
 
 ### Resources
 - [Islamic Tech Ethics](./docs/ISLAMIC_COMPLIANCE.md)

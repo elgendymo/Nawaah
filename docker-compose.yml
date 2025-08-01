@@ -16,7 +16,7 @@ services:
       - NODE_ENV=development
       - DATABASE_URL=file:./prisma/dev.db
     networks:
-      - shajrah-net
+      - nawaah-net
 
   frontend:
     build:
@@ -32,9 +32,9 @@ services:
     environment:
       - NEXT_PUBLIC_API_URL=http://backend:3001
     networks:
-      - shajrah-net
+      - nawaah-net
 
 networks:
-  shajrah-net:
+  nawaah-net:
     driver: bridge
 

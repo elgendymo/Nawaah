@@ -4,8 +4,8 @@
 
 ### 1. Clone and Install
 ```bash
-git clone https://github.com/your-username/shajrah-match.git
-cd shajrah-match
+git clone https://github.com/your-username/nawaah.git
+cd nawaah
 npm install && cd backend && npm install && cd ../frontend && npm install && cd ..
 ```
 

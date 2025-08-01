@@ -59,8 +59,8 @@ const generateAccessToken = (userId: string, email: string, role: string) => {
     { 
       expiresIn: '7d',
       algorithm: 'HS256',
-      issuer: 'shajrah-match',
-      audience: 'shajrah-users'
+      issuer: 'nawaah',
+      audience: 'nawaah-users'
     }
   );
 };
@@ -71,7 +71,7 @@ const generateAccessToken = (userId: string, email: string, role: string) => {
 1. **Production Token Storage**
    ```typescript
    // Current: localStorage (development only)
-   localStorage.setItem('shajrah_auth_token', token);
+   localStorage.setItem('nawaah_auth_token', token);
    
    // Recommended: httpOnly cookies
    res.cookie('auth_token', token, {
@@ -269,7 +269,7 @@ const encryptSensitiveData = (data: string): string => {
   const iv = crypto.randomBytes(16);
   
   const cipher = crypto.createCipher(algorithm, key);
-  cipher.setAAD(Buffer.from('shajrah-match'));
+  cipher.setAAD(Buffer.from('nawaah'));
   
   let encrypted = cipher.update(data, 'utf8', 'hex');
   encrypted += cipher.final('hex');
@@ -362,7 +362,7 @@ const trackFailedLogin = (ip: string) => {
 // Secure session configuration
 app.use(session({
   secret: process.env.SESSION_SECRET!,
-  name: 'shajrah.sid', // Don't use default session name
+  name: 'nawaah.sid', // Don't use default session name
   resave: false,
   saveUninitialized: false,
   rolling: true, // Reset expiry on activity
@@ -374,7 +374,7 @@ app.use(session({
   },
   store: new RedisStore({
     client: redisClient,
-    prefix: 'sess:shajrah:'
+    prefix: 'sess:nawaah:'
   })
 }));
 ```

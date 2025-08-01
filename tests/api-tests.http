@@ -1,0 +1,338 @@
+### Nawaah API Test Suite
+### Intelligent HTTP file for testing all backend endpoints
+### Make sure your backend server is running on http://localhost:3001
+
+### Variables
+@baseUrl = http://localhost:3001
+@apiUrl = {{baseUrl}}/api
+@contentType = application/json
+
+### Test Data
+@validAccessCode = AMP2024
+@testEmail = test.user@nawaah.com
+@invalidAccessCode = INVALID123
+
+### ===========================================
+### 1. HEALTH CHECK
+### ===========================================
+
+### Health Check - Server Status
+GET {{baseUrl}}/health
+
+### ===========================================
+### 2. AUTHENTICATION ENDPOINTS
+### ===========================================
+
+### Verify Access Code - Valid
+POST {{apiUrl}}/auth/verify-code
+Content-Type: {{contentType}}
+
+{
+  "accessCode": "{{validAccessCode}}"
+}
+
+### Verify Access Code - Invalid
+POST {{apiUrl}}/auth/verify-code
+Content-Type: {{contentType}}
+
+{
+  "accessCode": "{{invalidAccessCode}}"
+}
+
+### Register New User
+POST {{apiUrl}}/auth/register
+Content-Type: {{contentType}}
+
+{
+  "accessCode": "{{validAccessCode}}",
+  "email": "{{testEmail}}"
+}
+
+### Login Existing User
+POST {{apiUrl}}/auth/login
+Content-Type: {{contentType}}
+
+{
+  "email": "{{testEmail}}"
+}
+
+### ===========================================
+### 3. PROFILE ENDPOINTS
+### ===========================================
+### Note: These require authentication token
+
+### Get Profile Status
+GET {{apiUrl}}/profile/status
+Authorization: Bearer {{authToken}}
+
+### Get User Profile
+GET {{apiUrl}}/profile
+Authorization: Bearer {{authToken}}
+
+### Save Phase 1 Profile
+POST {{apiUrl}}/profile/phase1
+Authorization: Bearer {{authToken}}
+Content-Type: {{contentType}}
+
+{
+  "firstName": "Ahmed",
+  "lastName": "Hassan",
+  "age": 28,
+  "gender": "MALE",
+  "city": "Amsterdam",
+  "bio": "Software engineer passionate about technology and Islamic values",
+  "willingToRelocate": "WITHIN_COUNTRY",
+  "prayerFrequency": "FIVE_TIMES_DAILY",
+  "hijabView": "OBLIGATORY",
+  "educationLevel": "MASTERS",
+  "smokingView": "NEVER",
+  "hasChildren": false,
+  "wantsChildren": true
+}
+
+### Save Phase 2 Profile (Value Rankings)
+POST {{apiUrl}}/profile/phase2
+Authorization: Bearer {{authToken}}
+Content-Type: {{contentType}}
+
+{
+  "deenRank": 1,
+  "familyRank": 2,
+  "careerRank": 3,
+  "financialStabilityRank": 4,
+  "lifestyleRank": 5
+}
+
+### ===========================================
+### 4. MATCH ENDPOINTS
+### ===========================================
+### Note: These require authentication token
+
+### Get Current Matches
+GET {{apiUrl}}/matches
+Authorization: Bearer {{authToken}}
+
+### Get Match History
+GET {{apiUrl}}/matches/history
+Authorization: Bearer {{authToken}}
+
+### Get Cooldown Status
+GET {{apiUrl}}/matches/cooldown
+Authorization: Bearer {{authToken}}
+
+### Make Match Decision - Interested
+POST {{apiUrl}}/matches/{{matchId}}/decision
+Authorization: Bearer {{authToken}}
+Content-Type: {{contentType}}
+
+{
+  "decision": "INTERESTED",
+  "notes": "Seems like a great match, would love to connect further"
+}
+
+### Make Match Decision - Declined
+POST {{apiUrl}}/matches/{{matchId}}/decision
+Authorization: Bearer {{authToken}}
+Content-Type: {{contentType}}
+
+{
+  "decision": "DECLINED",
+  "notes": "Not compatible based on lifestyle preferences"
+}
+
+### ===========================================
+### 5. COMMUNITY ENDPOINTS
+### ===========================================
+### Note: These require authentication token
+
+### Get My Community Pool
+GET {{apiUrl}}/community/my-pool
+Authorization: Bearer {{authToken}}
+
+### ===========================================
+### 6. ERROR HANDLING TESTS
+### ===========================================
+
+### Test 404 - Non-existent endpoint
+GET {{apiUrl}}/non-existent-endpoint
+
+### Test 401 - Unauthorized access to protected endpoint
+GET {{apiUrl}}/profile
+
+### Test 400 - Invalid request body
+POST {{apiUrl}}/auth/verify-code
+Content-Type: {{contentType}}
+
+{
+  "invalidField": "test"
+}
+
+### Test 400 - Missing required fields
+POST {{apiUrl}}/auth/register
+Content-Type: {{contentType}}
+
+{
+  "email": "test@example.com"
+}
+
+### ===========================================
+### 7. RATE LIMITING TESTS
+### ===========================================
+
+### Test Rate Limiting - Multiple rapid requests
+POST {{apiUrl}}/auth/verify-code
+Content-Type: {{contentType}}
+
+{
+  "accessCode": "{{validAccessCode}}"
+}
+
+### ===========================================
+### 8. AUTOMATED TEST FLOW
+### ===========================================
+### Complete registration and profile setup flow
+
+### Step 1: Verify Access Code
+# @name verifyCode
+POST {{apiUrl}}/auth/verify-code
+Content-Type: {{contentType}}
+
+{
+  "accessCode": "DEMO001"
+}
+
+### Step 2: Register with verified code
+# @name registerUser
+POST {{apiUrl}}/auth/register
+Content-Type: {{contentType}}
+
+{
+  "accessCode": "DEMO002",
+  "email": "integration.test@nawaah.com"
+}
+
+### Step 3: Get auth token from registration response
+@authToken = {{registerUser.response.body.token}}
+
+### Step 4: Check profile status
+GET {{apiUrl}}/profile/status
+Authorization: Bearer {{authToken}}
+
+### Step 5: Complete Phase 1 Profile
+POST {{apiUrl}}/profile/phase1
+Authorization: Bearer {{authToken}}
+Content-Type: {{contentType}}
+
+{
+  "firstName": "Fatima",
+  "lastName": "Al-Zahra",
+  "age": 25,
+  "gender": "FEMALE",
+  "city": "London",
+  "bio": "Marketing professional seeking a partner who shares Islamic values",
+  "willingToRelocate": "YES",
+  "prayerFrequency": "FIVE_TIMES_DAILY",
+  "hijabView": "OBLIGATORY",
+  "educationLevel": "BACHELORS",
+  "smokingView": "NEVER",
+  "hasChildren": false,
+  "wantsChildren": true
+}
+
+### Step 6: Complete Phase 2 Profile
+POST {{apiUrl}}/profile/phase2
+Authorization: Bearer {{authToken}}
+Content-Type: {{contentType}}
+
+{
+  "deenRank": 1,
+  "familyRank": 2,
+  "financialStabilityRank": 3,
+  "careerRank": 4,
+  "lifestyleRank": 5
+}
+
+### Step 7: Get matches (if any)
+GET {{apiUrl}}/matches
+Authorization: Bearer {{authToken}}
+
+### Step 8: Get community pool info
+GET {{apiUrl}}/community/my-pool
+Authorization: Bearer {{authToken}}
+
+### ===========================================
+### 9. SECURITY TESTS
+### ===========================================
+
+### Test SQL Injection Attempt
+POST {{apiUrl}}/auth/verify-code
+Content-Type: {{contentType}}
+
+{
+  "accessCode": "'; DROP TABLE users; --"
+}
+
+### Test XSS Attempt
+POST {{apiUrl}}/auth/verify-code
+Content-Type: {{contentType}}
+
+{
+  "accessCode": "<script>alert('xss')</script>"
+}
+
+### Test JWT Token Manipulation
+GET {{apiUrl}}/profile
+Authorization: Bearer invalid.jwt.token
+
+### ===========================================
+### 10. LOAD TESTING PREPARATION
+### ===========================================
+
+### Concurrent Registration Test
+POST {{apiUrl}}/auth/register
+Content-Type: {{contentType}}
+
+{
+  "accessCode": "TEST123",
+  "email": "load.test.{{$randomInt}}@nawaah.com"
+}
+
+### ===========================================
+### INSTRUCTIONS FOR USE:
+### ===========================================
+
+###
+### 1. SETUP:
+###    - Ensure backend server is running: npm run dev
+###    - Ensure database is seeded with access codes
+###    - Install REST Client extension in VS Code
+###
+### 2. AUTHENTICATION FLOW:
+###    - Run "Verify Access Code" first
+###    - Then run "Register New User" to get auth token
+###    - Copy the token from response and update @authToken variable
+###    - Or use the automated test flow section
+###
+### 3. TESTING STRATEGY:
+###    - Start with health check
+###    - Test authentication endpoints
+###    - Use valid auth token for protected routes
+###    - Test error scenarios
+###    - Verify security measures
+###
+### 4. VARIABLES TO UPDATE:
+###    - @authToken: Copy from registration/login response
+###    - @matchId: Copy from matches response for decision tests
+###    - @testEmail: Change to avoid conflicts
+###
+### 5. EXPECTED RESPONSES:
+###    - 200: Successful requests
+###    - 201: Created (registration)
+###    - 400: Bad request (validation errors)
+###    - 401: Unauthorized (missing/invalid token)
+###    - 403: Forbidden (insufficient permissions)
+###    - 404: Not found
+###    - 429: Too many requests (rate limiting)
+###    - 500: Internal server error
+###
+###

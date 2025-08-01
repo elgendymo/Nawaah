@@ -1,7 +1,7 @@
 {
-  "name": "shajrah-match-backend",
+  "name": "nawaah-backend",
   "version": "1.0.0",
-  "description": "Backend API for Shajrah Match platform",
+  "description": "Backend API for Nawaah platform",
   "main": "dist/server.js",
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
@@ -20,13 +20,20 @@
     "snyk:test": "echo 'Snyk scanning not configured - install snyk globally if needed'",
     "snyk:monitor": "echo 'Snyk monitoring not configured - install snyk globally if needed'",
     "migrate": "npx prisma migrate dev",
+    "migrate:deploy": "npx prisma migrate deploy",
+    "migrate:reset": "npx prisma migrate reset",
     "generate": "npx prisma generate",
     "seed": "ts-node src/scripts/seed.ts",
+    "seed:test-profiles": "ts-node src/scripts/seed-test-profiles.ts",
+    "seed:local": "DATABASE_PROVIDER=sqlite DATABASE_URL=file:./prisma/dev.db ts-node src/scripts/seed.ts",
+    "seed:prod": "NODE_ENV=production ts-node src/scripts/seed.ts",
+    "db:setup": "npm run generate && npm run migrate && npm run seed:local",
+    "db:reset": "npm run migrate:reset --skip-seed && npm run seed:local",
     "security:scan": "npm run test:security",
     "security:full": "npm run security:scan && npm run audit"
   },
   "dependencies": {
-    "@prisma/client": "^5.22.0",
+    "@prisma/client": "^6.13.0",
     "@supabase/supabase-js": "^2.53.0",
     "@types/winston": "^2.4.4",
     "bcryptjs": "^2.4.3",
@@ -42,7 +49,6 @@
     "jsonwebtoken": "^9.0.2",
     "node-cron": "^3.0.3",
     "nodemailer": "^6.9.7",
-    "prisma": "^5.6.0",
     "uuid": "^9.0.1",
     "winston": "^3.17.0"
   },
@@ -63,6 +69,7 @@
     "eslint-plugin-node": "^11.1.0",
     "eslint-plugin-security": "^1.7.1",
     "jest": "^29.7.0",
+    "prisma": "^6.13.0",
     "ts-node-dev": "^2.0.0",
     "tsx": "^4.20.3",
     "typescript": "^5.2.2"

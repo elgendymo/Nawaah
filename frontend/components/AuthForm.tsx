@@ -32,7 +32,25 @@ export function AuthForm() {
         setStep('email');
       }
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Invalid access code');
+      console.error('Access code verification error:', err);
+
+      // Better error handling for different scenarios
+      if (err.response?.status === 400) {
+        const errorData = err.response.data;
+        if (errorData.errors && Array.isArray(errorData.errors)) {
+          // Validation errors
+          setError(errorData.errors.map((e: any) => e.msg).join(', '));
+        } else if (errorData.error) {
+          // Specific error message
+          setError(errorData.error);
+        } else {
+          setError('Invalid access code format');
+        }
+      } else if (err.code === 'ECONNREFUSED') {
+        setError('Unable to connect to server. Please try again.');
+      } else {
+        setError(err.response?.data?.error || 'Invalid access code. Please check and try again.');
+      }
     } finally {
       setIsLoading(false);
     }

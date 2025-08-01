@@ -10,8 +10,28 @@ import {
   CooldownStatus,
   CommunityPool
 } from '@/types';
+import { apiCache } from './cache';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+// Environment-based API URL configuration
+const getApiBaseUrl = () => {
+  // Check if we're in production
+  if (process.env.NODE_ENV === 'production') {
+    return process.env.NEXT_PUBLIC_API_URL || 'https://nawaah.netlify.app';
+  }
+
+  // Development/local environment
+  return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+};
+
+const API_BASE_URL = getApiBaseUrl();
+
+// Static fallback data for better UX
+const FALLBACK_DATA = {
+  communityPool: { name: 'Your Community', memberCount: 0 },
+  matches: [],
+  cooldownStatus: { inCooldown: false, daysRemaining: 0 },
+  profileStatus: { name: 'User', isComplete: false }
+};
 
 class ApiClient {
   private client: AxiosInstance;
@@ -22,6 +42,7 @@ class ApiClient {
       headers: {
         'Content-Type': 'application/json',
       },
+      timeout: 8000, // 8 second timeout for better UX
     });
 
     // Add auth token to requests
@@ -30,6 +51,12 @@ class ApiClient {
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;
       }
+
+      // Log API calls in development
+      if (process.env.NODE_ENV === 'development') {
+        console.log(`API Call: ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`);
+      }
+
       return config;
     });
 
@@ -37,6 +64,11 @@ class ApiClient {
     this.client.interceptors.response.use(
       (response) => response,
       (error) => {
+        // Log errors in development
+        if (process.env.NODE_ENV === 'development') {
+          console.error('API Error:', error.message, error.config?.url);
+        }
+
         if (error.response?.status === 401) {
           this.clearAuthToken();
           if (typeof window !== 'undefined') {
@@ -46,6 +78,59 @@ class ApiClient {
         return Promise.reject(error);
       }
     );
+  }
+
+  // Enhanced method with caching and fallbacks
+  private async cachedRequest<T>(
+    key: string,
+    requestFn: () => Promise<T>,
+    fallback: T,
+    ttl: number = 5 * 60 * 1000
+  ): Promise<{ data: T; fromCache: boolean; error?: string }> {
+    // Try cache first
+    const cached = apiCache.get<T>(key);
+    if (cached) {
+      return { data: cached, fromCache: true };
+    }
+
+    try {
+      const data = await requestFn();
+      apiCache.set(key, data, ttl);
+      return { data, fromCache: false };
+    } catch (error: any) {
+      // Try stale cache as fallback
+      const stale = apiCache.getStale<T>(key);
+      if (stale) {
+        return {
+          data: stale,
+          fromCache: true,
+          error: 'Using cached data - connection issues detected'
+        };
+      }
+
+      // Use static fallback as last resort
+      return {
+        data: fallback,
+        fromCache: false,
+        error: this.getErrorMessage(error)
+      };
+    }
+  }
+
+  private getErrorMessage(error: any): string {
+    if (error.code === 'ECONNREFUSED') {
+      return 'Server temporarily unavailable';
+    }
+    if (error.response?.status === 429) {
+      return 'Too many requests - please wait a moment';
+    }
+    if (error.response?.status >= 500) {
+      return 'Server experiencing issues';
+    }
+    if (error.response?.status === 403) {
+      return 'Access denied - please log in again';
+    }
+    return 'Connection error';
   }
 
   // Auth methods
@@ -114,23 +199,60 @@ class ApiClient {
     return response.data.pool;
   }
 
+  // Enhanced cached methods for better UX
+  async getMatchesWithFallback() {
+    return this.cachedRequest(
+      'matches',
+      () => this.client.get('/matches').then(res => res.data.matches),
+      FALLBACK_DATA.matches,
+      3 * 60 * 1000 // 3 minutes cache
+    );
+  }
+
+  async getCooldownStatusWithFallback() {
+    return this.cachedRequest(
+      'cooldown',
+      () => this.client.get('/matches/cooldown').then(res => res.data),
+      FALLBACK_DATA.cooldownStatus,
+      5 * 60 * 1000 // 5 minutes cache
+    );
+  }
+
+  async getCommunityPoolWithFallback() {
+    return this.cachedRequest(
+      'community',
+      () => this.client.get('/community/my-pool').then(res => res.data.pool),
+      FALLBACK_DATA.communityPool,
+      10 * 60 * 1000 // 10 minutes cache
+    );
+  }
+
+  async getProfileStatusWithFallback() {
+    return this.cachedRequest(
+      'profile-status',
+      () => this.client.get('/profile/status').then(res => res.data),
+      FALLBACK_DATA.profileStatus,
+      5 * 60 * 1000 // 5 minutes cache
+    );
+  }
+
   // Token management
   private setAuthToken(token: string) {
     if (typeof window !== 'undefined') {
-      localStorage.setItem('shajrah_auth_token', token);
+      localStorage.setItem('nawaah_auth_token', token);
     }
   }
 
   private getAuthToken(): string | null {
     if (typeof window !== 'undefined') {
-      return localStorage.getItem('shajrah_auth_token');
+      return localStorage.getItem('nawaah_auth_token');
     }
     return null;
   }
 
   private clearAuthToken() {
     if (typeof window !== 'undefined') {
-      localStorage.removeItem('shajrah_auth_token');
+      localStorage.removeItem('nawaah_auth_token');
     }
   }
 

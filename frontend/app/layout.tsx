@@ -6,12 +6,12 @@ import { Header } from '@/components/Header';
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'Shajrah Match - Faith-First Marriage Platform',
+  title: 'Nawaah - Faith-First Marriage Platform',
   description: 'A faith-first, decision-tree-based marriage platform for serious Muslims. Rooted in Islamic values. Grown through clarity. Matched with purpose.',
-  keywords: ['islamic marriage', 'muslim matchmaking', 'shajrah match', 'halal marriage'],
-  authors: [{ name: 'Shajrah Match Team' }],
-  creator: 'Shajrah Match',
-  publisher: 'Shajrah Match',
+  keywords: ['islamic marriage', 'muslim matchmaking', 'nawaah', 'halal marriage'],
+  authors: [{ name: 'Nawaah Team' }],
+  creator: 'Nawaah',
+  publisher: 'Nawaah',
   manifest: '/manifest.json',
   icons: {
     icon: '/favicon.ico',
@@ -38,7 +38,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${inter.className} bg-emerald-50 text-sage-500`}>
+      <body className={`${inter.className} bg-emerald-50 text-sage-500`} suppressHydrationWarning>
         <Header />
         <main className="container mx-auto p-4">{children}</main>
       </body>

@@ -127,7 +127,7 @@ jobs:
         image: postgres:13
         env:
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: shajrah_test
+          POSTGRES_DB: nawaah_test
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
@@ -221,7 +221,7 @@ jobs:
     
     - name: Setup Snyk Monitoring
       run: |
-        npx snyk monitor --project-name=shajrah-match-backend --file=backend/package.json
-        npx snyk monitor --project-name=shajrah-match-frontend --file=frontend/package.json
+        npx snyk monitor --project-name=nawaah-backend --file=backend/package.json
+        npx snyk monitor --project-name=nawaah-frontend --file=frontend/package.json
       env:
         SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
