@@ -15,12 +15,15 @@
     "NEXT_PUBLIC_SUPABASE_ANON_KEY",
     "SUPABASE_ANON_KEY"
   ]
-  # Exclude development environment files
+  # Exclude development environment files and template files
   omit_paths = [
     "backend/.env",
     "backend/.env.test",
+    "backend/.env.example",
     "frontend/.env.local",
-    "config/environments/.env.development"
+    "frontend/.env.example",
+    "config/environments/.env.development",
+    ".env.prod.template"
   ]
 
 [[redirects]]
