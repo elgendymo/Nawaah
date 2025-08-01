@@ -8,6 +8,21 @@
   NEXT_PUBLIC_API_URL = "https://nawaah.netlify.app"
   NEXT_PUBLIC_FRONTEND_URL = "https://nawaah.netlify.app"
 
+# Secrets scanning configuration
+[secrets]
+  # Exclude Supabase anonymous keys (these are meant to be public)
+  omit_keys = [
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+    "SUPABASE_ANON_KEY"
+  ]
+  # Exclude development environment files
+  omit_paths = [
+    "backend/.env",
+    "backend/.env.test",
+    "frontend/.env.local",
+    "config/environments/.env.development"
+  ]
+
 [[redirects]]
   from = "/*"
   to = "/index.html"
