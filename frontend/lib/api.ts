@@ -32,7 +32,7 @@ const getApiBaseUrl = () => {
   if (typeof window !== 'undefined') {
     const currentHost = window.location.hostname;
     console.log('Current hostname:', currentHost);
-
+    
     // If accessing via localhost, use localhost backend
     if (currentHost === 'localhost' || currentHost === '127.0.0.1') {
       console.log('Detected localhost access, using localhost backend');
@@ -42,10 +42,10 @@ const getApiBaseUrl = () => {
 
   // Priority 3: Server-side environment detection
   // Check for Docker-specific environment indicators
-  if (process.env.HOSTNAME === '0.0.0.0' ||
+  if (process.env.HOSTNAME === '0.0.0.0' || 
       process.env.PORT === '3000' ||
       process.env.NODE_ENV === 'production') {
-
+    
     // In Docker containers, always try backend container first
     console.log('Detected Docker/container environment');
     return 'http://backend:3001';

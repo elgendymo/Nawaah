@@ -19,4 +19,6 @@ else
 fi
 
 echo "🚀 Starting application server..."
+
+# Execute the main command (passed as arguments to this script)
 exec "$@"

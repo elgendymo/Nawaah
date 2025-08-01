@@ -12,26 +12,22 @@ COPY frontend/package*.json ./
 # Install dependencies
 RUN npm install
 
-# Builder stage
+# Rebuild the source code only when needed
 FROM node:18-alpine AS builder
-
 WORKDIR /usr/src/app
-
-# Copy dependencies from deps stage
 COPY --from=deps /usr/src/app/node_modules ./node_modules
+COPY frontend/ .
+# Set build-time arguments
+ARG NEXT_PUBLIC_API_URL
+ARG NEXT_PUBLIC_FRONTEND_URL
 
-# Copy source code
-COPY frontend .
-
-# Set build-time environment variables for Next.js
-ENV NEXT_PUBLIC_API_URL=http://backend:3001
-ENV NODE_ENV=production
-
-# Build the Next.js app
+# Set environment variables from build arguments
+ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+ENV NEXT_PUBLIC_FRONTEND_URL=${NEXT_PUBLIC_FRONTEND_URL}
 RUN npm run build
 
-# Production stage
-FROM node:18-alpine AS production
+# Production image, copy all the files and run next
+FROM node:18-alpine AS runner
 
 # Install security updates
 RUN apk update && apk upgrade && apk add --no-cache dumb-init
@@ -50,8 +46,9 @@ COPY frontend/package*.json ./
 RUN npm install --only=production && npm cache clean --force
 
 # Copy built application from builder stage
-COPY --from=builder /usr/src/app/.next/standalone ./
-COPY --from=builder /usr/src/app/.next/static ./.next/static
+COPY --from=builder /usr/src/app/.next ./.next
+COPY --from=builder /usr/src/app/node_modules ./node_modules
+COPY --from=builder /usr/src/app/package.json ./package.json
 COPY --from=builder /usr/src/app/public ./public
 
 # Change ownership to nodejs user
@@ -71,4 +68,4 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
 ENTRYPOINT ["dumb-init", "--"]
 
 # Define the command to run the app
-CMD ["node", "server.js"]
+CMD ["npm", "start"]

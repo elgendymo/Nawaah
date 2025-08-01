@@ -45,9 +45,6 @@ COPY --from=builder /usr/src/app/dist ./dist
 COPY --from=builder /usr/src/app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /usr/src/app/prisma ./prisma
 
-# Copy the database initialization script
-COPY backend/docker-entrypoint.sh ./docker-entrypoint.sh
-
 # Change ownership to nodejs user
 RUN chown -R nodejs:nodejs /usr/src/app
 
@@ -61,8 +58,5 @@ EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
   CMD node -e "require('http').get('http://localhost:3001/health', (res) => { process.exit(res.statusCode === 200 ? 0 : 1) })"
 
-# Use the entrypoint script for database initialization
-ENTRYPOINT ["./docker-entrypoint.sh"]
-
-# Define the command to run the app
-CMD ["npm", "start"]
+# Use a shell command as entrypoint instead of a script file
+ENTRYPOINT ["sh", "-c", "echo '🗄️  Initializing database...' && npx prisma migrate deploy && if [ \"$SEED_DATABASE\" = \"true\" ] || [ \"$NODE_ENV\" = \"development\" ]; then echo '🌱 Seeding database...' && (node dist/scripts/seed.js || echo 'ℹ️  Seeding skipped (data already exists)'); fi && echo '🚀 Starting application server...' && node dist/server.js"]
