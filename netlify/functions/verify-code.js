@@ -38,23 +38,26 @@ exports.handler = async (event, context) => {
       };
     }
 
-    // Initialize Supabase client
+    // Initialize Supabase client with service role key to bypass RLS
     const supabase = createClient(
       process.env.SUPABASE_URL,
-      process.env.SUPABASE_ANON_KEY
+      process.env.SUPABASE_SERVICE_KEY, // Use service role key instead of anon key
+      {
+        auth: { persistSession: false }
+      }
     );
 
-    // Query the database for the access code - Fixed table names
+    // Query the database for the access code using the correct Prisma table structure
     const { data: validCode, error: codeError } = await supabase
       .from('access_codes')
       .select(`
         id,
         code,
-        is_used,
+        isUsed,
         community_pools!inner(name)
       `)
       .eq('code', accessCode.trim())
-      .eq('is_used', false)
+      .eq('isUsed', false)
       .maybeSingle();
 
     // Check for database errors
@@ -63,7 +66,10 @@ exports.handler = async (event, context) => {
       return {
         statusCode: 500,
         headers: corsHeaders,
-        body: JSON.stringify({ error: 'Database query failed' }),
+        body: JSON.stringify({
+          error: 'Database query failed',
+          details: codeError.message
+        }),
       };
     }
 
@@ -72,11 +78,14 @@ exports.handler = async (event, context) => {
       return {
         statusCode: 400,
         headers: corsHeaders,
-        body: JSON.stringify({ error: 'Invalid or used access code' }),
+        body: JSON.stringify({
+          valid: false,
+          error: 'Invalid or used access code'
+        }),
       };
     }
 
-    // Handle the community pool data
+    // Handle the community pool data - match Prisma relationship structure
     const communityPoolData = validCode.community_pools;
     const communityPoolName = Array.isArray(communityPoolData)
       ? communityPoolData[0]?.name
@@ -97,7 +106,10 @@ exports.handler = async (event, context) => {
     return {
       statusCode: 500,
       headers: corsHeaders,
-      body: JSON.stringify({ error: 'Internal server error' }),
+      body: JSON.stringify({
+        error: 'Internal server error',
+        details: error.message
+      }),
     };
   }
 };

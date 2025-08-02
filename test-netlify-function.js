@@ -2,8 +2,8 @@
 const { handler } = require('./netlify/functions/verify-code.js');
 
 // Mock environment variables for testing
-process.env.SUPABASE_URL = 'https://nkeemueclpczpbspioib.supabase.co';
-process.env.SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5rZWVtdWVjbHBjenBic3Bpb2liIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTM5Nzg2MzIsImV4cCI6MjA2OTU1NDYzMn0.I-ws4jc1wYs5r3yASgJGz6X01vPvmBoRvoypOeGmOiA';
+process.env.SUPABASE_URL = 'your-supabase-url';
+process.env.SUPABASE_SERVICE_KEY = 'your-service-key';
 
 async function testFunction() {
   console.log('🧪 Testing verify-code Netlify function...\n');
@@ -55,8 +55,9 @@ async function testFunction() {
 
   console.log('\n' + '='.repeat(50) + '\n');
 
-  // Test 3: Valid Request (with test code)
+  // Test 3: Valid Request (with test code) - will fail without real credentials
   console.log('Test 3: Valid Request (with test accessCode)');
+  console.log('Note: This will fail without real Supabase credentials');
   const validEvent = {
     httpMethod: 'POST',
     headers: {
@@ -77,6 +78,7 @@ async function testFunction() {
   }
 
   console.log('\n🎉 Function testing completed!');
+  console.log('⚠️  Remember to set real environment variables in production');
 }
 
 // Run the test
