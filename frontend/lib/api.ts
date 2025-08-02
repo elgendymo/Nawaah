@@ -79,11 +79,11 @@ class ApiClient {
   private client: AxiosInstance;
 
   constructor() {
-    // Determine if we're using Supabase Edge Functions or traditional backend
+    // Always use Supabase Edge Functions when API_BASE_URL points to Supabase
     const isUsingSupabase = API_BASE_URL.includes('supabase.co/functions');
 
     this.client = axios.create({
-      baseURL: isUsingSupabase ? API_BASE_URL : `${API_BASE_URL}/api`,
+      baseURL: API_BASE_URL, // No /api prefix for Supabase Edge Functions
       headers: {
         'Content-Type': 'application/json',
       },

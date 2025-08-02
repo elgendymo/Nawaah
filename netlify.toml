@@ -12,10 +12,10 @@ package = "@netlify/plugin-nextjs"
 [build.environment]
 # Standard environment variables
 NODE_ENV                 = "production"
-# Keep using your existing backend for most APIs
-NEXT_PUBLIC_API_URL      = "https://nawaah.netlify.app"
+# Use Supabase Edge Functions as the primary API for production
+NEXT_PUBLIC_API_URL      = "https://nkeemueclpczpbspioib.supabase.co/functions/v1"
 NEXT_PUBLIC_FRONTEND_URL = "https://nawaah.netlify.app"
-# Add Supabase URL specifically for the verify-code function
+# Keep this for backward compatibility
 NEXT_PUBLIC_SUPABASE_FUNCTIONS_URL = "https://nkeemueclpczpbspioib.supabase.co/functions/v1"
 
 # Secrets scanning overrides

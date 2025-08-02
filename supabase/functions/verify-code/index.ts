@@ -37,7 +37,7 @@ const corsHeaders = {
   'Content-Type': 'application/json',
 };
 
-// Helper function to create JSON response
+// Helper function to create JSON response with proper CORS
 function createResponse(data: VerifyCodeResponse, status: number = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
@@ -45,10 +45,18 @@ function createResponse(data: VerifyCodeResponse, status: number = 200): Respons
   });
 }
 
+// Helper function to create CORS preflight response
+function createCorsResponse(): Response {
+  return new Response('ok', {
+    status: 200,
+    headers: corsHeaders
+  });
+}
+
 Deno.serve(async (req: Request): Promise<Response> => {
-  // Handle CORS preflight requests
+  // Handle CORS preflight requests first
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
+    return createCorsResponse();
   }
 
   // Only allow POST requests
