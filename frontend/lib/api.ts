@@ -17,6 +17,7 @@ const getApiBaseUrl = () => {
   // Log all environment variables for debugging
   console.log('Environment check:', {
     NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
+    NEXT_PUBLIC_SUPABASE_FUNCTIONS_URL: process.env.NEXT_PUBLIC_SUPABASE_FUNCTIONS_URL,
     NODE_ENV: process.env.NODE_ENV,
     HOSTNAME: process.env.HOSTNAME,
     PORT: process.env.PORT
@@ -32,7 +33,7 @@ const getApiBaseUrl = () => {
   if (typeof window !== 'undefined') {
     const currentHost = window.location.hostname;
     console.log('Current hostname:', currentHost);
-    
+
     // If accessing via localhost, use localhost backend
     if (currentHost === 'localhost' || currentHost === '127.0.0.1') {
       console.log('Detected localhost access, using localhost backend');
@@ -42,10 +43,10 @@ const getApiBaseUrl = () => {
 
   // Priority 3: Server-side environment detection
   // Check for Docker-specific environment indicators
-  if (process.env.HOSTNAME === '0.0.0.0' || 
+  if (process.env.HOSTNAME === '0.0.0.0' ||
       process.env.PORT === '3000' ||
       process.env.NODE_ENV === 'production') {
-    
+
     // In Docker containers, always try backend container first
     console.log('Detected Docker/container environment');
     return 'http://backend:3001';
@@ -56,9 +57,15 @@ const getApiBaseUrl = () => {
   return 'http://localhost:3001';
 };
 
+const getSupabaseFunctionsUrl = () => {
+  return process.env.NEXT_PUBLIC_SUPABASE_FUNCTIONS_URL || '';
+};
+
 const API_BASE_URL = getApiBaseUrl();
+const SUPABASE_FUNCTIONS_URL = getSupabaseFunctionsUrl();
 
 console.log('Final API_BASE_URL:', API_BASE_URL);
+console.log('Final SUPABASE_FUNCTIONS_URL:', SUPABASE_FUNCTIONS_URL);
 
 // Static fallback data for better UX
 const FALLBACK_DATA = {
@@ -72,8 +79,11 @@ class ApiClient {
   private client: AxiosInstance;
 
   constructor() {
+    // Determine if we're using Supabase Edge Functions or traditional backend
+    const isUsingSupabase = API_BASE_URL.includes('supabase.co/functions');
+
     this.client = axios.create({
-      baseURL: `${API_BASE_URL}/api`,
+      baseURL: isUsingSupabase ? API_BASE_URL : `${API_BASE_URL}/api`,
       headers: {
         'Content-Type': 'application/json',
       },
@@ -170,6 +180,19 @@ class ApiClient {
 
   // Auth methods
   async verifyAccessCode(accessCode: string) {
+    // Use Supabase Edge Function for verify-code if available, otherwise use main API
+    if (SUPABASE_FUNCTIONS_URL) {
+      const response = await axios.post(
+        `${SUPABASE_FUNCTIONS_URL}/verify-code`,
+        { accessCode },
+        {
+          headers: { 'Content-Type': 'application/json' },
+          timeout: 8000
+        }
+      );
+      return response.data;
+    }
+    // Fallback to main API
     const response = await this.client.post('/auth/verify-code', { accessCode });
     return response.data;
   }
