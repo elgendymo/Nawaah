@@ -180,21 +180,36 @@ class ApiClient {
 
   // Auth methods
   async verifyAccessCode(accessCode: string) {
-    // Use Supabase Edge Function for verify-code if available, otherwise use main API
-    if (SUPABASE_FUNCTIONS_URL) {
-      const response = await axios.post(
-        `${SUPABASE_FUNCTIONS_URL}/verify-code`,
-        { accessCode },
-        {
-          headers: { 'Content-Type': 'application/json' },
-          timeout: 8000
-        }
-      );
+    try {
+      // Direct call to Supabase Edge Function with proper CORS handling
+      const response = await axios({
+        method: 'POST',
+        url: `${SUPABASE_FUNCTIONS_URL}/verify-code`,
+        data: { accessCode },
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        timeout: 10000,
+        withCredentials: false, // Important for CORS
+      });
       return response.data;
+    } catch (error: any) {
+      console.error('Verify code error:', error);
+
+      // If Supabase function fails, try the main API as fallback
+      if (error.code === 'ERR_NETWORK' || error.message?.includes('CORS')) {
+        console.log('Supabase function failed, trying fallback...');
+        try {
+          const fallbackResponse = await this.client.post('/auth/verify-code', { accessCode });
+          return fallbackResponse.data;
+        } catch (fallbackError) {
+          console.error('Fallback also failed:', fallbackError);
+          throw error; // Throw original error
+        }
+      }
+      throw error;
     }
-    // Fallback to main API
-    const response = await this.client.post('/auth/verify-code', { accessCode });
-    return response.data;
   }
 
   async register(accessCode: string, email: string): Promise<AuthResponse> {

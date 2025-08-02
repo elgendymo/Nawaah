@@ -29,35 +29,42 @@ interface VerifyCodeResponse {
   error?: string;
 }
 
-// CORS headers for cross-origin requests
+// CORS headers for cross-origin requests - Enhanced for better compatibility
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Content-Type': 'application/json',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-requested-with, accept, origin, referer, user-agent',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS, PATCH',
+  'Access-Control-Max-Age': '86400',
+  'Vary': 'Origin',
 };
 
 // Helper function to create JSON response with proper CORS
 function createResponse(data: VerifyCodeResponse, status: number = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
-    headers: corsHeaders,
+    headers: {
+      ...corsHeaders,
+      'Content-Type': 'application/json',
+    },
   });
 }
 
 // Helper function to create CORS preflight response
 function createCorsResponse(): Response {
-  return new Response('ok', {
+  return new Response(null, {
     status: 200,
     headers: corsHeaders
   });
 }
 
 Deno.serve(async (req: Request): Promise<Response> => {
-  // Handle CORS preflight requests first
+  // Always handle CORS first - critical for preflight requests
   if (req.method === 'OPTIONS') {
+    console.log('Handling CORS preflight request');
     return createCorsResponse();
   }
+
+  console.log(`Received ${req.method} request to verify-code`);
 
   // Only allow POST requests
   if (req.method !== 'POST') {

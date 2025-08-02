@@ -57,6 +57,8 @@
     "matchmaking"
   ],
   "author": "Nawaah Team",
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.53.0"
+  }
 }
-

@@ -12,10 +12,10 @@ package = "@netlify/plugin-nextjs"
 [build.environment]
 # Standard environment variables
 NODE_ENV                 = "production"
-# Use Supabase Edge Functions as the primary API for production
-NEXT_PUBLIC_API_URL      = "https://nkeemueclpczpbspioib.supabase.co/functions/v1"
+# Temporarily use your backend deployed on Netlify Functions
+NEXT_PUBLIC_API_URL      = "https://nawaah.netlify.app/.netlify/functions"
 NEXT_PUBLIC_FRONTEND_URL = "https://nawaah.netlify.app"
-# Keep this for backward compatibility
+# Keep Supabase URL for future use
 NEXT_PUBLIC_SUPABASE_FUNCTIONS_URL = "https://nkeemueclpczpbspioib.supabase.co/functions/v1"
 
 # Secrets scanning overrides
