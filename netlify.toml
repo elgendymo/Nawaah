@@ -1,7 +1,7 @@
 [build]
-base = "frontend"
-command = "npm ci && npm run build"
-publish = "out"
+  command = "npm install && npm run build"
+  publish = ".next"
+  base = "frontend"
 
-[build.environment]
-NODE_VERSION = "18"
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
