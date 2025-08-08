@@ -1,4 +1,16 @@
 // Simple JavaScript security test that can run without TypeScript compilation
+require('tsx/cjs');
+var express = require('express');
+
+jest.mock('@prisma/client', function() {
+  return {
+    PrismaClient: jest.fn(function() { return { $disconnect: jest.fn() }; })
+  };
+});
+
+jest.mock('node-cron', function() {
+  return { schedule: jest.fn() };
+});
 
 describe('Basic Security Tests', function() {
   test('Security framework is operational', function() {
@@ -22,20 +34,32 @@ describe('Basic Security Tests', function() {
   });
 
   test('Security measures validation', function() {
-    // Basic security configuration test
-    var requiredSecurityMeasures = [
-      'CORS protection',
-      'Rate limiting',
-      'Input validation',
-      'JWT authentication',
-      'Helmet security headers'
-    ];
+    var listenSpy = jest
+      .spyOn(express.application, 'listen')
+      .mockImplementation(function() {
+        return { close: jest.fn() };
+      });
 
-    requiredSecurityMeasures.forEach(function(measure) {
-      expect(measure).toBeDefined();
+    var app = require('../../dist/server').app;
+    listenSpy.mockRestore();
+
+    var middlewareNames = app._router.stack.map(function(layer) {
+      return layer.name || (layer.handle && layer.handle.name);
     });
 
-    console.log('✅ Security measures validation passed');
+    expect(middlewareNames).toContain('helmetMiddleware');
+    expect(middlewareNames).toContain('corsMiddleware');
+
+    var hasRateLimit = app._router.stack.some(function(layer) {
+      return (
+        layer.name === '<anonymous>' &&
+        layer.regexp &&
+        layer.regexp.toString().includes('^\\/api')
+      );
+    });
+
+    expect(hasRateLimit).toBe(true);
+    console.log('✅ Security middleware validation passed');
   });
 
   test('Input sanitization patterns detected', function() {
