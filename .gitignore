@@ -83,3 +83,12 @@ config/environments/.env.production.local
 # Backup files
 *.backup
 *.bak
+
+# API Keys and secrets
+*.key
+*.pem
+*secret*
+*token*
+secrets/
+.secrets/
+

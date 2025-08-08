@@ -1,18 +1,19 @@
-# netlify.toml (at repo root)
-
 [build]
-# Run install and build from the repo root
-base    = "."
-command = "NODE_ENV=production npm ci && npm run build --prefix frontend"
-publish = "frontend/.next"
+  # Build command
+  command = "npm run build"
+  # Build output directory
+  publish = "dist"
 
 [build.environment]
-NODE_ENV = "production"
+  # Node version
+  NODE_VERSION = "18"
 
-[[plugins]]
-package = "@netlify/plugin-nextjs"
 
-[[redirects]]
-from   = "/*"
-to     = "/index.html"
-status = 200
+# Headers for security
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-XSS-Protection = "1; mode=block"
+    X-Content-Type-Options = "nosniff"
+
