@@ -1,4 +1,4 @@
-# Security Guidelines for Shajrah Match
+# Security Guidelines for Nawaah
 
 ## Environment Variables Security
 
