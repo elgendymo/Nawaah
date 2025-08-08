@@ -17,9 +17,9 @@
 Add these in **Site settings → Environment variables**:
 
 ```
-NEXT_PUBLIC_SUPABASE_URL=https://nkeemueclpczpbspioib.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5rZWVtdWVjbHBjenBic3Bpb2liIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTM5Nzg2MzIsImV4cCI6MjA2OTU1NDYzMn0.I-ws4jc1wYs5r3yASgJGz6X01vPvmBoRvoypOeGmOiA
-NEXT_PUBLIC_SUPABASE_FUNCTIONS_URL=https://nkeemueclpczpbspioib.supabase.co/functions/v1
+NEXT_PUBLIC_SUPABASE_URL=https://your-supabase-project.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
+NEXT_PUBLIC_SUPABASE_FUNCTIONS_URL=https://your-supabase-project.supabase.co/functions/v1
 NEXT_PUBLIC_API_URL=https://YOUR-BACKEND-DOMAIN.herokuapp.com
 ```
 
@@ -28,9 +28,9 @@ NEXT_PUBLIC_API_URL=https://YOUR-BACKEND-DOMAIN.herokuapp.com
 ### Backend Environment Variables (for your backend hosting):
 
 ```
-DATABASE_URL=postgresql://postgres:Thebulshitsquad22022@db.nkeemueclpczpbspioib.supabase.co:5432/postgres
-SUPABASE_URL=https://nkeemueclpczpbspioib.supabase.co
-SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5rZWVtdWVjbHBjenBic3Bpb2liIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTM5Nzg2MzIsImV4cCI6MjA2OTU1NDYzMn0.I-ws4jc1wYs5r3yASgJGz6X01vPvmBoRvoypOeGmOiA
+DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@db.your-project.supabase.co:5432/postgres
+SUPABASE_URL=https://your-supabase-project.supabase.co
+SUPABASE_ANON_KEY=your_supabase_anon_key
 FRONTEND_URL=https://nawaah.netlify.app
 ```
 

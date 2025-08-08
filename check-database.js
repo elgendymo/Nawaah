@@ -1,9 +1,9 @@
 // Test script to check database schema and access codes
 const { createClient } = require('@supabase/supabase-js');
 
-// Environment variables
-const supabaseUrl = 'https://nkeemueclpczpbspioib.supabase.co';
-const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5rZWVtdWVjbHBjenBic3Bpb2liIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTM5Nzg2MzIsImV4cCI6MjA2OTU1NDYzMn0.I-ws4jc1wYs5r3yASgJGz6X01vPvmBoRvoypOeGmOiA';
+// Environment variables (use real values when running)
+const supabaseUrl = process.env.SUPABASE_URL || 'https://your-supabase-project.supabase.co';
+const supabaseKey = process.env.SUPABASE_ANON_KEY || 'your_supabase_anon_key';
 
 async function checkDatabase() {
   console.log('🔍 Checking database schema and data...\n');
