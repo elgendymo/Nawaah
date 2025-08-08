@@ -62,7 +62,7 @@ app.use('/api/matches', matchRoutes);
 app.use('/api/community', communityRoutes);
 
 // Error handling middleware
-app.use((err: any, req: express.Request, res: express.Response) => {
+app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
   logger.error('Unhandled error:', err);
   res.status(500).json({
     error: 'Internal server error',
