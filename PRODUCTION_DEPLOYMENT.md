@@ -19,6 +19,7 @@ Add these in **Site settings → Environment variables**:
 ```
 NEXT_PUBLIC_SUPABASE_URL=https://nkeemueclpczpbspioib.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5rZWVtdWVjbHBjenBic3Bpb2liIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTM5Nzg2MzIsImV4cCI6MjA2OTU1NDYzMn0.I-ws4jc1wYs5r3yASgJGz6X01vPvmBoRvoypOeGmOiA
+NEXT_PUBLIC_SUPABASE_FUNCTIONS_URL=https://nkeemueclpczpbspioib.supabase.co/functions/v1
 NEXT_PUBLIC_API_URL=https://YOUR-BACKEND-DOMAIN.herokuapp.com
 ```
 
