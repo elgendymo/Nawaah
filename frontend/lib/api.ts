@@ -30,9 +30,9 @@ const getApiBaseUrl = () => {
     PORT: process.env.PORT
   });
 
-  // Priority 1: Explicit NEXT_PUBLIC_API_URL (Docker/deployment override)
-  if (process.env.NEXT_PUBLIC_API_URL) {
-    debugLog('Using NEXT_PUBLIC_API_URL:', process.env.NEXT_PUBLIC_API_URL);
+  // Priority 1: Explicit NEXT_PUBLIC_API_URL, but only use in production
+  if (process.env.NODE_ENV === 'production' && process.env.NEXT_PUBLIC_API_URL) {
+    debugLog('Using NEXT_PUBLIC_API_URL (production):', process.env.NEXT_PUBLIC_API_URL);
     return process.env.NEXT_PUBLIC_API_URL;
   }
 
@@ -50,11 +50,12 @@ const getApiBaseUrl = () => {
 
   // Priority 3: Server-side environment detection
   // Check for Docker-specific environment indicators
-  if (process.env.HOSTNAME === '0.0.0.0' ||
-      process.env.PORT === '3000' ||
-      process.env.NODE_ENV === 'production') {
-
-    // In Docker containers, always try backend container first
+  if (
+    process.env.HOSTNAME === '0.0.0.0' ||
+    process.env.PORT === '3000' ||
+    process.env.NODE_ENV === 'production'
+  ) {
+    // In Docker containers or production builds without explicit API URL, use backend container
     debugLog('Detected Docker/container environment');
     return 'http://backend:3001';
   }
@@ -65,7 +66,11 @@ const getApiBaseUrl = () => {
 };
 
 const getSupabaseFunctionsUrl = () => {
-  return process.env.NEXT_PUBLIC_SUPABASE_FUNCTIONS_URL || '';
+  // Only use Supabase Edge Functions in production
+  if (process.env.NODE_ENV === 'production') {
+    return process.env.NEXT_PUBLIC_SUPABASE_FUNCTIONS_URL || '';
+  }
+  return '';
 };
 
 const API_BASE_URL = getApiBaseUrl();
