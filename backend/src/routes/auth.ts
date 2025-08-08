@@ -127,28 +127,45 @@ router.post('/verify-code', [
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-      return res.status(400).json({ errors: errors.array() });
+      logger.warn('Validation errors:', errors.array());
+      return res.status(400).json({ valid: false, error: 'Access code is required' });
     }
 
     const { accessCode } = req.body;
 
-    const validCode = await prisma.accessCode.findUnique({
-      where: { code: accessCode, isUsed: false },
+    // Verify access code directly from database
+    const validCode = await prisma.accessCode.findFirst({
+      where: {
+        code: accessCode.trim(),
+        isUsed: false
+      },
       include: { communityPool: true }
     });
 
     if (!validCode) {
-      return res.status(400).json({ error: 'Invalid or used access code' });
+      logger.warn('Invalid access code attempt:', { accessCode });
+      return res.status(400).json({
+        valid: false,
+        error: 'Invalid or used access code'
+      });
     }
 
-    res.json({
-      valid: true,
+    logger.info('Valid access code verified:', {
+      accessCode,
       communityPool: validCode.communityPool?.name
     });
 
+    res.json({
+      valid: true,
+      communityPool: validCode.communityPool?.name || 'Unknown'
+    });
+
   } catch (error) {
-    logger.error('Code verification error:', error);
-    res.status(500).json({ error: 'Verification failed' });
+    logger.error('Access code verification error:', error);
+    res.status(500).json({
+      valid: false,
+      error: 'Server error during verification'
+    });
   }
 });
 

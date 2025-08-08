@@ -91,9 +91,7 @@ class ApiClient {
   private client: AxiosInstance;
 
   constructor() {
-    // Always use Supabase Edge Functions when API_BASE_URL points to Supabase
-    const isUsingSupabase = API_BASE_URL.includes('supabase.co/functions');
-
+    API_BASE_URL.includes('supabase.co/functions');
     this.client = axios.create({
       baseURL: API_BASE_URL, // No /api prefix for Supabase Edge Functions
       headers: {
@@ -193,44 +191,13 @@ class ApiClient {
   // Auth methods
   async verifyAccessCode(accessCode: string) {
     try {
-      if (SUPABASE_FUNCTIONS_URL) {
-        // Direct call to Supabase Edge Function with proper CORS handling
-        const response = await axios({
-          method: 'POST',
-          url: `${SUPABASE_FUNCTIONS_URL}/verify-code`,
-          data: { accessCode },
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            Authorization: `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`,
-          },
-          timeout: 10000,
-          withCredentials: false, // Important for CORS
-        });
-        return response.data;
-      }
-
-      // No Supabase function configured - use API directly
-      const directResponse = await this.client.post('/verify-code', { accessCode });
-      return directResponse.data;
+      // Use direct backend API endpoint instead of complex function endpoints
+      const response = await this.client.post('/auth/verify-code', { accessCode });
+      return response.data;
     } catch (error: any) {
       if (process.env.NODE_ENV === 'development') {
-        console.error('Verify code error:', error);
+        console.error('Access code verification error:', error);
       }
-
-      // If Supabase function fails, try the main API as fallback
-      if (SUPABASE_FUNCTIONS_URL) {
-        try {
-          const fallbackResponse = await this.client.post('/verify-code', { accessCode });
-          return fallbackResponse.data;
-        } catch (fallbackError) {
-          if (process.env.NODE_ENV === 'development') {
-            console.error('Fallback also failed:', fallbackError);
-          }
-          throw error; // Throw original error
-        }
-      }
-
       throw error;
     }
   }
