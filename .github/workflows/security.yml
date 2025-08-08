@@ -5,6 +5,7 @@ on:
     branches: [ main, develop ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
   schedule:
     # Run security scans daily at 2 AM UTC
     - cron: '0 2 * * *'
@@ -54,7 +55,7 @@ jobs:
       continue-on-error: true
 
     - name: Run Snyk Security Test
-      if: ${{ secrets.SNYK_TOKEN != null }}
+      if: secrets.SNYK_TOKEN
       uses: snyk/actions/node@master
       env:
         SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
@@ -127,7 +128,7 @@ jobs:
         npm ci --prefer-offline || npm install
 
     - name: Run Snyk Monitor (Backend)
-      if: ${{ secrets.SNYK_TOKEN != null }}
+      if: secrets.SNYK_TOKEN
       uses: snyk/actions/node@master
       env:
         SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
@@ -142,7 +143,7 @@ jobs:
         npm ci --prefer-offline || npm install
 
     - name: Run Snyk Monitor (Frontend)
-      if: ${{ secrets.SNYK_TOKEN != null }}
+      if: secrets.SNYK_TOKEN
       uses: snyk/actions/node@master
       env:
         SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
