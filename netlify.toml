@@ -9,19 +9,6 @@ publish = "frontend/.next"
 [[plugins]]
 package = "@netlify/plugin-nextjs"
 
-[build.environment]
-# Standard environment variables
-NODE_ENV                 = "production"
-# Temporarily use your backend deployed on Netlify Functions
-NEXT_PUBLIC_API_URL      = "https://nawaah.netlify.app/.netlify/functions"
-NEXT_PUBLIC_FRONTEND_URL = "https://nawaah.netlify.app"
-# Keep Supabase URL for future use
-NEXT_PUBLIC_SUPABASE_FUNCTIONS_URL = "https://nkeemueclpczpbspioib.supabase.co/functions/v1"
-
-# Secrets scanning overrides
-SECRETS_SCAN_OMIT_KEYS  = "NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_ANON_KEY,NEXT_PUBLIC_SUPABASE_URL,SUPABASE_URL,NODE_ENV,PORT,DATABASE_URL,DATABASE_PROVIDER"
-SECRETS_SCAN_OMIT_PATHS = "backend/.env,backend/.env.test,backend/.env.example,backend/package.json,frontend/.env.local,frontend/.env.example,config/environments/.env.development,config/environments/.env.production,.env.prod.template,docker-compose.yml,docker-compose.prod.yml,backend/Dockerfile,frontend/Dockerfile"
-
 [[redirects]]
 from   = "/*"
 to     = "/index.html"

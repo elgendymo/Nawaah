@@ -51,42 +51,27 @@ export default function DashboardPage() {
         return;
       }
 
-      // Use cached methods with fallbacks
-      const [matchesResult, cooldownResult] = await Promise.all([
-        apiClient.getMatchesWithFallback(),
-        apiClient.getCooldownStatusWithFallback()
+      // Use simple direct API calls
+      const [matchesData, cooldownData] = await Promise.all([
+        apiClient.getMatches(),
+        apiClient.getCooldownStatus()
       ]);
 
       // Handle matches data
-      setMatches(matchesResult.data);
-      const currentInterests = matchesResult.data.filter(() => false).length; // Placeholder
+      setMatches(matchesData);
+      const currentInterests = matchesData.filter(() => false).length; // Placeholder
       setInterestCount(currentInterests);
 
       // Handle cooldown data
-      setCooldownStatus(cooldownResult.data);
+      setCooldownStatus(cooldownData);
 
-      // Set connection status for user feedback
-      const hasErrors = matchesResult.error || cooldownResult.error;
-      const fromCache = matchesResult.fromCache || cooldownResult.fromCache;
-
-      if (hasErrors && !fromCache) {
-        setConnectionStatus('offline');
-        setError('Using default data - connection issues detected');
-      } else if (fromCache) {
-        setConnectionStatus('cached');
-        if (hasErrors) {
-          setError(matchesResult.error || cooldownResult.error || 'Using cached data');
-        }
-      } else {
-        setConnectionStatus('online');
-      }
-
-    } catch (err: any) {
-      // This should rarely happen with our fallback system
+      setConnectionStatus('online');
+    } catch (error: any) {
+      console.error('Dashboard loading error:', error);
+      setError('Unable to load dashboard data');
       setConnectionStatus('offline');
-      setError('Unable to load dashboard. Please check your connection and try again.');
 
-      // Set fallback data to prevent empty state
+      // Set fallback data
       setMatches([]);
       setCooldownStatus({ inCooldown: false });
     } finally {

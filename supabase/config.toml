@@ -1,11 +1,17 @@
+# Supabase configuration - functions removed for simplicity
+# Using direct backend API approach instead
 
-[functions.verify-code]
+[api]
 enabled = true
-verify_jwt = true
-import_map = "./functions/verify-code/deno.json"
-# Uncomment to specify a custom file path to the entrypoint.
-# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
-entrypoint = "./functions/verify-code/index.ts"
-# Specifies static files to be bundled with the function. Supports glob patterns.
-# For example, if you want to serve static HTML pages in your function:
-# static_files = [ "./functions/verify-code/*.html" ]
+port = 54321
+
+[db]
+enabled = true
+port = 54322
+
+[studio]
+enabled = true
+port = 54323
+
+[auth]
+enabled = true
