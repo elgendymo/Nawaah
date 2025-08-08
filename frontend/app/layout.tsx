@@ -10,11 +10,6 @@ export const metadata: Metadata = {
     icon: '/assets/photos/nawaah-logo.png',
     apple: '/assets/photos/nawaah-logo.png',
   },
-  viewport: {
-    width: 'device-width',
-    initialScale: 1,
-    maximumScale: 1,
-  },
   robots: {
     index: true,
     follow: true,
@@ -30,6 +25,12 @@ export const metadata: Metadata = {
     title: 'Nawaah - Meaningful Connections',
     description: 'Connect with like-minded people through shared interests and values',
   },
+};
+
+export const viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
 };
 
 export default function RootLayout({

@@ -13,13 +13,16 @@ import {
 
 // Simple API URL configuration - no functions, just backend API
 const getApiBaseUrl = () => {
+  // Guard against undefined NODE_ENV during build
+  const nodeEnv = process.env.NODE_ENV || 'development';
+  
   // Production: Use your deployed backend API
-  if (process.env.NODE_ENV === 'production') {
-    return process.env.NEXT_PUBLIC_API_URL || 'https://your-backend-api.com';
+  if (nodeEnv === 'production') {
+    return process.env.NEXT_PUBLIC_API_URL || 'https://nawaah-backend.netlify.app';
   }
 
   // Development: Use local backend
-  return 'http://localhost:3001';
+  return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 };
 
 const API_BASE_URL = getApiBaseUrl();
