@@ -62,11 +62,9 @@ export default function HomePage() {
   }
 
   return (
-    <div className="min-h-screen">
-      <main className="container mx-auto px-4 py-8">
-        <Hero />
-        <AuthForm />
-      </main>
-    </div>
+    <main className="container mx-auto px-4 py-8">
+      <Hero />
+      <AuthForm />
+    </main>
   );
 }
