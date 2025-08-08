@@ -25,42 +25,27 @@ Shajrah Match implements a comprehensive testing strategy to ensure the platform
 ### Project Test Organization
 
 ```
+backend/
+└── tests/
+    ├── helpers/
+    │   └── database.ts
+    ├── security/
+    │   ├── api.security.test.ts
+    │   ├── auth.security.test.ts
+    │   └── basic.security.test.js
+    ├── security-setup.ts
+    ├── setup.js
+    └── setup.ts
+
+frontend/
+└── __tests__/
+    ├── accessibility/
+    │   └── a11y.test.tsx
+    └── security/
+        └── xss-prevention.test.tsx
+
 tests/
-├── backend/
-│   ├── unit/
-│   │   ├── services/
-│   │   │   ├── MatchingEngine.test.ts
-│   │   │   └── AuthService.test.ts
-│   │   ├── middleware/
-│   │   │   └── auth.test.ts
-│   │   └── utils/
-│   │       └── validation.test.ts
-│   ├── integration/
-│   │   ├── auth.test.ts
-│   │   ├── profile.test.ts
-│   │   ├── matches.test.ts
-│   │   └── community.test.ts
-│   └── e2e/
-│       └── matching-flow.test.ts
-├── frontend/
-│   ├── components/
-│   │   ├── AuthForm.test.tsx
-│   │   ├── MatchCard.test.tsx
-│   │   └── ProfileForm.test.tsx
-│   ├── pages/
-│   │   ├── dashboard.test.tsx
-│   │   └── profile-setup.test.tsx
-│   └── utils/
-│       └── api.test.ts
-├── e2e/
-│   ├── user-registration.cy.ts
-│   ├── profile-creation.cy.ts
-│   ├── matching-flow.cy.ts
-│   └── organizer-dashboard.cy.ts
-└── fixtures/
-    ├── users.json
-    ├── profiles.json
-    └── matches.json
+└── api-tests.http
 ```
 
 ## Backend Testing
