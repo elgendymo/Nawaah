@@ -1,6 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // Configure for Netlify deployment
+  output: 'export',
+  distDir: 'out',
   images: {
     unoptimized: true
   },

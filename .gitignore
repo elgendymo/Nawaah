@@ -94,3 +94,6 @@ config/environments/.env.production.local
 secrets/
 .secrets/
 
+
+# Local Netlify folder
+.netlify

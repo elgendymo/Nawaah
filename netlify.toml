@@ -1,8 +1,8 @@
 [build]
   # Build command
-  command = "npm run build"
+  command = "npm install && npm run build"
   # Build output directory
-  publish = "dist"
+  publish = "frontend/out"
 
 [build.environment]
   # Node version
