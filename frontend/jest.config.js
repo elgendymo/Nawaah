@@ -34,28 +34,10 @@ const customJestConfig = {
       statements: 70
     }
   },
-  moduleNameMapping: {
+  moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/$1',
   },
-  testTimeout: 10000,
-  projects: [
-    {
-      displayName: 'unit',
-      testMatch: ['<rootDir>/__tests__/unit/**/*.test.(ts|tsx)']
-    },
-    {
-      displayName: 'integration',
-      testMatch: ['<rootDir>/__tests__/integration/**/*.test.(ts|tsx)']
-    },
-    {
-      displayName: 'accessibility',
-      testMatch: ['<rootDir>/__tests__/accessibility/**/*.test.(ts|tsx)']
-    },
-    {
-      displayName: 'security',
-      testMatch: ['<rootDir>/__tests__/security/**/*.test.(ts|tsx)']
-    }
-  ]
+  testTimeout: 10000
 }
 
 module.exports = createJestConfig(customJestConfig)

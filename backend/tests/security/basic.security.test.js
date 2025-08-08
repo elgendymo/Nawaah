@@ -47,8 +47,8 @@ describe('Basic Security Tests', function() {
     ];
 
     maliciousInputs.forEach(function(input) {
-      // Test that input contains malicious patterns
-      expect(input).toMatch(/[<>'"]/);
+      // Test that input contains common malicious patterns
+      expect(input).toMatch(/(?:[<>'"$]|\.\.\/)/);
     });
 
     console.log('✅ Input sanitization patterns detected');

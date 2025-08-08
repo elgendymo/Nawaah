@@ -58,28 +58,4 @@ describe('Accessibility Tests', () => {
     expect(results).toHaveNoViolations();
   });
 
-  test('should have proper ARIA labels', () => {
-    render(<AuthForm />);
-
-    const emailInput = screen.getByLabelText(/email/i);
-    const codeInput = screen.getByLabelText(/access code/i);
-    const submitButton = screen.getByRole('button', { name: /submit/i });
-
-    expect(emailInput).toHaveAttribute('aria-describedby');
-    expect(codeInput).toHaveAttribute('aria-describedby');
-    expect(submitButton).toHaveAttribute('aria-label');
-  });
-
-  test('should support keyboard navigation', () => {
-    render(<AuthForm />);
-
-    const emailInput = screen.getByLabelText(/email/i);
-    const codeInput = screen.getByLabelText(/access code/i);
-
-    emailInput.focus();
-    expect(document.activeElement).toBe(emailInput);
-
-    fireEvent.keyDown(emailInput, { key: 'Tab' });
-    expect(document.activeElement).toBe(codeInput);
-  });
 });

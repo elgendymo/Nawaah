@@ -57,17 +57,17 @@ process.env.NEXT_PUBLIC_API_URL = 'http://localhost:3001';
 process.env.NEXT_PUBLIC_FRONTEND_URL = 'http://localhost:3000';
 
 // Global security test utilities
-global.securityTestUtils = {
-  generateXSSPayload: () => '<script>alert("xss")</script>',
-  generateLongString: (length: number) => 'A'.repeat(length),
-  generateSQLInjection: () => "'; DROP TABLE users; --",
-  createMockResponse: (data: any, status = 200) => ({
-    data,
-    status,
-    statusText: status === 200 ? 'OK' : 'Error',
-    headers: {},
-  }),
-};
+  global.securityTestUtils = {
+    generateXSSPayload: () => '<script>alert("xss")</script>',
+    generateLongString: (length) => 'A'.repeat(length),
+    generateSQLInjection: () => "'; DROP TABLE users; --",
+    createMockResponse: (data, status = 200) => ({
+      data,
+      status,
+      statusText: status === 200 ? 'OK' : 'Error',
+      headers: {},
+    }),
+  };
 
 // Mock DOMPurify for testing
 jest.mock('dompurify', () => ({

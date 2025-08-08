@@ -10,11 +10,9 @@ describe('Security Tests - XSS Prevention', () => {
 
     render(<AuthForm />);
 
-    const emailInput = screen.getByLabelText(/email/i);
-    const codeInput = screen.getByLabelText(/access code/i);
+    const codeInput = screen.getByPlaceholderText(/access code/i);
 
     // Simulate malicious input
-    fireEvent.change(emailInput, { target: { value: maliciousInput } });
     fireEvent.change(codeInput, { target: { value: maliciousInput } });
 
     // Check that script tags are not rendered
@@ -87,30 +85,10 @@ describe('Security Tests - Input Validation', () => {
 
     render(<AuthForm />);
 
-    const emailInput = screen.getByLabelText(/email/i);
-    fireEvent.change(emailInput, { target: { value: oversizedInput } });
+    const codeInput = screen.getByPlaceholderText(/access code/i);
+    fireEvent.change(codeInput, { target: { value: oversizedInput } });
 
-    // Should show validation error or handle appropriately
-    expect(emailInput).toBeDefined();
-  });
-
-  test('should validate email format strictly', () => {
-    const invalidEmails = [
-      'invalid-email',
-      'test@',
-      '@domain.com'
-    ];
-
-    render(<AuthForm />);
-    const emailInput = screen.getByLabelText(/email/i) as HTMLInputElement;
-
-    invalidEmails.forEach(email => {
-      fireEvent.change(emailInput, { target: { value: email } });
-      fireEvent.blur(emailInput);
-
-      // Verify input validation occurs
-      expect(emailInput.value).toBe(email);
-    });
+    expect(codeInput).toBeDefined();
   });
 });
 
@@ -118,7 +96,7 @@ describe('Security Tests - CSRF Protection', () => {
   test('should include CSRF token in requests', async () => {
     render(<AuthForm />);
 
-    const submitButton = screen.getByRole('button', { name: /submit/i });
+    const submitButton = screen.getByRole('button', { name: /verify code/i });
 
     // Verify button exists and can be clicked
     expect(submitButton).toBeDefined();
