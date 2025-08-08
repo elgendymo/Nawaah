@@ -63,7 +63,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
     });
 
     // Format candidate profiles (basic info only, no sensitive data)
-    const formattedMatches = matches.map(match => ({
+    const formattedMatches = matches.map((match: typeof matches[0]) => ({
       id: match.id,
       compatibilityScore: match.compatibilityScore,
       candidate: {
@@ -213,7 +213,7 @@ router.get('/history', authenticateToken, async (req: AuthRequest, res: Response
       orderBy: { createdAt: 'desc' }
     });
 
-    const history = matches.map(match => ({
+    const history = matches.map((match: typeof matches[0]) => ({
       id: match.id,
       candidate: {
         firstName: match.candidate.profile?.firstName,

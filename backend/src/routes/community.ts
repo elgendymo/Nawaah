@@ -122,7 +122,7 @@ router.get('/members', authenticateToken, requireRole(['ORGANIZER', 'ADMIN']), a
       orderBy: { createdAt: 'desc' }
     });
 
-    const formattedMembers = members.map(member => ({
+    const formattedMembers = members.map((member: typeof members[0]) => ({
       id: member.id,
       email: member.email,
       role: member.role,
@@ -192,7 +192,7 @@ router.get('/matches', authenticateToken, requireRole(['ORGANIZER', 'ADMIN']), a
       orderBy: { createdAt: 'desc' }
     });
 
-    const formattedMatches = matches.map(match => ({
+    const formattedMatches = matches.map((match: typeof matches[0]) => ({
       id: match.id,
       seeker: {
         id: match.seeker.id,
