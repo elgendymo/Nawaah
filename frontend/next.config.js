@@ -1,15 +1,16 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Configure for Netlify deployment
   output: 'export',
-  distDir: 'out',
+  trailingSlash: true,
   images: {
-    unoptimized: true
+    unoptimized: true,
   },
-  // Disable trailing slash to prevent routing conflicts
-  trailingSlash: false,
-  // Ensure clean build output
-  cleanDistDir: true,
+  typescript: {
+    ignoreBuildErrors: false,
+  },
+  eslint: {
+    ignoreDuringBuilds: false,
+  }
 }
 
 module.exports = nextConfig

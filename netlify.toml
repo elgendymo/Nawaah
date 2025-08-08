@@ -1,19 +1,7 @@
 [build]
-  # Build command
-  command = "npm install && npm run build"
-  # Build output directory
-  publish = "frontend/out"
+base = "frontend"
+command = "npm ci && npm run build"
+publish = "out"
 
 [build.environment]
-  # Node version
-  NODE_VERSION = "18"
-
-
-# Headers for security
-[[headers]]
-  for = "/*"
-  [headers.values]
-    X-Frame-Options = "DENY"
-    X-XSS-Protection = "1; mode=block"
-    X-Content-Type-Options = "nosniff"
-
+NODE_VERSION = "18"
