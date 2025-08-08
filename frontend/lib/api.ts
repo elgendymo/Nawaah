@@ -12,10 +12,17 @@ import {
 } from '@/types';
 import { apiCache } from './cache';
 
+// Log helper - only outputs in development
+const debugLog = (...args: any[]) => {
+  if (process.env.NODE_ENV === 'development') {
+    console.log(...args);
+  }
+};
+
 // Environment-based API URL configuration
 const getApiBaseUrl = () => {
   // Log all environment variables for debugging
-  console.log('Environment check:', {
+  debugLog('Environment check:', {
     NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
     NEXT_PUBLIC_SUPABASE_FUNCTIONS_URL: process.env.NEXT_PUBLIC_SUPABASE_FUNCTIONS_URL,
     NODE_ENV: process.env.NODE_ENV,
@@ -25,20 +32,20 @@ const getApiBaseUrl = () => {
 
   // Priority 1: Explicit NEXT_PUBLIC_API_URL (Docker/deployment override)
   if (process.env.NEXT_PUBLIC_API_URL) {
-    console.log('Using NEXT_PUBLIC_API_URL:', process.env.NEXT_PUBLIC_API_URL);
+    debugLog('Using NEXT_PUBLIC_API_URL:', process.env.NEXT_PUBLIC_API_URL);
     return process.env.NEXT_PUBLIC_API_URL;
   }
 
   // Priority 2: Check if we're in a browser and detect localhost vs container
   if (typeof window !== 'undefined') {
-    const currentHost = window.location.hostname;
-    console.log('Current hostname:', currentHost);
+      const currentHost = window.location.hostname;
+      debugLog('Current hostname:', currentHost);
 
     // If accessing via localhost, use localhost backend
-    if (currentHost === 'localhost' || currentHost === '127.0.0.1') {
-      console.log('Detected localhost access, using localhost backend');
-      return 'http://localhost:3001';
-    }
+      if (currentHost === 'localhost' || currentHost === '127.0.0.1') {
+        debugLog('Detected localhost access, using localhost backend');
+        return 'http://localhost:3001';
+      }
   }
 
   // Priority 3: Server-side environment detection
@@ -48,12 +55,12 @@ const getApiBaseUrl = () => {
       process.env.NODE_ENV === 'production') {
 
     // In Docker containers, always try backend container first
-    console.log('Detected Docker/container environment');
+    debugLog('Detected Docker/container environment');
     return 'http://backend:3001';
   }
 
   // Priority 4: Development fallback
-  console.log('Using development fallback: http://localhost:3001');
+  debugLog('Using development fallback: http://localhost:3001');
   return 'http://localhost:3001';
 };
 
@@ -64,8 +71,8 @@ const getSupabaseFunctionsUrl = () => {
 const API_BASE_URL = getApiBaseUrl();
 const SUPABASE_FUNCTIONS_URL = getSupabaseFunctionsUrl();
 
-console.log('Final API_BASE_URL:', API_BASE_URL);
-console.log('Final SUPABASE_FUNCTIONS_URL:', SUPABASE_FUNCTIONS_URL);
+debugLog('Final API_BASE_URL:', API_BASE_URL);
+debugLog('Final SUPABASE_FUNCTIONS_URL:', SUPABASE_FUNCTIONS_URL);
 
 // Static fallback data for better UX
 const FALLBACK_DATA = {
@@ -181,33 +188,44 @@ class ApiClient {
   // Auth methods
   async verifyAccessCode(accessCode: string) {
     try {
-      // Direct call to Supabase Edge Function with proper CORS handling
-      const response = await axios({
-        method: 'POST',
-        url: `${SUPABASE_FUNCTIONS_URL}/verify-code`,
-        data: { accessCode },
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        timeout: 10000,
-        withCredentials: false, // Important for CORS
-      });
-      return response.data;
+      if (SUPABASE_FUNCTIONS_URL) {
+        // Direct call to Supabase Edge Function with proper CORS handling
+        const response = await axios({
+          method: 'POST',
+          url: `${SUPABASE_FUNCTIONS_URL}/verify-code`,
+          data: { accessCode },
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            Authorization: `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`,
+          },
+          timeout: 10000,
+          withCredentials: false, // Important for CORS
+        });
+        return response.data;
+      }
+
+      // No Supabase function configured - use API directly
+      const directResponse = await this.client.post('/verify-code', { accessCode });
+      return directResponse.data;
     } catch (error: any) {
-      console.error('Verify code error:', error);
+      if (process.env.NODE_ENV === 'development') {
+        console.error('Verify code error:', error);
+      }
 
       // If Supabase function fails, try the main API as fallback
-      if (error.code === 'ERR_NETWORK' || error.message?.includes('CORS')) {
-        console.log('Supabase function failed, trying fallback...');
+      if (SUPABASE_FUNCTIONS_URL) {
         try {
-          const fallbackResponse = await this.client.post('/auth/verify-code', { accessCode });
+          const fallbackResponse = await this.client.post('/verify-code', { accessCode });
           return fallbackResponse.data;
         } catch (fallbackError) {
-          console.error('Fallback also failed:', fallbackError);
+          if (process.env.NODE_ENV === 'development') {
+            console.error('Fallback also failed:', fallbackError);
+          }
           throw error; // Throw original error
         }
       }
+
       throw error;
     }
   }
