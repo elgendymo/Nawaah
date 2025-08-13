@@ -97,20 +97,34 @@ describe('Basic Security Tests', function() {
     console.log('✅ OWASP Top 10 security categories covered');
   });
 
-  test('Islamic compliance security measures', function() {
-    var islamicComplianceAreas = [
-      'User privacy protection',
-      'Modest interaction design',
-      'Community oversight capabilities',
-      'Data minimization principles',
-      'Secure authentication without inappropriate content'
-    ];
+  test('Server security middleware is initialized', function() {
+    var listenSpy = jest
+      .spyOn(express.application, 'listen')
+      .mockImplementation(function() {
+        return { close: jest.fn() };
+      });
 
-    islamicComplianceAreas.forEach(function(area) {
-      expect(area).toBeDefined();
-      expect(area.length).toBeGreaterThan(0);
+    var app = require('../../dist/server').app;
+    listenSpy.mockRestore();
+
+    var middlewareNames = app._router.stack.map(function(layer) {
+      return layer.name || (layer.handle && layer.handle.name);
     });
 
-    console.log('✅ Islamic compliance security measures validated');
+    expect(middlewareNames).toContain('helmetMiddleware');
+    expect(middlewareNames).toContain('corsMiddleware');
+
+    var rateLimitLayer = app._router.stack.find(function(layer) {
+      return (
+        layer.name === 'rateLimit' ||
+        (layer.handle && layer.handle.name === 'rateLimit') ||
+        (layer.name === '<anonymous>' &&
+          layer.regexp &&
+          layer.regexp.toString().includes('^\\/api'))
+      );
+    });
+
+    expect(rateLimitLayer).toBeDefined();
+    console.log('✅ Server security middleware initialization validated');
   });
 });
