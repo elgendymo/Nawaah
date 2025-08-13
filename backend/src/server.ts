@@ -62,11 +62,15 @@ app.use('/api/matches', matchRoutes);
 app.use('/api/community', communityRoutes);
 
 // Error handling middleware
-app.use((err: any, req: Request, res: Response, next: NextFunction) => {
-  logger.error('Unhandled error:', err);
+app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
+  const error = err instanceof Error ? err : new Error(String(err));
+  logger.error('Unhandled error:', error);
+  if (res.headersSent) {
+    return next(error);
+  }
   res.status(500).json({
     error: 'Internal server error',
-    message: process.env.NODE_ENV === 'development' ? err.message : 'Something went wrong'
+    message: process.env.NODE_ENV === 'development' ? error.message : 'Something went wrong'
   });
 });
 

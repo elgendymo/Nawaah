@@ -7,6 +7,7 @@
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
+    "pretest": "npm run build",
     "test": "jest",
     "lint": "eslint 'src/**/*.{js,jsx,ts,tsx}' --fix",
     "test:security": "npm run test:sast && npm run test:dast",

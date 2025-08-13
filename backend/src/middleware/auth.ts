@@ -21,7 +21,13 @@ export const authenticateToken = async (req: AuthRequest, res: Response, next: N
   }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET!) as any;
+    interface TokenPayload extends jwt.JwtPayload {
+      userId: string;
+      email: string;
+      role: string;
+    }
+
+    const decoded = jwt.verify(token, process.env.JWT_SECRET!) as TokenPayload;
 
     // Verify user still exists and is active
     const user = await prisma.user.findUnique({
