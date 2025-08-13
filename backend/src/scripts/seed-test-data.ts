@@ -202,7 +202,10 @@ async function createAccessCodes(communityPoolId: string) {
   return accessCodes;
 }
 
-async function createSampleMatches(users: any[], communityPoolId: string) {
+async function createSampleMatches(
+  users: Array<{ id: string; profile: { gender: 'MALE' | 'FEMALE' } }>,
+  communityPoolId: string
+) {
   console.log('🔄 Creating sample matches...');
 
   const maleUsers = users.filter(u => u.profile.gender === 'MALE');

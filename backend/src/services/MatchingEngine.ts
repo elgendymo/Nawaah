@@ -22,6 +22,27 @@ const DecisionType = {
   DECLINED: 'DECLINED' as const
 } as const;
 
+interface UserProfile {
+  age: number;
+  city: string;
+  prayerFrequency: string;
+  hijabView: string;
+  wantsChildren: boolean;
+  hasChildren?: boolean;
+  smokingView: string;
+  deenRank: number;
+  familyRank: number;
+  careerRank: number;
+  financialStabilityRank: number;
+  lifestyleRank: number;
+  willingToRelocate?: string;
+}
+
+interface CandidateWithProfile {
+  userId: string;
+  profile: UserProfile;
+}
+
 export class MatchingEngine {
   constructor(private prisma: PrismaClient) {}
 
@@ -147,7 +168,7 @@ export class MatchingEngine {
     logger.info(`Created ${topMatches.length} matches for seeker ${seekerId}`);
   }
 
-  private applyCSPFiltering(seekerProfile: any, candidates: any[]): any[] {
+  private applyCSPFiltering(seekerProfile: UserProfile, candidates: CandidateWithProfile[]): CandidateWithProfile[] {
     return candidates.filter(candidate => {
       const candidateProfile = candidate.profile;
 
@@ -190,7 +211,10 @@ export class MatchingEngine {
     });
   }
 
-  private calculateCompatibilityScores(seekerProfile: any, candidates: any[]): Array<{candidate: any, score: number}> {
+  private calculateCompatibilityScores(
+    seekerProfile: UserProfile,
+    candidates: CandidateWithProfile[]
+  ): Array<{ candidate: CandidateWithProfile; score: number }> {
     const scoredCandidates = candidates.map(candidate => {
       const candidateProfile = candidate.profile;
 

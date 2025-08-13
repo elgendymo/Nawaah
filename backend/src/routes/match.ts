@@ -28,10 +28,6 @@ const DecisionType = {
   DECLINED: 'DECLINED' as const
 } as const;
 
-type GenderType = typeof Gender[keyof typeof Gender];
-type MatchStatusType = typeof MatchStatus[keyof typeof MatchStatus];
-type DecisionTypeType = typeof DecisionType[keyof typeof DecisionType];
-
 // Get current user's pending matches
 router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
