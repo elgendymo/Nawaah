@@ -32,7 +32,8 @@ backend/
     ├── security/
     │   ├── api.security.test.ts
     │   ├── auth.security.test.ts
-    │   └── basic.security.test.js
+    │   ├── basic.security.test.js
+    │   └── middleware.functional.test.js
     ├── security-setup.ts
     ├── setup.js
     └── setup.ts
