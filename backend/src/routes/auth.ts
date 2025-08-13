@@ -92,7 +92,9 @@ router.post('/login', [
 
     const { email } = req.body;
 
-    const user = await prisma.user.findUnique({
+    // Look up active user by email. Using findFirst allows filtering by non-unique fields
+    // like isActive without triggering Prisma's "Unknown arg" error in production.
+    const user = await prisma.user.findFirst({
       where: { email, isActive: true },
       include: { communityPool: true }
     });
