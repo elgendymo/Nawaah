@@ -63,6 +63,10 @@ FRONTEND_URL=https://nawaah.netlify.app
 - Falls back to localhost for development
 - Can point to any production backend URL
 
+### ✅ Login Lookup Query
+- Fixed backend user lookup to avoid Prisma `findUnique` errors
+- Login now properly finds active users by email in production
+
 ## 📋 Deployment Checklist:
 
 1. ✅ Fixed DATABASE_URL (removed double @@)
