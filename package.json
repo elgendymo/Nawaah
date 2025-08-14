@@ -37,8 +37,11 @@
     "deploy:production": "npm run build && npm run deploy:netlify:production"
   },
   "devDependencies": {
+    "@types/react": "^19.1.10",
+    "@types/react-dom": "^19.1.7",
     "concurrently": "^8.2.2",
-    "cross-env": "^7.0.3"
+    "cross-env": "^7.0.3",
+    "typescript": "^5.9.2"
   },
   "engines": {
     "node": ">=18.0.0",
