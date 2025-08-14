@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint 'src/**/*.{js,jsx,ts,tsx}' --fix",
+    "lint": "next lint --fix",
     "test": "jest",
     "test:security": "npm run test:sast && npm run test:accessibility",
     "test:sast": "npm run lint:security && npm run audit",
