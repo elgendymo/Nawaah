@@ -20,6 +20,25 @@ interface SQLiteUserResult {
   community_pool_id: number;
 }
 
+interface SupabaseAccessCodeResult {
+  id: string;
+  code: string;
+  isUsed: boolean;
+  communityPoolId?: string;
+  community_pools?: {
+    id: string;
+    name: string;
+    location: string;
+    description: string;
+  };
+}
+
+interface SupabaseUserResult {
+  id: string;
+  email: string;
+  communityPoolId?: string;
+}
+
 interface DatabaseResult<T> {
   data: T | null;
   error: { message: string } | null;
@@ -307,8 +326,8 @@ export class DatabaseClient {
     try {
       return await this.supabaseClient
         .from('users')
-        .insert({ email, community_pool_id: communityPoolId })
-        .select('id, email, community_pool_id')
+        .insert({ email, communityPoolId })
+        .select('id, email, communityPoolId')
         .single();
     } catch (error) {
       console.error('Supabase createUser error:', error);
@@ -338,7 +357,7 @@ export class DatabaseClient {
     try {
       return await this.supabaseClient
         .from('users')
-        .select('id, email, community_pool_id')
+        .select('id, email, communityPoolId')
         .eq('email', email)
         .single();
     } catch (error) {
