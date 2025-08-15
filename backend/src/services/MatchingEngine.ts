@@ -138,8 +138,15 @@ export class MatchingEngine {
       return;
     }
 
-    // Step 2: Apply CSP filtering
-    const filteredCandidates = this.applyCSPFiltering(seeker.profile, candidates);
+    // Step 2: Transform candidates to match interface and apply CSP filtering
+    const candidatesWithProfile: CandidateWithProfile[] = candidates
+      .filter(candidate => candidate.profile !== null)
+      .map(candidate => ({
+        userId: candidate.id,
+        profile: candidate.profile!
+      }));
+    
+    const filteredCandidates = this.applyCSPFiltering(seeker.profile, candidatesWithProfile);
 
     if (filteredCandidates.length === 0) {
       logger.info(`No candidates passed CSP filtering for seeker ${seekerId}`);
@@ -203,11 +210,9 @@ export class MatchingEngine {
 
       // Rule 6: Age compatibility (flexible range)
       const ageDiff = Math.abs(seekerProfile.age - candidateProfile.age);
-      if (ageDiff > 10) {
-        return false;
-      }
+      return ageDiff <= 10;
 
-      return true;
+
     });
   }
 

@@ -203,13 +203,16 @@ async function createAccessCodes(communityPoolId: string) {
 }
 
 async function createSampleMatches(
-  users: Array<{ id: string; profile: { gender: 'MALE' | 'FEMALE' } }>,
+  users: Array<{ id: string; profile: { gender: string } | null }>,
   communityPoolId: string
 ) {
   console.log('🔄 Creating sample matches...');
 
-  const maleUsers = users.filter(u => u.profile.gender === 'MALE');
-  const femaleUsers = users.filter(u => u.profile.gender === 'FEMALE');
+  // Filter out users without profiles and ensure gender is available
+  const usersWithProfiles = users.filter(u => u.profile !== null && (u.profile.gender === 'MALE' || u.profile.gender === 'FEMALE')) as Array<{ id: string; profile: { gender: 'MALE' | 'FEMALE' } }>;
+  
+  const maleUsers = usersWithProfiles.filter(u => u.profile.gender === 'MALE');
+  const femaleUsers = usersWithProfiles.filter(u => u.profile.gender === 'FEMALE');
 
   // Create some sample matches
   for (let i = 0; i < 10; i++) {
