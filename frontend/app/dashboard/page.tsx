@@ -27,7 +27,8 @@ export default function DashboardPage() {
 
     try {
       // Check authentication again before making API calls
-      if (!apiClient.isAuthenticated()) {
+      const isAuth = await apiClient.isAuthenticated();
+      if (!isAuth) {
         router.push('/');
         return;
       }
@@ -67,12 +68,16 @@ export default function DashboardPage() {
     }, 3000); // 3 seconds
 
     // Check if user is authenticated before loading dashboard data
-    if (!apiClient.isAuthenticated()) {
-      router.push('/');
-      return;
-    }
+    const checkAuthAndLoad = async () => {
+      const isAuth = await apiClient.isAuthenticated();
+      if (!isAuth) {
+        router.push('/');
+        return;
+      }
+      await loadDashboardData();
+    };
 
-    loadDashboardData().finally(() => {
+    checkAuthAndLoad().finally(() => {
       clearTimeout(timeoutId);
     });
 

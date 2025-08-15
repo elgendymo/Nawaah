@@ -45,8 +45,8 @@ class ApiClient {
 
     // Add CSRF token to requests
     this.client.interceptors.request.use(async (config) => {
-      // Skip CSRF for GET requests
-      if (config.method?.toUpperCase() !== 'GET') {
+      // Skip CSRF for GET requests and auth check endpoint
+      if (config.method?.toUpperCase() !== 'GET' && config.url !== '/api/auth/check') {
         if (!this.csrfToken) {
           await this.fetchCSRFToken();
         }
@@ -162,10 +162,14 @@ class ApiClient {
   }
 
   // Authentication state management via server-side session
-  isAuthenticated(): boolean {
-    // Authentication state is now managed server-side via httpOnly cookies
-    // We'll need to check this via an API call
-    return true; // This will be validated on each request
+  async isAuthenticated(): Promise<boolean> {
+    try {
+      // Use dedicated auth check endpoint that doesn't cause side effects
+      const response = await this.client.get('/api/auth/check');
+      return response.data.authenticated === true;
+    } catch (error) {
+      return false;
+    }
   }
 
   // Refresh authentication token

@@ -15,8 +15,9 @@ export default function HomePage() {
     // Check if user is already authenticated
     const checkAuth = async () => {
       try {
-        // Only proceed if we have a token
-        if (apiClient.isAuthenticated()) {
+        // Check if user is authenticated
+        const isAuth = await apiClient.isAuthenticated();
+        if (isAuth) {
           const profileStatus = await apiClient.getProfileStatus();
           setIsAuthenticated(true);
 
@@ -29,13 +30,13 @@ export default function HomePage() {
             router.push('/dashboard');
           }
         } else {
-          // No token found, user is not authenticated
+          // No valid authentication, user is not authenticated
           setIsAuthenticated(false);
         }
-      } catch (error: any) {
+      } catch (error: unknown) {
         // Authentication failed - clear any invalid tokens
-        console.log('Authentication check failed:', error.response?.status);
-        apiClient.logout(); // This will clear the invalid token
+        console.log('Authentication check failed:', error);
+        await apiClient.logout(); // This will clear the invalid token
         setIsAuthenticated(false);
       } finally {
         setIsLoading(false);

@@ -35,9 +35,14 @@ export function DashboardHeader() {
     };
 
     // Only load if we have authentication
-    if (apiClient.isAuthenticated()) {
-      loadUserData();
-    }
+    const checkAuthAndLoad = async () => {
+      const isAuth = await apiClient.isAuthenticated();
+      if (isAuth) {
+        await loadUserData();
+      }
+    };
+    
+    checkAuthAndLoad();
   }, []); // Empty dependency array to prevent re-renders
 
   const handleLogout = () => {
