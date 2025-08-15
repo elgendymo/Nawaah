@@ -241,3 +241,6 @@ echo "   or use SECRETS_SCAN_OMIT_PATHS for specific directories"
 echo ""
 echo "📚 Netlify Secrets Scanning Docs:"
 echo "   https://docs.netlify.com/security/secrets-scanning/"
+
+# This file has been moved to scripts/legacy-script.bash
+# Please use the organized scripts from the scripts directory

@@ -50,3 +50,8 @@ async function diagnoseIssue() {
 }
 
 diagnoseIssue().catch(console.error);
+
+/*
+# This file has been moved to scripts/diagnose-401.js
+# Please use the organized script from the scripts directory
+*/
