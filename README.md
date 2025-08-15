@@ -57,19 +57,20 @@ Access codes for testing:
 
 ### Frontend
 - **Framework**: Next.js 15
+- **Runtime**: Node.js 22
 - **Styling**: Tailwind CSS
 - **State**: React hooks + custom caching
 - **Icons**: Lucide React
 
 ### Backend  
-- **Runtime**: Node.js + TypeScript
+- **Runtime**: Node.js 22 + TypeScript
 - **Framework**: Express.js
 - **Database**: SQLite (dev) / PostgreSQL (prod)
 - **ORM**: Prisma
 - **Auth**: JWT tokens
 
 ### Infrastructure
-- **Frontend Hosting**: Netlify
+- **Frontend Hosting**: Vercel
 - **Database**: Supabase (production)
 - **Development**: Local SQLite
 - [ ] Payment processing for premium features
@@ -94,7 +95,7 @@ For support and questions:
 
 ---
 
-**Built with ❤️ for the Ummah** | [Website](https://nawaah.netlify.app/) | [Support](mailto:support@nawaah.com)
+**Built with ❤️ for the Ummah** | [Website](https://nawaah.vercel.app/) | [Support](mailto:support@nawaah.com)
 
 ---
 

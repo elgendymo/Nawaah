@@ -1,82 +1,77 @@
 # Production Deployment Guide
 
-## 🚨 CORS & API Connection Issues - FIXED
+## 🚀 Vercel Deployment
 
-### Problem:
-- Frontend trying to connect to `localhost:3001` instead of production backend
-- CORS blocking requests from Netlify domain
+The Nawaah platform is now deployed using Vercel for optimal Next.js performance and serverless architecture.
 
-### Solution Applied:
-1. ✅ Updated backend CORS to allow Netlify domains
-2. ✅ Added production API URL configuration
+## 🔧 Environment Variables Setup
 
-## 🚀 Environment Variables Setup
+### Vercel Environment Variables (CRITICAL):
 
-### Netlify Environment Variables (CRITICAL):
-
-Add these in **Site settings → Environment variables**:
+Add these in **Vercel Dashboard → Project Settings → Environment Variables**:
 
 ```
 NEXT_PUBLIC_SUPABASE_URL=https://your-supabase-project.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
 NEXT_PUBLIC_SUPABASE_FUNCTIONS_URL=https://your-supabase-project.supabase.co/functions/v1
-NEXT_PUBLIC_API_URL=https://YOUR-BACKEND-DOMAIN.herokuapp.com
+NEXT_PUBLIC_FRONTEND_URL=https://your-project.vercel.app
 ```
 
-**⚠️ IMPORTANT**: Replace `YOUR-BACKEND-DOMAIN.herokuapp.com` with your actual backend URL
+**⚠️ IMPORTANT**: Replace `your-project.vercel.app` with your actual Vercel domain
 
-### Backend Environment Variables (for your backend hosting):
+### Backend Environment Variables (if using separate backend):
 
 ```
 DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@db.your-project.supabase.co:5432/postgres
 SUPABASE_URL=https://your-supabase-project.supabase.co
 SUPABASE_ANON_KEY=your_supabase_anon_key
-FRONTEND_URL=https://nawaah.netlify.app
+FRONTEND_URL=https://your-project.vercel.app
 ```
 
-## 🔧 Backend Deployment Options
+## 🚀 Deployment Options
 
-### Option 1: Deploy Backend to Heroku
-1. Create Heroku app: `heroku create your-app-name`
-2. Add environment variables in Heroku dashboard
-3. Deploy: `git push heroku main`
+### Option 1: Full Vercel Deployment (Recommended)
+The project has been refactored to use Next.js API routes for optimal Vercel deployment:
 
-### Option 2: Deploy Backend to Railway/Render
-1. Connect your GitHub repository
-2. Add environment variables in platform dashboard
-3. Auto-deploy on git push
+1. **Connect to Vercel**: 
+   ```bash
+   npx vercel --cwd frontend
+   ```
+2. **Configure Environment Variables** in Vercel Dashboard
+3. **Deploy**: Automatic deployment on git push
 
-### Option 3: Use Netlify Functions (Serverless)
-1. Move API routes to `netlify/functions/`
-2. Update `NEXT_PUBLIC_API_URL` to use Netlify functions
-3. Deploy everything to Netlify
+### Option 2: Frontend on Vercel + Separate Backend
+1. Deploy frontend to Vercel using the `frontend/` directory
+2. Deploy backend to Railway/Render/Heroku
+3. Update `NEXT_PUBLIC_API_URL` to point to your backend URL
 
-## 🎯 Fixed Issues:
+## 🎯 Key Features:
 
-### ✅ CORS Configuration
-- Added `https://nawaah.netlify.app` to allowed origins
-- Added `https://nawaah.netlify.app` (backup spelling)
-- Supports both development and production environments
+### ✅ Vercel Optimization
+- Serverless API routes in `/pages/api/`
+- Optimized build configuration
+- Automatic HTTPS and CDN
+- Built-in performance monitoring
 
-### ✅ API URL Configuration
-- Frontend now uses `NEXT_PUBLIC_API_URL` environment variable
-- Falls back to localhost for development
-- Can point to any production backend URL
+### ✅ Security Configuration
+- Enhanced security headers via `vercel.json`
+- CORS configuration for production domains
+- Rate limiting and security middleware
 
-### ✅ Login Lookup Query
-- Fixed backend user lookup to avoid Prisma `findUnique` errors
-- Login now properly finds active users by email in production
+### ✅ Database Integration
+- Supabase PostgreSQL for production
+- Connection pooling and optimization
+- Automatic migrations support
 
 ## 📋 Deployment Checklist:
 
-1. ✅ Fixed DATABASE_URL (removed double @@)
-2. ✅ Added NEXT_PUBLIC_ prefixes to frontend env vars
-3. ✅ Updated CORS configuration in backend
-4. ✅ Added production API URL support
-5. ⏳ **Deploy backend to hosting platform**
-6. ⏳ **Add environment variables to Netlify**
-7. ⏳ **Update NEXT_PUBLIC_API_URL with actual backend URL**
-8. ⏳ **Redeploy frontend to Netlify**
+1. ✅ **Migrate to Vercel architecture** (API routes implemented)
+2. ✅ **Updated CORS configuration** for Vercel domains
+3. ✅ **Environment variables configured** for Vercel
+4. ⏳ **Connect GitHub repository** to Vercel
+5. ⏳ **Configure Vercel environment variables**
+6. ⏳ **Deploy to Vercel**
+7. ⏳ **Update domain references** in documentation
 
 ## 🎯 Access Codes for Testing:
 
@@ -86,8 +81,14 @@ WELCOME001, WELCOME002, WELCOME003, ... WELCOME020
 
 ## 🔍 Next Steps:
 
-1. **Deploy your backend** to Heroku/Railway/Render
-2. **Get the backend URL** (e.g., `https://your-app.herokuapp.com`)
-3. **Update NEXT_PUBLIC_API_URL** in Netlify with your backend URL
-4. **Redeploy frontend** to Netlify
-5. **Test access code verification** - should work!
+1. **Connect your repository** to Vercel Dashboard
+2. **Configure environment variables** in Vercel project settings
+3. **Deploy** - Vercel will automatically build and deploy
+4. **Test functionality** - verify access codes and user flow
+5. **Update DNS** if using custom domain
+
+## 📖 Additional Resources:
+
+- [Vercel Deployment Guide](./VERCEL_DEPLOYMENT.md) - Detailed deployment instructions
+- [Next.js on Vercel](https://vercel.com/docs/frameworks/nextjs) - Official documentation
+- [Environment Variables](https://vercel.com/docs/concepts/projects/environment-variables) - Vercel env setup

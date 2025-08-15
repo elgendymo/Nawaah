@@ -57,8 +57,8 @@ app.use(helmet({
 app.use(cors({
   origin: [
     'http://localhost:3000',
-    'https://nawaah.netlify.app',
-    'https://nawaah.netlify.app/',
+    'https://nawaah.vercel.app',
+    'https://nawaah.vercel.app/',
     process.env.FRONTEND_URL || ''
   ].filter((origin): origin is string => Boolean(origin) && origin !== ''),
   credentials: true, // Required for cookies

@@ -17,8 +17,8 @@ function createTestApp() {
   testApp.use(cors({
     origin: [
       'http://localhost:3000',
-      'https://nawaah.netlify.app',
-      'https://nawaah.netlify.app/'
+      'https://nawaah.vercel.app',
+      'https://nawaah.vercel.app/'
     ].filter(function(origin) { return Boolean(origin) && origin !== ''; }),
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
@@ -52,7 +52,7 @@ function createTestApp() {
   });
   
   // Error handling
-  testApp.use(function(err, req, res, next) {
+  testApp.use(function(err, req, res, _next) {
     if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
       return res.status(400).json({ error: 'Invalid JSON' });
     }

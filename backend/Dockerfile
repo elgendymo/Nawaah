@@ -1,7 +1,7 @@
 # Dockerfile for Nawaah Backend - Production Ready
 
 # Use multi-stage build for optimization
-FROM node:18-alpine AS builder
+FROM node:22-alpine AS builder
 
 # Set the working directory
 WORKDIR /usr/src/app
@@ -22,7 +22,7 @@ RUN npx prisma generate
 RUN npm run build
 
 # Production stage
-FROM node:18-alpine AS production
+FROM node:22-alpine AS production
 
 # Install security updates
 RUN apk update && apk upgrade && apk add --no-cache dumb-init

@@ -15,5 +15,19 @@ module.exports = {
     'plugin:@typescript-eslint/recommended',
   ],
   ignorePatterns: ['dist'],
-  rules: {},
+  rules: {
+    '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+  },
+  overrides: [
+    {
+      files: ['**/*.test.js', '**/*.spec.js', '**/tests/**/*.js'],
+      env: {
+        jest: true,
+      },
+      rules: {
+        '@typescript-eslint/no-var-requires': 'off',
+        '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_|^next$' }],
+      },
+    },
+  ],
 };

@@ -1,7 +1,7 @@
 # Dockerfile for Nawaah Frontend - Production Ready
 
 # Use multi-stage build for optimization
-FROM node:18-alpine AS deps
+FROM node:22-alpine AS deps
 
 # Set the working directory
 WORKDIR /usr/src/app
@@ -13,7 +13,7 @@ COPY frontend/package*.json ./
 RUN npm install
 
 # Rebuild the source code only when needed
-FROM node:18-alpine AS builder
+FROM node:22-alpine AS builder
 WORKDIR /usr/src/app
 COPY --from=deps /usr/src/app/node_modules ./node_modules
 COPY frontend/ .
@@ -27,7 +27,7 @@ ENV NEXT_PUBLIC_FRONTEND_URL=${NEXT_PUBLIC_FRONTEND_URL}
 RUN npm run build
 
 # Production image, copy all the files and run next
-FROM node:18-alpine AS runner
+FROM node:22-alpine AS runner
 
 # Install security updates
 RUN apk update && apk upgrade && apk add --no-cache dumb-init
