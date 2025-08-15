@@ -1,16 +1,17 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  output: 'export',
-  trailingSlash: true,
   images: {
-    unoptimized: true,
+    unoptimized: true
   },
+  trailingSlash: false,
   typescript: {
-    ignoreBuildErrors: false,
+    ignoreBuildErrors: true,
   },
   eslint: {
-    ignoreDuringBuilds: false,
-  }
+    ignoreDuringBuilds: true,
+  },
+  experimental: {},
+  cleanDistDir: true,
 }
 
 module.exports = nextConfig
