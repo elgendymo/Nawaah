@@ -136,6 +136,17 @@ All API endpoints are now available under `/api/`:
 2. **CORS Errors**: Check allowed origins in `corsMiddleware`
 3. **JWT Errors**: Verify JWT_SECRET is set and matches across environments
 4. **Database Connection**: Ensure Supabase credentials are correct
+5. **Runtime Errors**: Ensure Node.js version is compatible (using Node.js 20.x)
+
+### Fixed Issues
+
+#### "Function Runtimes must have a valid version" Error
+- **Problem**: Invalid Node.js runtime specification in vercel.json
+- **Solution**: Removed explicit runtime specification, letting Vercel auto-detect
+- **Files Changed**: 
+  - `vercel.json`: Removed `runtime` field from functions config
+  - `package.json`: Updated engines to Node.js 20.x
+  - Added `.nvmrc` file for version consistency
 
 ### Logs
 

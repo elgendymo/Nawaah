@@ -1,12 +1,8 @@
 {
   "functions": {
     "pages/api/**/*.ts": {
-      "runtime": "nodejs22.x",
       "maxDuration": 30
     }
-  },
-  "env": {
-    "NODE_ENV": "production"
   },
   "build": {
     "env": {
