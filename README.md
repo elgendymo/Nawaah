@@ -1,14 +1,36 @@
+```markdown
+# Nawaah Platform
+
+Welcome to the Nawaah platform repository! This document provides all the necessary information to get started with development, understand the project structure, and find relevant documentation.
+
+## 🌟 **Quick Start**
+
 ```bash
-# Clone and setup
+# Clone and setup with Docker (Recommended)
 git clone <repository-url>
-cd Nawaah
+cd nawaah-platform
+docker-compose up
+```
+
+**That's it!** Docker handles everything:
+- 🗄️ SQLite database setup with test data
+- 📦 All npm package installations
+- 🚀 Development servers (frontend + backend)
+- ⚡ Hot-reload for code changes
+
+**Visit**: http://localhost:3000
+
+### **Alternative: Manual Setup**
+```bash
+# If Docker is not available
 ./scripts/setup-dev.sh
-   cd Nawaah
-# Start development
+
+# Or step by step
+npm install
+cd frontend && npm install
+cd ../backend && npm install
 npm run dev
 ```
-   npx prisma migrate dev --name init
-Visit: http://localhost:3000
 
 ## 📁 Project Structure
 
@@ -100,3 +122,4 @@ For support and questions:
 ---
 
 *"And among His signs is that He created for you mates from among yourselves, that you may dwell in tranquility with them, and He has put love and mercy between your hearts." - Quran 30:21*
+```

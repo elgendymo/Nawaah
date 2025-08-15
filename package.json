@@ -1,27 +1,34 @@
 {
   "name": "nawaah-platform",
-  "version": "1.0.0",
-  "description": "Faith-first marriage platform for serious Muslims",
+  "version": "2.0.0",
+  "description": "Faith-first marriage platform for serious Muslims worldwide",
   "private": true,
   "workspaces": [
     "frontend",
     "backend",
-    "tools"
+    "tests"
   ],
   "scripts": {
     "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
     "dev:frontend": "cd frontend && npm run dev",
     "dev:backend": "cd backend && npm run dev",
-    "build": "npm run build:backend && npm run build:frontend",
+    "build": "npm run build:frontend && npm run build:backend",
     "build:frontend": "cd frontend && npm run build",
     "build:backend": "cd backend && npm run build",
     "test": "npm run test:backend && npm run test:frontend",
     "test:backend": "cd backend && npm test",
     "test:frontend": "cd frontend && npm test",
     "test:e2e": "cd tests && npm run test:e2e",
+    "test:security": "npm run test:security:backend && npm run test:security:frontend",
+    "test:security:backend": "cd backend && npm run test:security",
+    "test:security:frontend": "cd frontend && npm run test:security",
     "lint": "npm run lint:backend && npm run lint:frontend",
     "lint:backend": "cd backend && npm run lint",
     "lint:frontend": "cd frontend && npm run lint",
+    "lint:fix": "npm run lint:backend -- --fix && npm run lint:frontend -- --fix",
+    "type-check": "npm run type-check:backend && npm run type-check:frontend",
+    "type-check:backend": "cd backend && npm run type-check",
+    "type-check:frontend": "cd frontend && npm run type-check",
     "setup": "npm run setup:backend && npm run setup:frontend",
     "setup:backend": "cd backend && npm install && npm run db:setup",
     "setup:frontend": "cd frontend && npm install",
@@ -32,9 +39,13 @@
     "db:seed": "cd backend && npm run seed",
     "security:scan": "npm run security:scan:backend && npm run security:scan:frontend",
     "security:scan:backend": "cd backend && npm run security:scan",
-    "security:scan:frontend": "cd frontend && npm audit",
+    "security:scan:frontend": "cd frontend && npm run security:scan",
     "deploy:staging": "cd frontend && vercel --prod=false",
-    "deploy:production": "cd frontend && vercel --prod"
+    "deploy:production": "cd frontend && vercel --prod",
+    "validate": "./scripts/pre-deploy-check.sh",
+    "start:docker": "docker-compose up -d",
+    "start:docker:prod": "docker-compose -f docker-compose.prod.yml up -d",
+    "cleanup": "./scripts/cleanup-project-structure.sh"
   },
   "devDependencies": {
     "@types/react": "^19.1.10",
@@ -44,7 +55,7 @@
     "typescript": "^5.9.2"
   },
   "engines": {
-    "node": ">=20.0.0",
+    "node": ">=22.0.0",
     "npm": ">=10.0.0"
   },
   "repository": {
@@ -57,14 +68,17 @@
     "muslim",
     "matrimonial",
     "halal",
-    "matchmaking"
+    "matchmaking",
+    "nextjs",
+    "typescript",
+    "vercel",
+    "supabase"
   ],
-  "author": "Nawaah Team",
+  "author": "Nawaah Team <support@nawaah.com>",
   "license": "MIT",
   "dependencies": {
     "@flags-sdk/statsig": "^0.2.2",
     "@supabase/supabase-js": "^2.53.0",
-    "@vercel/analytics": "^1.5.0",
     "flags": "^4.0.1"
   }
 }

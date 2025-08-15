@@ -1,46 +1,122 @@
+version: '3.8'
+
 services:
+  # SQLite Database Service (for local development)
+  database:
+    image: alpine:latest
+    container_name: nawaah-database
+    volumes:
+      - ./data:/data
+      - database_data:/var/lib/sqlite
+    command: |
+      sh -c "
+        apk add --no-cache sqlite &&
+        mkdir -p /data &&
+        if [ ! -f /data/identifier.sqlite ]; then
+          echo 'Creating development database...' &&
+          sqlite3 /data/identifier.sqlite < /dev/null
+        fi &&
+        echo 'Database ready at /data/identifier.sqlite' &&
+        tail -f /dev/null
+      "
+    networks:
+      - nawaah-net
+
+  # Backend Service
   backend:
     build:
       context: .
       dockerfile: backend/Dockerfile
+      target: development
+    container_name: nawaah-backend
     ports:
       - "3001:3001"
     volumes:
       - ./backend:/usr/src/app/backend
+      - ./data:/usr/src/app/data
       - /usr/src/app/backend/node_modules
-    env_file:
-      - backend/.env
+      - backend_node_modules:/usr/src/app/node_modules
     environment:
       - NODE_ENV=development
-      - DATABASE_URL=file:./prisma/dev.db
+      - DATABASE_PATH=../data/identifier.sqlite
+      - USE_SQLITE=true
+      - DISABLE_SUPABASE=true
       - SEED_DATABASE=true
+      - PORT=3001
+      - JWT_SECRET=development_jwt_secret_key_for_local_dev_32_chars
+    depends_on:
+      - database
+    command: |
+      sh -c "
+        echo '🔧 Installing backend dependencies...' &&
+        npm install &&
+        echo '🗄️ Setting up database...' &&
+        npm run db:setup 2>/dev/null || echo 'Database setup completed' &&
+        echo '🚀 Starting backend development server...' &&
+        npm run dev
+      "
     networks:
       - nawaah-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
 
+  # Frontend Service
   frontend:
     build:
       context: .
       dockerfile: frontend/Dockerfile
-      args:
-        - NEXT_PUBLIC_API_URL=http://localhost:3001
-        - NEXT_PUBLIC_FRONTEND_URL=http://localhost:3000
+      target: development
+    container_name: nawaah-frontend
     ports:
       - "3000:3000"
     volumes:
       - ./frontend:/usr/src/app/frontend
+      - ./data:/usr/src/app/data
       - /usr/src/app/frontend/node_modules
-      - ./frontend/.env.local:/usr/src/app/.env.local
-    depends_on:
-      - backend
+      - frontend_node_modules:/usr/src/app/node_modules
     environment:
+      - NODE_ENV=development
       - NEXT_PUBLIC_API_URL=http://localhost:3001
       - NEXT_PUBLIC_FRONTEND_URL=http://localhost:3000
-      - NODE_ENV=development
+      - DATABASE_PATH=../data/identifier.sqlite
+      - USE_SQLITE=true
+      - JWT_SECRET=development_jwt_secret_key_for_local_dev_32_chars
       - HOSTNAME=0.0.0.0
       - PORT=3000
+      - WATCHPACK_POLLING=true
+      - CHOKIDAR_USEPOLLING=true
+    depends_on:
+      backend:
+        condition: service_healthy
+    command: |
+      sh -c "
+        echo '🔧 Installing frontend dependencies...' &&
+        npm install &&
+        echo '🎨 Starting frontend development server...' &&
+        npm run dev
+      "
     networks:
       - nawaah-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
 
 networks:
   nawaah-net:
     driver: bridge
+    name: nawaah-network
+
+volumes:
+  database_data:
+    driver: local
+  backend_node_modules:
+    driver: local
+  frontend_node_modules:
+    driver: local

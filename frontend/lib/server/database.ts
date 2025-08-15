@@ -27,7 +27,7 @@ interface DatabaseResult<T> {
 
 // SQLite Database configuration
 const getSQLiteConnection = (): Database.Database => {
-  const dbPath = process.env.DATABASE_PATH || './data/local.db';
+  const dbPath = process.env.DATABASE_PATH || './data/identifier.sqlite';
   const fullPath = join(process.cwd(), dbPath);
   
   // Ensure the data directory exists
