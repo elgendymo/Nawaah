@@ -1,20 +1,5 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 
-// Define types for better TypeScript support
-interface CommunityPool {
-  id: string;
-  name: string;
-  location: string;
-  description: string;
-}
-
-interface AccessCodeData {
-  id: string;
-  code: string;
-  is_used: boolean;
-  community_pools: CommunityPool | null;
-}
-
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   // Set CORS headers first
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -40,14 +25,57 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       });
     }
 
-    console.log('🔍 Production verify-code attempt:', {
+    console.log('🔍 Frontend verify-code attempt:', {
       codePrefix: accessCode.substring(0, 3),
       environment: process.env.NODE_ENV,
-      hasSupabaseUrl: Boolean(process.env.SUPABASE_URL),
-      hasSupabaseKey: Boolean(process.env.SUPABASE_ANON_KEY),
-      hasServiceRoleKey: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
       timestamp: new Date().toISOString()
     });
+
+    // Check if we have a backend URL configured
+    const backendUrl = process.env.BACKEND_URL || process.env.NEXT_PUBLIC_BACKEND_URL;
+
+    if (backendUrl) {
+      // Use the backend API (preferred approach)
+      console.log('🔄 Forwarding to backend API');
+
+      try {
+        const response = await fetch(`${backendUrl}/api/auth/verify-code`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ accessCode })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          console.log('⚠️ Backend verification failed:', data);
+          return res.status(response.status).json(data);
+        }
+
+        console.log('✅ Backend verification successful');
+        return res.status(200).json({
+          valid: true,
+          communityPool: data.communityPool,
+          poolDetails: {
+            name: data.communityPool || 'Unknown Pool',
+            // Backend might not return full pool details, so we provide defaults
+            id: null,
+            location: 'Unknown Location',
+            description: 'No description'
+          },
+          timestamp: new Date().toISOString()
+        });
+
+      } catch (backendError) {
+        console.error('❌ Backend API call failed:', backendError);
+        // Fall through to Supabase direct access
+      }
+    }
+
+    // Fallback to direct Supabase access (requires proper privileges)
+    console.log('🔄 Using direct Supabase access');
 
     // Check environment variables - prefer service role key for server-side operations
     if (!process.env.SUPABASE_URL) {
@@ -62,7 +90,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // Use service role key if available (for server-side operations), otherwise fall back to anon key
     const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
     if (!supabaseKey) {
-      console.error('❌ Missing Supabase credentials in production');
+      console.error('❌ Missing Supabase credentials');
       return res.status(500).json({
         error: 'Database configuration error',
         details: 'Missing Supabase credentials',
@@ -73,7 +101,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       });
     }
 
-    // Connect directly to Supabase without using the database module
+    // Connect to Supabase
     let supabase;
     try {
       const { createClient } = await import('@supabase/supabase-js');
@@ -99,11 +127,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       result = await supabase
         .from('access_codes')
         .select(`
-          id, code, is_used,
+          id, code, isUsed,
           community_pools (id, name, location, description)
         `)
         .eq('code', accessCode)
-        .eq('is_used', false)
+        .eq('isUsed', false)
         .single();
 
       console.log('📊 Query result:', {
@@ -124,6 +152,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     if (result.error) {
       console.error('❌ Database query error:', result.error);
+
+      // Check for specific permission errors
+      if (result.error.code === '42501' || result.error.message.includes('permission denied')) {
+        return res.status(500).json({
+          error: 'Database permission error',
+          details: 'The database role does not have sufficient privileges. Please run the privilege grant script in Supabase.',
+          solution: 'Execute the SQL commands in scripts/fix-supabase-privileges.sql in your Supabase SQL Editor',
+          code: result.error.code,
+          timestamp: new Date().toISOString()
+        });
+      }
 
       // Check if it's a table not found error
       if (result.error.message.includes('relation "access_codes" does not exist')) {
@@ -153,8 +192,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       });
     }
 
-    // Type assertion to help TypeScript understand the structure
-    const accessCodeData = result.data as unknown as AccessCodeData;
+    // Handle the response data structure
+    const accessCodeData = result.data as any;
 
     console.log('✅ Access code verified successfully:', {
       codePrefix: accessCode.substring(0, 3),
