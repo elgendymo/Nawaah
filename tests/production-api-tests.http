@@ -1,0 +1,183 @@
+### Nawaah Production API Test Suite
+### Test all production endpoints on Vercel
+### Base URL: https://nawaah.vercel.app
+
+### Variables
+@baseUrl = https://nawaah.vercel.app
+@contentType = application/json
+
+### Test Data
+@validAccessCode = DEMO001
+@secondValidAccessCode = LIS2024
+@testEmail = test.user@nawaah.com
+@invalidAccessCode = INVALID123
+
+### ===========================================
+### 1. HEALTH & STATUS CHECKS
+### ===========================================
+
+### Health Check
+GET {{baseUrl}}/api/health
+
+### ===========================================
+### 2. CSRF TOKEN (Critical - must work first)
+### ===========================================
+
+### Get CSRF Token - This endpoint is failing with 404
+GET {{baseUrl}}/api/csrf-token
+Accept: application/json
+
+### ===========================================
+### 3. AUTHENTICATION ENDPOINTS
+### ===========================================
+
+### Verify Access Code - Production (currently failing with 400)
+POST {{baseUrl}}/api/auth/verify-code
+Content-Type: {{contentType}}
+
+{
+  "accessCode": "{{validAccessCode}}"
+}
+
+### Verify Access Code - With manual CSRF token (if needed)
+POST {{baseUrl}}/api/auth/verify-code
+Content-Type: {{contentType}}
+X-CSRF-Token: REPLACE_WITH_ACTUAL_TOKEN
+
+{
+  "accessCode": "{{validAccessCode}}"
+}
+
+### Verify Invalid Access Code
+POST {{baseUrl}}/api/auth/verify-code
+Content-Type: {{contentType}}
+
+{
+  "accessCode": "{{invalidAccessCode}}"
+}
+
+### Verify Second Valid Access Code (LIS2024)
+POST {{baseUrl}}/api/auth/verify-code
+Content-Type: {{contentType}}
+
+{
+  "accessCode": "{{secondValidAccessCode}}"
+}
+
+### Verify Access Code - DEMO002
+POST {{baseUrl}}/api/auth/verify-code
+Content-Type: {{contentType}}
+
+{
+  "accessCode": "DEMO002"
+}
+
+### Verify Access Code - TEST123
+POST {{baseUrl}}/api/auth/verify-code
+Content-Type: {{contentType}}
+
+{
+  "accessCode": "TEST123"
+}
+
+### Verify Access Code - AMP2024
+POST {{baseUrl}}/api/auth/verify-code
+Content-Type: {{contentType}}
+
+{
+  "accessCode": "AMP2024"
+}
+
+### Register New User
+POST {{baseUrl}}/api/auth/register
+Content-Type: {{contentType}}
+
+{
+  "accessCode": "{{validAccessCode}}",
+  "email": "{{testEmail}}"
+}
+
+### Login User
+POST {{baseUrl}}/api/auth/login
+Content-Type: {{contentType}}
+
+{
+  "email": "{{testEmail}}"
+}
+
+### Check Authentication Status
+GET {{baseUrl}}/api/auth/check
+
+### Refresh Token
+POST {{baseUrl}}/api/auth/refresh
+Content-Type: {{contentType}}
+
+### Logout
+POST {{baseUrl}}/api/auth/logout
+Content-Type: {{contentType}}
+
+### ===========================================
+### 4. PROFILE ENDPOINTS (Require Authentication)
+### ===========================================
+
+### Get Profile Status
+GET {{baseUrl}}/api/profile
+Authorization: Bearer REPLACE_WITH_AUTH_TOKEN
+
+### Update Profile Phase 1
+POST {{baseUrl}}/api/profile
+Authorization: Bearer REPLACE_WITH_AUTH_TOKEN
+Content-Type: {{contentType}}
+
+{
+  "firstName": "Ahmed",
+  "lastName": "Hassan",
+  "age": 28,
+  "gender": "MALE",
+  "city": "Amsterdam",
+  "bio": "Software engineer passionate about technology and Islamic values",
+  "willingToRelocate": "WITHIN_COUNTRY",
+  "prayerFrequency": "FIVE_TIMES_DAILY",
+  "hijabView": "OBLIGATORY",
+  "educationLevel": "MASTERS",
+  "smokingView": "NEVER",
+  "hasChildren": false,
+  "wantsChildren": true
+}
+
+### ===========================================
+### 5. DEBUG ENDPOINTS
+### ===========================================
+
+### Test CORS preflight
+OPTIONS {{baseUrl}}/api/auth/verify-code
+Access-Control-Request-Method: POST
+Access-Control-Request-Headers: Content-Type
+Origin: https://nawaah.vercel.app
+
+### Test with different content types
+POST {{baseUrl}}/api/auth/verify-code
+Content-Type: application/x-www-form-urlencoded
+
+accessCode={{validAccessCode}}
+
+### ===========================================
+### 6. ERROR TESTING
+### ===========================================
+
+### Test malformed requests
+POST {{baseUrl}}/api/auth/verify-code
+Content-Type: {{contentType}}
+
+{
+  "invalidField": "test"
+}
+
+### Test empty body
+POST {{baseUrl}}/api/auth/verify-code
+Content-Type: {{contentType}}
+
+{}
+
+### Test method not allowed
+GET {{baseUrl}}/api/auth/verify-code

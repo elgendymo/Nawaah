@@ -112,14 +112,31 @@ const getSupabaseConnection = (): SupabaseClient | null => {
   const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   
+  // Enhanced logging for production debugging
+  if (process.env.NODE_ENV === 'production') {
+    console.log('🔍 Supabase Configuration Check:', {
+      hasUrl: !!supabaseUrl,
+      hasKey: !!supabaseKey,
+      urlPrefix: supabaseUrl ? supabaseUrl.substring(0, 20) + '...' : 'missing',
+      keyPrefix: supabaseKey ? supabaseKey.substring(0, 10) + '...' : 'missing'
+    });
+  }
+
   if (!supabaseUrl || !supabaseKey) {
+    console.warn('⚠️ Supabase credentials missing:', {
+      SUPABASE_URL: !!supabaseUrl,
+      SUPABASE_ANON_KEY: !!supabaseKey,
+      NODE_ENV: process.env.NODE_ENV
+    });
     return null;
   }
   
   try {
-    return createClient(supabaseUrl, supabaseKey);
+    const client = createClient(supabaseUrl, supabaseKey);
+    console.log('✅ Supabase client created successfully');
+    return client;
   } catch (error) {
-    console.error('Failed to initialize Supabase client:', error);
+    console.error('❌ Failed to initialize Supabase client:', error);
     return null;
   }
 };
@@ -131,32 +148,55 @@ export class DatabaseClient {
   private useSQLite: boolean;
 
   constructor() {
-    // Determine which database to use
-    this.useSQLite = process.env.USE_SQLITE === 'true' ||
-                     process.env.DISABLE_SUPABASE === 'true' ||
-                     process.env.NODE_ENV === 'development';
+    // Determine which database to use - Force Supabase in production
+    const isProduction = process.env.NODE_ENV === 'production';
+    const forceSupabase = process.env.FORCE_SUPABASE === 'true';
 
-    if (this.useSQLite) {
-      try {
-        this.sqliteDb = getSQLiteConnection();
-        console.log('✅ Using SQLite database for local development');
-      } catch (error) {
-        console.error('❌ Failed to initialize SQLite:', error);
-        throw new Error('Database initialization failed');
-      }
-    } else {
+    this.useSQLite = (!isProduction && !forceSupabase) && (
+      process.env.USE_SQLITE === 'true' ||
+      process.env.DISABLE_SUPABASE === 'true'
+    );
+
+    if (isProduction || forceSupabase) {
+      // In production, always try Supabase first
+      console.log('🚀 Production environment detected - attempting Supabase connection');
       this.supabaseClient = getSupabaseConnection();
+
       if (!this.supabaseClient) {
-        console.warn('⚠️ Supabase not configured, falling back to SQLite');
-        this.useSQLite = true;
-        try {
-          this.sqliteDb = getSQLiteConnection();
-        } catch (error) {
-          console.error('❌ Failed to initialize fallback SQLite:', error);
-          throw new Error('Database initialization failed');
-        }
+        throw new Error('❌ Production requires Supabase configuration. Please set SUPABASE_URL and SUPABASE_ANON_KEY environment variables.');
       } else {
         console.log('✅ Using Supabase database for production');
+      }
+    } else {
+      // Development: Use SQLite
+      if (this.useSQLite) {
+        try {
+          this.sqliteDb = getSQLiteConnection();
+          console.log('✅ Using SQLite database for local development');
+        } catch (error) {
+          console.error('❌ Failed to initialize SQLite:', error);
+          // In development, try Supabase as fallback
+          console.log('🔄 Attempting Supabase fallback in development...');
+          this.supabaseClient = getSupabaseConnection();
+          if (!this.supabaseClient) {
+            throw new Error('Database initialization failed: Both SQLite and Supabase unavailable');
+          }
+          this.useSQLite = false;
+        }
+      } else {
+        this.supabaseClient = getSupabaseConnection();
+        if (!this.supabaseClient) {
+          console.warn('⚠️ Supabase not configured, falling back to SQLite');
+          this.useSQLite = true;
+          try {
+            this.sqliteDb = getSQLiteConnection();
+          } catch (error) {
+            console.error('❌ Failed to initialize fallback SQLite:', error);
+            throw new Error('Database initialization failed');
+          }
+        } else {
+          console.log('✅ Using Supabase database for development');
+        }
       }
     }
   }
@@ -221,11 +261,11 @@ export class DatabaseClient {
       return await this.supabaseClient
         .from('access_codes')
         .select(`
-          id, code, is_used,
+          id, code, isUsed, communityPoolId,
           community_pools (id, name, location, description)
         `)
         .eq('code', code)
-        .eq('is_used', false)
+        .eq('isUsed', false)
         .single();
     } catch (error) {
       console.error('Supabase getAccessCode error:', error);
@@ -361,7 +401,7 @@ export class DatabaseClient {
     try {
       return await this.supabaseClient
         .from('access_codes')
-        .update({ is_used: true, used_at: new Date().toISOString() })
+        .update({ isUsed: true, usedAt: new Date().toISOString() })
         .eq('id', codeId);
     } catch (error) {
       console.error('Supabase markAccessCodeAsUsed error:', error);
