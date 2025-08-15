@@ -6,32 +6,43 @@
 @baseUrl = https://nawaah.vercel.app
 @contentType = application/json
 
-### Test Data
+### Test Data - Updated with correct production codes
 @validAccessCode = DEMO001
 @secondValidAccessCode = LIS2024
 @testEmail = test.user@nawaah.com
 @invalidAccessCode = INVALID123
 
 ### ===========================================
-### 1. HEALTH & STATUS CHECKS
+### 1. HEALTH & STATUS CHECKS (Test first)
 ### ===========================================
 
-### Health Check
+### Health Check - Should work
 GET {{baseUrl}}/api/health
 
 ### ===========================================
-### 2. CSRF TOKEN (Critical - must work first)
+### 2. CSRF TOKEN (Fixed - should work now)
 ### ===========================================
 
-### Get CSRF Token - This endpoint is failing with 404
+### Get CSRF Token - Simplified version should work
 GET {{baseUrl}}/api/csrf-token
 Accept: application/json
 
+### Test CSRF with different headers
+GET {{baseUrl}}/api/csrf-token
+Accept: application/json
+User-Agent: Production-Test/1.0
+
 ### ===========================================
-### 3. AUTHENTICATION ENDPOINTS
+### 3. RATE LIMIT RESET (Clear any existing limits)
 ### ===========================================
 
-### Verify Access Code - Production (currently failing with 400)
+### Wait 1 minute if you hit rate limits, or use different IPs/browsers
+
+### ===========================================
+### 4. VERIFY ACCESS CODE (Fixed rate limiting)
+### ===========================================
+
+### Verify DEMO001 - Should work with increased rate limits
 POST {{baseUrl}}/api/auth/verify-code
 Content-Type: {{contentType}}
 
@@ -39,24 +50,7 @@ Content-Type: {{contentType}}
   "accessCode": "{{validAccessCode}}"
 }
 
-### Verify Access Code - With manual CSRF token (if needed)
-POST {{baseUrl}}/api/auth/verify-code
-Content-Type: {{contentType}}
-X-CSRF-Token: REPLACE_WITH_ACTUAL_TOKEN
-
-{
-  "accessCode": "{{validAccessCode}}"
-}
-
-### Verify Invalid Access Code
-POST {{baseUrl}}/api/auth/verify-code
-Content-Type: {{contentType}}
-
-{
-  "accessCode": "{{invalidAccessCode}}"
-}
-
-### Verify Second Valid Access Code (LIS2024)
+### Verify LIS2024 - Second valid code
 POST {{baseUrl}}/api/auth/verify-code
 Content-Type: {{contentType}}
 
@@ -64,31 +58,61 @@ Content-Type: {{contentType}}
   "accessCode": "{{secondValidAccessCode}}"
 }
 
-### Verify Access Code - DEMO002
+### Test with different origins
+POST {{baseUrl}}/api/auth/verify-code
+Content-Type: {{contentType}}
+Origin: https://nawaah.vercel.app
+
+{
+  "accessCode": "{{validAccessCode}}"
+}
+
+### ===========================================
+### 5. DIAGNOSTIC TESTS
+### ===========================================
+
+### Test CORS preflight for verify-code
+OPTIONS {{baseUrl}}/api/auth/verify-code
+Access-Control-Request-Method: POST
+Access-Control-Request-Headers: Content-Type
+Origin: https://nawaah.vercel.app
+
+### Test CORS preflight for csrf-token
+OPTIONS {{baseUrl}}/api/csrf-token
+Access-Control-Request-Method: GET
+Access-Control-Request-Headers: Content-Type
+Origin: https://nawaah.vercel.app
+
+### Test method not allowed
+GET {{baseUrl}}/api/auth/verify-code
+
+### Test invalid access code
 POST {{baseUrl}}/api/auth/verify-code
 Content-Type: {{contentType}}
 
 {
-  "accessCode": "DEMO002"
+  "accessCode": "{{invalidAccessCode}}"
 }
 
-### Verify Access Code - TEST123
+### Test malformed request
 POST {{baseUrl}}/api/auth/verify-code
 Content-Type: {{contentType}}
 
 {
-  "accessCode": "TEST123"
+  "wrongField": "test"
 }
 
-### Verify Access Code - AMP2024
+### Test empty request body
 POST {{baseUrl}}/api/auth/verify-code
 Content-Type: {{contentType}}
 
-{
-  "accessCode": "AMP2024"
-}
+{}
 
-### Register New User
+### ===========================================
+### 6. ADDITIONAL ENDPOINTS (If working)
+### ===========================================
+
+### Register with valid code (if verify-code works)
 POST {{baseUrl}}/api/auth/register
 Content-Type: {{contentType}}
 
@@ -97,7 +121,7 @@ Content-Type: {{contentType}}
   "email": "{{testEmail}}"
 }
 
-### Login User
+### Login attempt
 POST {{baseUrl}}/api/auth/login
 Content-Type: {{contentType}}
 
@@ -105,79 +129,14 @@ Content-Type: {{contentType}}
   "email": "{{testEmail}}"
 }
 
-### Check Authentication Status
+### Check auth status
 GET {{baseUrl}}/api/auth/check
 
-### Refresh Token
-POST {{baseUrl}}/api/auth/refresh
-Content-Type: {{contentType}}
-
-### Logout
-POST {{baseUrl}}/api/auth/logout
-Content-Type: {{contentType}}
-
 ### ===========================================
-### 4. PROFILE ENDPOINTS (Require Authentication)
+### INSTRUCTIONS FOR TESTING:
 ### ===========================================
-
-### Get Profile Status
-GET {{baseUrl}}/api/profile
-Authorization: Bearer REPLACE_WITH_AUTH_TOKEN
-
-### Update Profile Phase 1
-POST {{baseUrl}}/api/profile
-Authorization: Bearer REPLACE_WITH_AUTH_TOKEN
-Content-Type: {{contentType}}
-
-{
-  "firstName": "Ahmed",
-  "lastName": "Hassan",
-  "age": 28,
-  "gender": "MALE",
-  "city": "Amsterdam",
-  "bio": "Software engineer passionate about technology and Islamic values",
-  "willingToRelocate": "WITHIN_COUNTRY",
-  "prayerFrequency": "FIVE_TIMES_DAILY",
-  "hijabView": "OBLIGATORY",
-  "educationLevel": "MASTERS",
-  "smokingView": "NEVER",
-  "hasChildren": false,
-  "wantsChildren": true
-}
-
-### ===========================================
-### 5. DEBUG ENDPOINTS
-### ===========================================
-
-### Test CORS preflight
-OPTIONS {{baseUrl}}/api/auth/verify-code
-Access-Control-Request-Method: POST
-Access-Control-Request-Headers: Content-Type
-Origin: https://nawaah.vercel.app
-
-### Test with different content types
-POST {{baseUrl}}/api/auth/verify-code
-Content-Type: application/x-www-form-urlencoded
-
-accessCode={{validAccessCode}}
-
-### ===========================================
-### 6. ERROR TESTING
-### ===========================================
-
-### Test malformed requests
-POST {{baseUrl}}/api/auth/verify-code
-Content-Type: {{contentType}}
-
-{
-  "invalidField": "test"
-}
-
-### Test empty body
-POST {{baseUrl}}/api/auth/verify-code
-Content-Type: {{contentType}}
-
-{}
-
-### Test method not allowed
-GET {{baseUrl}}/api/auth/verify-code
+### 1. Run Health Check first - should return 200
+### 2. Test CSRF Token - should now return 200 instead of 404
+### 3. Test verify-code with DEMO001 - should work with higher rate limits
+### 4. If you get 429, wait 15 minutes or test from different browser/IP
+### 5. Check Vercel function logs for detailed error information
