@@ -17,7 +17,7 @@ class ApiCache {
     });
   }
 
-  get<T>(key: string): unknown {
+  get<T>(key: string): T | null {
     const item = this.cache.get(key);
     if (!item) return null;
 
@@ -27,7 +27,7 @@ class ApiCache {
       return null;
     }
 
-    return item.data;
+    return item.data as T;
   }
 
   has(key: string): boolean {

@@ -19,6 +19,9 @@
 ### Health Check - Should work
 GET {{baseUrl}}/api/health
 
+### Debug Environment & Database - NEW DIAGNOSTIC ENDPOINT
+GET {{baseUrl}}/api/debug
+
 ### ===========================================
 ### 2. CSRF TOKEN (Fixed - should work now)
 ### ===========================================
