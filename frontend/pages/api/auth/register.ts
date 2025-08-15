@@ -1,6 +1,6 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import jwt from 'jsonwebtoken';
-import { supabase } from '@/lib/server/supabase';
+import { db, isDatabaseConfigured } from '@/lib/server/database';
 import { corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware } from '@/lib/server/middleware';
 import { secureLog } from '@/lib/server/sanitizeLog';
 
@@ -33,25 +33,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(400).json({ error: 'Valid email is required' });
     }
 
+    // Check if database is properly configured
+    if (!isDatabaseConfigured()) {
+      console.error('Database is not configured - cannot process registration');
+      return res.status(500).json({
+        error: 'Database configuration error. Please contact support.'
+      });
+    }
+
     secureLog.info('Registration attempt initiated');
 
     // Check if access code exists and is not used
-    const { data: validCode, error: codeError } = await supabase
-      .from('access_codes')
-      .select(`
-        id,
-        code,
-        is_used,
-        community_pool_id,
-        community_pools (
-          id,
-          name,
-          location
-        )
-      `)
-      .eq('code', accessCode)
-      .eq('is_used', false)
-      .single();
+    const { data: validCode, error: codeError } = await db.getAccessCode(accessCode);
 
     if (codeError || !validCode) {
       secureLog.warn('Invalid access code during registration');
@@ -59,11 +52,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     // Check if email already exists
-    const { data: existingUser } = await supabase
-      .from('users')
-      .select('id')
-      .eq('email', email)
-      .single();
+    const { data: existingUser } = await db.getUserByEmail(email);
 
     if (existingUser) {
       secureLog.warn('Email already registered attempt');
@@ -71,16 +60,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     // Create user
-    const { data: user, error: userError } = await supabase
-      .from('users')
-      .insert({
-        email,
-        community_pool_id: validCode.community_pool_id,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      })
-      .select('id, email, community_pool_id')
-      .single();
+    const { data: user, error: userError } = await db.createUser(email, validCode.community_pools.id);
 
     if (userError || !user) {
       secureLog.error('User creation failed:', userError);
@@ -88,25 +68,29 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     // Mark access code as used
-    const { error: updateError } = await supabase
-      .from('access_codes')
-      .update({ is_used: true, used_at: new Date().toISOString() })
-      .eq('id', validCode.id);
+    const { error: updateError } = await db.markAccessCodeAsUsed(validCode.id);
 
     if (updateError) {
       secureLog.error('Failed to mark access code as used:', updateError);
     }
 
-    // Generate tokens
+    // Check if JWT_SECRET is available
+    const jwtSecret = process.env.JWT_SECRET;
+    if (!jwtSecret) {
+      console.error('JWT_SECRET environment variable is not set');
+      return res.status(500).json({ error: 'Server configuration error' });
+    }
+
+    // Generate JWT tokens
     const accessToken = jwt.sign(
       { userId: user.id, type: 'access' },
-      process.env.JWT_SECRET!,
+      jwtSecret,
       { expiresIn: '1h' }
     );
 
     const refreshToken = jwt.sign(
       { userId: user.id, type: 'refresh' },
-      process.env.JWT_SECRET!,
+      jwtSecret,
       { expiresIn: '7d' }
     );
 

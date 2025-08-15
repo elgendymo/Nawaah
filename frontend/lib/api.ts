@@ -13,18 +13,24 @@ import {
 
 // Simple API URL configuration for Vercel deployment
 const getApiBaseUrl = () => {
-  // Guard against undefined NODE_ENV during build
+  // For client-side requests, always use relative URLs when possible
+  if (typeof window !== 'undefined') {
+    // Browser environment - use relative URLs for same-origin requests
+    return '';
+  }
+
+  // Server-side rendering environment
   const nodeEnv = process.env.NODE_ENV || 'development';
   
-  // Production: Use Vercel API routes
+  // Production: Use Vercel URL
   if (nodeEnv === 'production') {
     return process.env.NEXT_PUBLIC_VERCEL_URL 
       ? `https://${process.env.NEXT_PUBLIC_VERCEL_URL}` 
-      : 'https://nawaah.vercel.app';
+      : process.env.NEXT_PUBLIC_FRONTEND_URL || 'https://nawaah.vercel.app';
   }
 
-  // Development: Use Next.js API routes
-  return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
+  // Development: Use localhost
+  return 'http://localhost:3000';
 };
 
 const API_BASE_URL = getApiBaseUrl();
@@ -32,6 +38,8 @@ const API_BASE_URL = getApiBaseUrl();
 class ApiClient {
   private client: AxiosInstance;
   private csrfToken: string | null = null;
+  private csrfFetchAttempts: number = 0;
+  private maxCSRFAttempts: number = 3;
 
   constructor() {
     this.client = axios.create({
@@ -43,15 +51,62 @@ class ApiClient {
       withCredentials: true, // Enable cookies for authentication
     });
 
+    // Add request logging for debugging
+    this.client.interceptors.request.use((config) => {
+      if (process.env.NODE_ENV === 'development') {
+        console.log(`API Request: ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`);
+      }
+      return config;
+    });
+
+    // Add response/error logging for debugging
+    this.client.interceptors.response.use(
+      (response) => {
+        if (process.env.NODE_ENV === 'development') {
+          console.log(`API Response: ${response.status} ${response.config.method?.toUpperCase()} ${response.config.url}`);
+        }
+        return response;
+      },
+      (error) => {
+        if (process.env.NODE_ENV === 'development') {
+          console.error(`API Error: ${error.message}`, {
+            url: error.config?.url,
+            method: error.config?.method,
+            status: error.response?.status,
+            baseURL: error.config?.baseURL,
+          });
+        }
+        return Promise.reject(error);
+      }
+    );
+
     // Add CSRF token to requests
     this.client.interceptors.request.use(async (config) => {
-      // Skip CSRF for GET requests and auth check endpoint
-      if (config.method?.toUpperCase() !== 'GET' && config.url !== '/api/auth/check') {
-        if (!this.csrfToken) {
-          await this.fetchCSRFToken();
-        }
-        if (this.csrfToken) {
-          config.headers['X-CSRF-Token'] = this.csrfToken;
+      // Skip CSRF for GET requests, auth check endpoint, and health endpoint
+      const skipCSRFUrls = ['/api/auth/check', '/api/health', '/api/csrf-token'];
+      const shouldSkipCSRF = config.method?.toUpperCase() === 'GET' || 
+                            skipCSRFUrls.some(url => config.url?.includes(url));
+
+      if (!shouldSkipCSRF) {
+        try {
+          // Only try to fetch CSRF token once per request
+          if (!this.csrfToken) {
+            await this.fetchCSRFToken();
+          }
+          
+          if (this.csrfToken) {
+            config.headers['X-CSRF-Token'] = this.csrfToken;
+          } else {
+            // If we can't get a CSRF token, proceed without it but log in development
+            if (process.env.NODE_ENV === 'development') {
+              console.warn(`Proceeding without CSRF token for ${config.url} - this may cause issues with state-changing operations`);
+            }
+          }
+        } catch (error) {
+          // Don't block the request if CSRF token fetch fails
+          if (process.env.NODE_ENV === 'development') {
+            console.warn(`CSRF token fetch failed for ${config.url}, proceeding without token`);
+          }
         }
       }
       return config;
@@ -85,13 +140,55 @@ class ApiClient {
 
   // Fetch CSRF token from server
   private async fetchCSRFToken(): Promise<void> {
+    // Prevent infinite retry attempts
+    if (this.csrfFetchAttempts >= this.maxCSRFAttempts) {
+      if (process.env.NODE_ENV === 'development') {
+        console.warn(`Max CSRF fetch attempts (${this.maxCSRFAttempts}) reached, disabling CSRF for this session`);
+      }
+      this.csrfToken = null;
+      return;
+    }
+
+    this.csrfFetchAttempts++;
+
     try {
-      const response = await axios.get(`${API_BASE_URL}/api/csrf-token`, {
-        withCredentials: true
+      // Create a temporary axios instance to avoid circular dependency with interceptors
+      const tempClient = axios.create({
+        baseURL: API_BASE_URL,
+        withCredentials: true,
+        timeout: 10000, // Increased timeout
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+        }
       });
-      this.csrfToken = response.data.csrfToken;
+      
+      const response = await tempClient.get('/api/csrf-token');
+      
+      if (response.data && typeof response.data.csrfToken === 'string') {
+        this.csrfToken = response.data.csrfToken;
+        this.csrfFetchAttempts = 0; // Reset attempts on success
+        if (process.env.NODE_ENV === 'development') {
+          console.log('CSRF token fetched successfully');
+        }
+      } else {
+        throw new Error('Invalid CSRF token response format');
+      }
     } catch (error) {
-      console.error('Failed to fetch CSRF token:', error);
+      // Enhanced error logging for debugging
+      if (process.env.NODE_ENV === 'development') {
+        if (error instanceof Error) {
+          console.warn(`CSRF token fetch attempt ${this.csrfFetchAttempts}/${this.maxCSRFAttempts} failed:`, {
+            message: error.message,
+            name: error.name,
+          });
+        } else {
+          console.warn(`CSRF token fetch attempt ${this.csrfFetchAttempts}/${this.maxCSRFAttempts} failed: Unknown error type`);
+        }
+      }
+      
+      // Set token to null but don't break the application
+      this.csrfToken = null;
     }
   }
 
@@ -174,10 +271,29 @@ class ApiClient {
 
   // Refresh authentication token
   private async refreshToken(): Promise<void> {
-    const response = await axios.post(`${API_BASE_URL}/api/auth/refresh`, {}, {
-      withCredentials: true
-    });
-    return response.data;
+    try {
+      // Create a temporary axios instance to avoid circular dependency with interceptors
+      const tempClient = axios.create({
+        baseURL: API_BASE_URL,
+        withCredentials: true,
+        timeout: 5000,
+      });
+      
+      const response = await tempClient.post('/api/auth/refresh', {});
+      
+      if (response.data && response.data.success) {
+        // Token is refreshed via httpOnly cookie, no need to store anything
+        return;
+      } else {
+        throw new Error('Token refresh failed');
+      }
+    } catch (error) {
+      // Log error without exposing sensitive information
+      if (process.env.NODE_ENV === 'development') {
+        console.error('Token refresh failed:', error instanceof Error ? error.message : 'Unknown error');
+      }
+      throw error; // Re-throw for retry logic
+    }
   }
 
   async logout() {

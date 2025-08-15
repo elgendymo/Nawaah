@@ -19,7 +19,7 @@ export function AuthForm() {
   const [error, setError] = useState<string>('');
   const router = useRouter();
 
-  const { register, handleSubmit, formState: { errors }, getValues, setValue } = useForm<AuthFormData>();
+  const { register, handleSubmit, formState: { errors }, getValues} = useForm<AuthFormData>();
 
   const handleVerifyCode = async (data: { accessCode: string }) => {
     setIsLoading(true);
@@ -34,8 +34,13 @@ export function AuthForm() {
     } catch (err: any) {
       console.error('Access code verification error:', err);
 
-      // Better error handling for different scenarios
-      if (err.response?.status === 400) {
+      // Enhanced error handling for different scenarios
+      if (err.code === 'ERR_NETWORK' || err.message === 'Network Error') {
+        // Network connectivity issues
+        setError('Unable to connect to the server. Please check your internet connection and try again.');
+      } else if (err.code === 'ECONNREFUSED') {
+        setError('Server is not responding. Please try again in a moment.');
+      } else if (err.response?.status === 400) {
         const errorData = err.response.data;
         if (errorData.errors && Array.isArray(errorData.errors)) {
           // Validation errors
@@ -46,8 +51,12 @@ export function AuthForm() {
         } else {
           setError('Invalid access code format');
         }
-      } else if (err.code === 'ECONNREFUSED') {
-        setError('Unable to connect to server. Please try again.');
+      } else if (err.response?.status === 429) {
+        setError('Too many attempts. Please wait a few minutes before trying again.');
+      } else if (err.response?.status >= 500) {
+        setError('Server error. Please try again later.');
+      } else if (err.response?.status === 404) {
+        setError('Service not found. Please contact support if this persists.');
       } else {
         setError(err.response?.data?.error || 'Invalid access code. Please check and try again.');
       }

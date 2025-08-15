@@ -1,6 +1,6 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import jwt from 'jsonwebtoken';
-import { supabase } from '@/lib/server/supabase';
+import { db, isDatabaseConfigured } from '@/lib/server/database';
 import { corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware } from '@/lib/server/middleware';
 import { secureLog } from '@/lib/server/sanitizeLog';
 
@@ -27,9 +27,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(401).json({ error: 'Refresh token required' });
     }
 
+    // Check if JWT_SECRET is available
+    const jwtSecret = process.env.JWT_SECRET;
+    if (!jwtSecret) {
+      console.error('JWT_SECRET environment variable is not set');
+      return res.status(500).json({ error: 'Server configuration error' });
+    }
+
     // Verify refresh token
-    const decoded = jwt.verify(refreshToken, process.env.JWT_SECRET!) as { 
-      userId: string; 
+    const decoded = jwt.verify(refreshToken, jwtSecret) as {
+      userId: string;
       type: string; 
       iat: number; 
       exp: number 
@@ -39,12 +46,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(401).json({ error: 'Invalid token type' });
     }
 
+    // Check if database is properly configured
+    if (!isDatabaseConfigured()) {
+      console.error('Database is not configured - cannot verify user for token refresh');
+      return res.status(500).json({
+        error: 'Database configuration error. Please contact support.'
+      });
+    }
+
     // Verify user still exists
-    const { data: user, error } = await supabase
-      .from('users')
-      .select('id, email')
-      .eq('id', decoded.userId)
-      .single();
+    const { data: user, error } = await db.getUserById(decoded.userId);
 
     if (error || !user) {
       secureLog.warn('Token refresh failed - user not found');
@@ -54,7 +65,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // Generate new access token
     const newAccessToken = jwt.sign(
       { userId: user.id, type: 'access' },
-      process.env.JWT_SECRET!,
+      jwtSecret,
       { expiresIn: '1h' }
     );
 

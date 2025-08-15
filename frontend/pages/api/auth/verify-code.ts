@@ -1,5 +1,5 @@
 import { NextApiRequest, NextApiResponse } from 'next';
-import { supabase } from '@/lib/server/supabase';
+import { db, isDatabaseConfigured } from '@/lib/server/database';
 import { corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware } from '@/lib/server/middleware';
 import { secureLog } from '@/lib/server/sanitizeLog';
 
@@ -26,25 +26,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(400).json({ error: 'Access code is required' });
     }
 
+    // Check if database is properly configured
+    if (!isDatabaseConfigured()) {
+      console.error('Database is not configured - cannot verify access code');
+      return res.status(500).json({
+        error: 'Database configuration error. Please contact support.'
+      });
+    }
+
     secureLog.info('Access code verification attempt');
 
     // Check if access code exists and is not used
-    const { data: validCode, error } = await supabase
-      .from('access_codes')
-      .select(`
-        id,
-        code,
-        is_used,
-        community_pools (
-          id,
-          name,
-          location,
-          description
-        )
-      `)
-      .eq('code', accessCode)
-      .eq('is_used', false)
-      .single();
+    const { data: validCode, error } = await db.getAccessCode(accessCode);
 
     if (error || !validCode) {
       secureLog.warn('Invalid access code verification attempt');
@@ -54,13 +47,28 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     secureLog.info('Access code verified successfully');
 
     return res.status(200).json({
-      success: true,
-      message: 'Access code verified',
-      communityPool: validCode.community_pools
+      valid: true,
+      communityPool: validCode.community_pools.name,
+      poolDetails: {
+        id: validCode.community_pools.id,
+        name: validCode.community_pools.name,
+        location: validCode.community_pools.location,
+        description: validCode.community_pools.description
+      }
     });
 
   } catch (error) {
     secureLog.error('Error in access code verification:', error);
+
+    // Provide different error messages based on the error type
+    if (error instanceof Error) {
+      if (error.message.includes('database') || error.message.includes('SQLITE')) {
+        return res.status(500).json({
+          error: 'Database connection error. Please try again later.'
+        });
+      }
+    }
+
     return res.status(500).json({ error: 'Internal server error' });
   }
 }

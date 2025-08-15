@@ -20,9 +20,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(200).json({ authenticated: false });
     }
 
+    // Check if JWT_SECRET is available
+    const jwtSecret = process.env.JWT_SECRET;
+    if (!jwtSecret) {
+      console.error('JWT_SECRET environment variable is not set');
+      return res.status(200).json({ authenticated: false });
+    }
+
     // Verify JWT token
-    const decoded = jwt.verify(token, process.env.JWT_SECRET!) as { 
-      userId: string; 
+    const decoded = jwt.verify(token, jwtSecret) as {
+      userId: string;
       type: string; 
       iat: number; 
       exp: number 
@@ -38,6 +45,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     });
 
   } catch (error) {
+    // Log the error for debugging but don't expose it to client
+    if (process.env.NODE_ENV === 'development') {
+      console.error('Auth check error:', error);
+    }
     return res.status(200).json({ authenticated: false });
   }
 }

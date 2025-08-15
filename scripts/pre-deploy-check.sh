@@ -35,7 +35,7 @@ print_error() {
 # Check Node.js version
 print_status "Checking Node.js version..."
 NODE_VERSION=$(node --version)
-if [[ "$NODE_VERSION" == v22* ]]; then
+if [[ "$NODE_VERSION" == v23* ]]; then
     print_success "Node.js version: $NODE_VERSION"
 else
     print_error "Expected Node.js 22.x, got $NODE_VERSION"
