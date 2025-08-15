@@ -1,4 +1,4 @@
-import { NextApiRequest, NextApiResponse } from 'next';
+import { NextApiResponse } from 'next';
 import { supabase } from '@/lib/server/supabase';
 import { corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware, AuthenticatedRequest, authMiddleware } from '@/lib/server/middleware';
 import { secureLog } from '@/lib/server/sanitizeLog';
