@@ -11,18 +11,20 @@ import {
   CommunityPool
 } from '@/types';
 
-// Simple API URL configuration - no functions, just backend API
+// Simple API URL configuration for Vercel deployment
 const getApiBaseUrl = () => {
   // Guard against undefined NODE_ENV during build
   const nodeEnv = process.env.NODE_ENV || 'development';
   
-  // Production: Use your deployed backend API
+  // Production: Use Vercel API routes
   if (nodeEnv === 'production') {
-    return process.env.NEXT_PUBLIC_API_URL || 'https://nawaah-backend.netlify.app';
+    return process.env.NEXT_PUBLIC_VERCEL_URL 
+      ? `https://${process.env.NEXT_PUBLIC_VERCEL_URL}` 
+      : 'https://nawaah.vercel.app';
   }
 
-  // Development: Use local backend
-  return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+  // Development: Use Next.js API routes
+  return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 };
 
 const API_BASE_URL = getApiBaseUrl();
@@ -95,18 +97,18 @@ class ApiClient {
 
   // Auth methods - simple and direct
   async verifyAccessCode(accessCode: string) {
-    const response = await this.client.post('/auth/verify-code', { accessCode });
+    const response = await this.client.post('/api/auth/verify-code', { accessCode });
     return response.data;
   }
 
   async register(accessCode: string, email: string): Promise<AuthResponse> {
-    const response = await this.client.post('/auth/register', { accessCode, email });
+    const response = await this.client.post('/api/auth/register', { accessCode, email });
     // Token is now set as httpOnly cookie by the server
     return response.data;
   }
 
   async login(email: string): Promise<AuthResponse> {
-    const response = await this.client.post('/auth/login', { email });
+    const response = await this.client.post('/api/auth/login', { email });
     // Token is now set as httpOnly cookie by the server
     return response.data;
   }
@@ -168,7 +170,7 @@ class ApiClient {
 
   // Refresh authentication token
   private async refreshToken(): Promise<void> {
-    const response = await axios.post(`${API_BASE_URL}/auth/refresh`, {}, {
+    const response = await axios.post(`${API_BASE_URL}/api/auth/refresh`, {}, {
       withCredentials: true
     });
     return response.data;
@@ -177,7 +179,7 @@ class ApiClient {
   async logout() {
     try {
       // Call logout endpoint to clear server-side cookie
-      await this.client.post('/auth/logout');
+      await this.client.post('/api/auth/logout');
     } catch (error) {
       // Even if logout fails, redirect to clear any client state
     }

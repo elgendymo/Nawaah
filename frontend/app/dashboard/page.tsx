@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiClient } from '@/lib/api';
 import { Match, CooldownStatus, DecisionType } from '@/types';
@@ -20,26 +20,7 @@ export default function DashboardPage() {
   const [loadingTimeout, setLoadingTimeout] = useState(false);
   const router = useRouter();
 
-  useEffect(() => {
-    // Set a timeout to show friendly message if loading takes too long
-    const timeoutId = setTimeout(() => {
-      setLoadingTimeout(true);
-    }, 3000); // 3 seconds
-
-    // Check if user is authenticated before loading dashboard data
-    if (!apiClient.isAuthenticated()) {
-      router.push('/');
-      return;
-    }
-
-    loadDashboardData().finally(() => {
-      clearTimeout(timeoutId);
-    });
-
-    return () => clearTimeout(timeoutId);
-  }, []); // Empty dependency array to prevent re-renders
-
-  const loadDashboardData = async () => {
+  const loadDashboardData = useCallback(async () => {
     setIsLoading(true);
     setError('');
     setLoadingTimeout(false);
@@ -66,7 +47,7 @@ export default function DashboardPage() {
       setCooldownStatus(cooldownData);
 
       setConnectionStatus('online');
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Dashboard loading error:', error);
       setError('Unable to load dashboard data');
       setConnectionStatus('offline');
@@ -77,7 +58,26 @@ export default function DashboardPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [router]);
+
+  useEffect(() => {
+    // Set a timeout to show friendly message if loading takes too long
+    const timeoutId = setTimeout(() => {
+      setLoadingTimeout(true);
+    }, 3000); // 3 seconds
+
+    // Check if user is authenticated before loading dashboard data
+    if (!apiClient.isAuthenticated()) {
+      router.push('/');
+      return;
+    }
+
+    loadDashboardData().finally(() => {
+      clearTimeout(timeoutId);
+    });
+
+    return () => clearTimeout(timeoutId);
+  }, [loadDashboardData, router]);
 
   const handleMatchDecision = async (matchId: string, decision: DecisionType, notes?: string) => {
     try {
@@ -92,8 +92,9 @@ export default function DashboardPage() {
 
       // Show success message or handle UI update
 
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to record decision');
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { error?: string } } };
+      setError(error.response?.data?.error || 'Failed to record decision');
     }
   };
 

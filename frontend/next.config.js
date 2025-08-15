@@ -12,6 +12,10 @@ const nextConfig = {
   },
   experimental: {},
   cleanDistDir: true,
+  // Environment variables
+  env: {
+    CUSTOM_KEY: 'value',
+  },
   // Add security headers
   async headers() {
     return [
@@ -34,7 +38,43 @@ const nextConfig = {
             key: 'Permissions-Policy',
             value: 'camera=(), microphone=(), geolocation=()',
           },
+          {
+            key: 'Strict-Transport-Security',
+            value: 'max-age=31536000; includeSubDomains; preload',
+          },
         ],
+      },
+      {
+        source: '/api/(.*)',
+        headers: [
+          {
+            key: 'Access-Control-Allow-Credentials',
+            value: 'true',
+          },
+          {
+            key: 'Access-Control-Allow-Origin',
+            value: process.env.NODE_ENV === 'production' 
+              ? 'https://nawaah.vercel.app' 
+              : 'http://localhost:3000',
+          },
+          {
+            key: 'Access-Control-Allow-Methods',
+            value: 'GET,POST,PUT,DELETE,OPTIONS',
+          },
+          {
+            key: 'Access-Control-Allow-Headers',
+            value: 'Content-Type,Authorization,X-CSRF-Token',
+          },
+        ],
+      },
+    ];
+  },
+  // Add rewrites for API compatibility
+  async rewrites() {
+    return [
+      {
+        source: '/health',
+        destination: '/api/health',
       },
     ];
   },
