@@ -1,0 +1,116 @@
+### Local Development API Tests for Nawaah Platform
+### Base URL: http://localhost:3000
+
+### 1. Test CSRF Token Endpoint - Local
+GET http://localhost:3000/api/csrf-token
+Content-Type: application/json
+
+###
+
+### 2. Test Access Code Verification - Valid Code (DEMO002) - Local
+POST http://localhost:3000/api/auth/verify-code
+Content-Type: application/json
+
+{
+  "accessCode": "DEMO002"
+}
+
+###
+
+### 3. Test Access Code Verification - Invalid Code - Local
+POST http://localhost:3000/api/auth/verify-code
+Content-Type: application/json
+
+{
+  "accessCode": "INVALID123"
+}
+
+###
+
+### 4. Test Access Code Verification - Empty Code - Local
+POST http://localhost:3000/api/auth/verify-code
+Content-Type: application/json
+
+{
+  "accessCode": ""
+}
+
+###
+
+### 5. Test Access Code Verification - Missing Code - Local
+POST http://localhost:3000/api/auth/verify-code
+Content-Type: application/json
+
+{}
+
+###
+
+### 6. Test User Registration (use after verifying access code) - Local
+POST http://localhost:3000/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "test.local@example.com",
+  "accessCode": "DEMO002",
+  "name": "Local Test User"
+}
+
+###
+
+### 7. Test User Login - Local
+POST http://localhost:3000/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "test.local@example.com",
+  "password": "testpassword123"
+}
+
+###
+
+### 8. Test Health Check - Local
+GET http://localhost:3000/api/health
+
+###
+
+### 9. Test OPTIONS request for CORS - Local
+OPTIONS http://localhost:3000/api/auth/verify-code
+Origin: http://localhost:3000
+
+###
+
+### 10. Test with different access codes - Local
+POST http://localhost:3000/api/auth/verify-code
+Content-Type: application/json
+
+{
+  "accessCode": "INV001"
+}
+
+###
+
+POST http://localhost:3000/api/auth/verify-code
+Content-Type: application/json
+
+{
+  "accessCode": "INV002"
+}
+
+###
+
+POST http://localhost:3000/api/auth/verify-code
+Content-Type: application/json
+
+{
+  "accessCode": "INV003"
+}
+
+###
+
+### 11. Test Database Connection - Local Only
+GET http://localhost:3000/api/debug/database-status
+
+###
+
+### 12. Test Environment Variables - Local Only
+GET http://localhost:3000/api/debug/env-check

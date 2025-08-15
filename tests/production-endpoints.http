@@ -1,0 +1,106 @@
+### Production API Tests for Nawaah Platform
+### Base URL: https://nawaah.vercel.app
+
+### 1. Test CSRF Token Endpoint
+GET https://nawaah.vercel.app/api/csrf-token
+Content-Type: application/json
+
+###
+
+### 2. Test Access Code Verification - Valid Code (DEMO002)
+POST https://nawaah.vercel.app/api/auth/verify-code
+Content-Type: application/json
+
+{
+  "accessCode": "DEMO002"
+}
+
+###
+
+### 3. Test Access Code Verification - Invalid Code
+POST https://nawaah.vercel.app/api/auth/verify-code
+Content-Type: application/json
+
+{
+  "accessCode": "INVALID123"
+}
+
+###
+
+### 4. Test Access Code Verification - Empty Code
+POST https://nawaah.vercel.app/api/auth/verify-code
+Content-Type: application/json
+
+{
+  "accessCode": ""
+}
+
+###
+
+### 5. Test Access Code Verification - Missing Code
+POST https://nawaah.vercel.app/api/auth/verify-code
+Content-Type: application/json
+
+{}
+
+###
+
+### 6. Test User Registration (use after verifying access code)
+POST https://nawaah.vercel.app/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "accessCode": "DEMO002",
+  "name": "Test User"
+}
+
+###
+
+### 7. Test User Login
+POST https://nawaah.vercel.app/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "testpassword123"
+}
+
+###
+
+### 8. Test Health Check
+GET https://nawaah.vercel.app/api/health
+
+###
+
+### 9. Test OPTIONS request for CORS
+OPTIONS https://nawaah.vercel.app/api/auth/verify-code
+Origin: https://nawaah.vercel.app
+
+###
+
+### 10. Test with different access codes
+POST https://nawaah.vercel.app/api/auth/verify-code
+Content-Type: application/json
+
+{
+  "accessCode": "INV001"
+}
+
+###
+
+POST https://nawaah.vercel.app/api/auth/verify-code
+Content-Type: application/json
+
+{
+  "accessCode": "INV002"
+}
+
+###
+
+POST https://nawaah.vercel.app/api/auth/verify-code
+Content-Type: application/json
+
+{
+  "accessCode": "INV003"
+}

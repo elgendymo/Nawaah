@@ -45,17 +45,30 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       environment: process.env.NODE_ENV,
       hasSupabaseUrl: Boolean(process.env.SUPABASE_URL),
       hasSupabaseKey: Boolean(process.env.SUPABASE_ANON_KEY),
+      hasServiceRoleKey: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
       timestamp: new Date().toISOString()
     });
 
-    // Check environment variables
-    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_ANON_KEY) {
+    // Check environment variables - prefer service role key for server-side operations
+    if (!process.env.SUPABASE_URL) {
+      console.error('❌ Missing Supabase URL');
+      return res.status(500).json({
+        error: 'Database configuration error',
+        details: 'Missing Supabase URL',
+        timestamp: new Date().toISOString()
+      });
+    }
+
+    // Use service role key if available (for server-side operations), otherwise fall back to anon key
+    const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
+    if (!supabaseKey) {
       console.error('❌ Missing Supabase credentials in production');
       return res.status(500).json({
         error: 'Database configuration error',
         details: 'Missing Supabase credentials',
         hasUrl: Boolean(process.env.SUPABASE_URL),
-        hasKey: Boolean(process.env.SUPABASE_ANON_KEY),
+        hasServiceRoleKey: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
+        hasAnonKey: Boolean(process.env.SUPABASE_ANON_KEY),
         timestamp: new Date().toISOString()
       });
     }
@@ -66,7 +79,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const { createClient } = await import('@supabase/supabase-js');
       supabase = createClient(
         process.env.SUPABASE_URL!,
-        process.env.SUPABASE_ANON_KEY!
+        supabaseKey
       );
       console.log('✅ Supabase client created successfully');
     } catch (importError) {
