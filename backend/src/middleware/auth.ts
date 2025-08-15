@@ -13,8 +13,8 @@ export interface AuthRequest extends Request {
 }
 
 export const authenticateToken = async (req: AuthRequest, res: Response, next: NextFunction) => {
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
+  // Check for token in httpOnly cookie first, then fallback to Authorization header for API compatibility
+  const token = req.cookies?.auth_token || (req.headers['authorization']?.split(' ')[1]);
 
   if (!token) {
     return res.status(401).json({ error: 'Access token required' });
@@ -63,6 +63,14 @@ export const generateAccessToken = (userId: string, email: string, role: string)
   return jwt.sign(
     { userId, email, role },
     process.env.JWT_SECRET!,
-    { expiresIn: '7d' }
+    { expiresIn: '1h' } // Reduced from 7 days to 1 hour for security
+  );
+};
+
+export const generateRefreshToken = (userId: string) => {
+  return jwt.sign(
+    { userId, type: 'refresh' },
+    process.env.JWT_SECRET!,
+    { expiresIn: '7d' } // Refresh token lasts longer
   );
 };

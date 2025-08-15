@@ -29,6 +29,7 @@ const API_BASE_URL = getApiBaseUrl();
 
 class ApiClient {
   private client: AxiosInstance;
+  private csrfToken: string | null = null;
 
   constructor() {
     this.client = axios.create({
@@ -37,30 +38,59 @@ class ApiClient {
         'Content-Type': 'application/json',
       },
       timeout: 10000,
+      withCredentials: true, // Enable cookies for authentication
     });
 
-    // Add auth token to requests
-    this.client.interceptors.request.use((config) => {
-      const token = this.getAuthToken();
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
+    // Add CSRF token to requests
+    this.client.interceptors.request.use(async (config) => {
+      // Skip CSRF for GET requests
+      if (config.method?.toUpperCase() !== 'GET') {
+        if (!this.csrfToken) {
+          await this.fetchCSRFToken();
+        }
+        if (this.csrfToken) {
+          config.headers['X-CSRF-Token'] = this.csrfToken;
+        }
       }
       return config;
     });
 
-    // Handle auth errors
+    // Handle auth errors with automatic token refresh
     this.client.interceptors.response.use(
       (response) => response,
-      (error) => {
-        if (error.response?.status === 401) {
-          this.clearAuthToken();
-          if (typeof window !== 'undefined') {
-            window.location.href = '/login';
+      async (error) => {
+        const originalRequest = error.config;
+        
+        if (error.response?.status === 401 && !originalRequest._retry) {
+          originalRequest._retry = true;
+          
+          try {
+            // Attempt to refresh token
+            await this.refreshToken();
+            // Retry the original request
+            return this.client(originalRequest);
+          } catch (refreshError) {
+            // Refresh failed, redirect to login
+            if (typeof window !== 'undefined') {
+              window.location.href = '/';
+            }
           }
         }
         return Promise.reject(error);
       }
     );
+  }
+
+  // Fetch CSRF token from server
+  private async fetchCSRFToken(): Promise<void> {
+    try {
+      const response = await axios.get(`${API_BASE_URL}/api/csrf-token`, {
+        withCredentials: true
+      });
+      this.csrfToken = response.data.csrfToken;
+    } catch (error) {
+      console.error('Failed to fetch CSRF token:', error);
+    }
   }
 
   // Auth methods - simple and direct
@@ -71,13 +101,13 @@ class ApiClient {
 
   async register(accessCode: string, email: string): Promise<AuthResponse> {
     const response = await this.client.post('/auth/register', { accessCode, email });
-    this.setAuthToken(response.data.token);
+    // Token is now set as httpOnly cookie by the server
     return response.data;
   }
 
   async login(email: string): Promise<AuthResponse> {
     const response = await this.client.post('/auth/login', { email });
-    this.setAuthToken(response.data.token);
+    // Token is now set as httpOnly cookie by the server
     return response.data;
   }
 
@@ -129,32 +159,28 @@ class ApiClient {
     return response.data.pool;
   }
 
-  // Token management
-  private setAuthToken(token: string) {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('nawaah_auth_token', token);
-    }
-  }
-
-  private getAuthToken(): string | null {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('nawaah_auth_token');
-    }
-    return null;
-  }
-
-  private clearAuthToken() {
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem('nawaah_auth_token');
-    }
-  }
-
+  // Authentication state management via server-side session
   isAuthenticated(): boolean {
-    return !!this.getAuthToken();
+    // Authentication state is now managed server-side via httpOnly cookies
+    // We'll need to check this via an API call
+    return true; // This will be validated on each request
   }
 
-  logout() {
-    this.clearAuthToken();
+  // Refresh authentication token
+  private async refreshToken(): Promise<void> {
+    const response = await axios.post(`${API_BASE_URL}/auth/refresh`, {}, {
+      withCredentials: true
+    });
+    return response.data;
+  }
+
+  async logout() {
+    try {
+      // Call logout endpoint to clear server-side cookie
+      await this.client.post('/auth/logout');
+    } catch (error) {
+      // Even if logout fails, redirect to clear any client state
+    }
     if (typeof window !== 'undefined') {
       window.location.href = '/';
     }

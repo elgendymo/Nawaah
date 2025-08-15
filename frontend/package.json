@@ -45,6 +45,7 @@
     "@testing-library/react": "^13.4.0",
     "@testing-library/user-event": "^14.6.1",
     "@types/dompurify": "^3.0.5",
+    "@types/hpp": "^0.2.6",
     "@types/jest": "^29.5.8",
     "@types/jest-axe": "^3.5.9",
     "@types/js-cookie": "^3.0.6",
