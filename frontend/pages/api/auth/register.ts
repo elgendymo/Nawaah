@@ -57,7 +57,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
   const emailForKey = typeof req.body?.email === 'string' ? req.body.email : '';
   const emailHash = createHash('sha256').update(emailForKey.toLowerCase()).digest('hex').slice(0, 16);
-  if (rateLimitMiddleware(req, res, { windowMs: RATE_WINDOW_MS, max: RATE_MAX, key: `register:${ip}:${emailHash}` })) {
+  if (rateLimitMiddleware(req, res, {windowMs: RATE_WINDOW_MS, max: RATE_MAX, key: `register:${ip}:${emailHash}`})) {
     return;
   }
 
