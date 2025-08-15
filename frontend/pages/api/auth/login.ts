@@ -11,7 +11,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (corsMiddleware(req, res)) return;
   
   // Rate limiting: 10 requests per 15 minutes for login
-  if (rateLimitMiddleware(req, res, { windowMs: 15 * 60 * 1000, max: 10 })) {
+  if (rateLimitMiddleware(req, res, {windowMs: 15 * 60 * 1000, max: 10})) {
     return;
   }
 

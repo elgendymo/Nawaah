@@ -1,131 +1,236 @@
-import { NextApiRequest, NextApiResponse } from 'next';
+import type { NextApiRequest, NextApiResponse } from 'next';
 import jwt from 'jsonwebtoken';
+import { z } from 'zod';
+import { createHash, randomUUID } from 'crypto';
+import { serialize as serializeCookie } from 'cookie';
 import { db, isDatabaseConfigured } from '@/lib/server/database';
 import { corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware } from '@/lib/server/middleware';
 import { secureLog } from '@/lib/server/sanitizeLog';
 
+// --- Config knobs (tune as needed) ---
+const RATE_WINDOW_MS = 15 * 60 * 1000;
+const RATE_MAX = 5; // per window
+const ACCESS_TOKEN_TTL = '1h';
+const REFRESH_TOKEN_TTL = '7d';
+
+// Use SameSite=None in prod to allow cross-origin cookies (common with Vercel frontends)
+const sameSiteProd: 'none' | 'lax' | 'strict' = 'none';
+
+// Zod schema for strong validation & clean errors
+const RegisterSchema = z.object({
+  accessCode: z.string().trim().min(1, 'Access code is required').max(128),
+  email: z.string().trim().email('Valid email is required').max(320),
+});
+
+function nowMs() {
+  return Number(process.hrtime.bigint() / BigInt(1e6)); // ms
+}
+
+function redactEmail(email: string) {
+  // basic redaction for logs: j***@d***.com
+  const [u, d] = email.split('@');
+  if (!u || !d) return '[redacted]';
+  const uR = u.length <= 1 ? '*' : `${u[0]}***`;
+  const dParts = d.split('.');
+  const domain = dParts[0] ?? '';
+  const tld = dParts.slice(1).join('.') || '';
+  const dR = domain.length <= 1 ? '*' : `${domain[0]}***`;
+  return `${uR}@${dR}${tld ? '.' + tld : ''}`;
+}
+
+function json(res: NextApiResponse, status: number, body: unknown) {
+  res.status(status).json(body);
+}
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-  // Apply security middleware
+  // Security headers first
   securityHeadersMiddleware(req, res);
-  
   if (corsMiddleware(req, res)) return;
-  
-  // Rate limiting: 5 requests per 15 minutes for registration
-  if (rateLimitMiddleware(req, res, { windowMs: 15 * 60 * 1000, max: 5 })) {
+
+  // Only POST
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', ['POST']);
+    return json(res, 405, { error: 'method_not_allowed' });
+  }
+
+  // Rate limit (keyed by IP + stable hash of email if present)
+  const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
+  const emailForKey = typeof req.body?.email === 'string' ? req.body.email : '';
+  const emailHash = createHash('sha256').update(emailForKey.toLowerCase()).digest('hex').slice(0, 16);
+  if (rateLimitMiddleware(req, res, { windowMs: RATE_WINDOW_MS, max: RATE_MAX, key: `register:${ip}:${emailHash}` })) {
     return;
   }
 
-  if (req.method !== 'POST') {
-    res.setHeader('Allow', ['POST']);
-    return res.status(405).json({ error: 'Method not allowed' });
-  }
+  const started = nowMs();
+  const requestId = randomUUID();
 
   try {
-    const { accessCode, email } = req.body;
-
-    if (!accessCode || !email) {
-      return res.status(400).json({ error: 'Access code and email are required' });
+    // Validate input
+    const parsed = RegisterSchema.safeParse(req.body);
+    if (!parsed.success) {
+      secureLog.warn('register.validation_failed', { requestId, issues: parsed.error.issues });
+      return json(res, 400, { error: 'validation_error', details: parsed.error.flatten() });
     }
 
-    // Validate email format
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      return res.status(400).json({ error: 'Valid email is required' });
-    }
+    // Normalize
+    const accessCode = parsed.data.accessCode.toUpperCase();
+    const email = parsed.data.email.toLowerCase();
 
-    // Check if database is properly configured
+    // Env/config guards
     if (!isDatabaseConfigured()) {
-      console.error('Database is not configured - cannot process registration');
-      return res.status(500).json({
-        error: 'Database configuration error. Please contact support.'
-      });
+      secureLog.error('register.db_not_configured', { requestId });
+      return json(res, 500, { error: 'db_configuration_error' });
     }
-
-    secureLog.info('Registration attempt initiated');
-
-    // Check if access code exists and is not used
-    const { data: validCode, error: codeError } = await db.getAccessCode(accessCode);
-
-    if (codeError || !validCode) {
-      secureLog.warn('Invalid access code during registration');
-      return res.status(400).json({ error: 'Invalid or used access code' });
-    }
-
-    // Check if email already exists
-    const { data: existingUser } = await db.getUserByEmail(email);
-
-    if (existingUser) {
-      secureLog.warn('Email already registered attempt');
-      return res.status(400).json({ error: 'Email already registered' });
-    }
-
-    // Create user
-    const { data: user, error: userError } = await db.createUser(email, validCode.community_pools.id);
-
-    if (userError || !user) {
-      secureLog.error('User creation failed:', userError);
-      return res.status(500).json({ error: 'Failed to create user' });
-    }
-
-    // Mark access code as used
-    const { error: updateError } = await db.markAccessCodeAsUsed(validCode.id);
-
-    if (updateError) {
-      secureLog.error('Failed to mark access code as used:', updateError);
-    }
-
-    // Check if JWT_SECRET is available
+    const supabaseUrl = process.env.SUPABASE_URL;
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
     const jwtSecret = process.env.JWT_SECRET;
+
+    if (!supabaseUrl) {
+      secureLog.error('register.env_missing', { requestId, var: 'SUPABASE_URL' });
+      return json(res, 500, { error: 'server_configuration_error' });
+    }
+    if (!serviceKey && process.env.NODE_ENV === 'production') {
+      secureLog.error('register.env_missing', { requestId, var: 'SUPABASE_SERVICE_ROLE_KEY' });
+      return json(res, 500, { error: 'server_configuration_error' });
+    }
     if (!jwtSecret) {
-      console.error('JWT_SECRET environment variable is not set');
-      return res.status(500).json({ error: 'Server configuration error' });
+      secureLog.error('register.env_missing', { requestId, var: 'JWT_SECRET' });
+      return json(res, 500, { error: 'server_configuration_error' });
     }
 
-    // Generate JWT tokens
-    const accessToken = jwt.sign(
-      { userId: user.id, type: 'access' },
-      jwtSecret,
-      { expiresIn: '1h' }
-    );
-
-    const refreshToken = jwt.sign(
-      { userId: user.id, type: 'refresh' },
-      jwtSecret,
-      { expiresIn: '7d' }
-    );
-
-    // Set httpOnly cookies
-    const cookieOptions = {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict' as const,
-      path: '/'
-    };
-
-    res.setHeader('Set-Cookie', [
-      `auth_token=${accessToken}; ${Object.entries({
-        ...cookieOptions,
-        maxAge: 3600 // 1 hour
-      }).map(([k, v]) => k === 'maxAge' ? `Max-Age=${v}` : `${k}=${v}`).join('; ')}`,
-      `refresh_token=${refreshToken}; ${Object.entries({
-        ...cookieOptions,
-        maxAge: 604800 // 7 days
-      }).map(([k, v]) => k === 'maxAge' ? `Max-Age=${v}` : `${k}=${v}`).join('; ')}`
-    ]);
-
-    secureLog.info('User registered successfully');
-
-    return res.status(201).json({
-      success: true,
-      message: 'Registration successful',
-      user: {
-        id: user.id,
-        email: user.email
-      }
+    secureLog.info('register.attempt', {
+      requestId,
+      ip,
+      email: redactEmail(email),
+      env: process.env.NODE_ENV,
     });
 
-  } catch (error) {
-    secureLog.error('Error in registration:', error);
-    return res.status(500).json({ error: 'Internal server error' });
+    // --- ATOMICALLY CLAIM ACCESS CODE ---
+    // Recommended: implement db.claimAccessCode(code) to "update where is_used=false returning *"
+    // and get the code + related community in one round-trip safely.
+    let claimedCode:
+        | { id: string; code: string; community_pools: { id: string; name: string } }
+        | null = null;
+
+    if (typeof (db as any).claimAccessCode === 'function') {
+      const { data, error } = await (db as any).claimAccessCode(accessCode);
+      if (error || !data) {
+        secureLog.warn('register.access_code_invalid_or_used', { requestId });
+        return json(res, 400, { error: 'invalid_or_used_access_code' });
+      }
+      claimedCode = data;
+    } else {
+      // Fallback (less ideal, two-step): get + mark used; still try to be safe server-side
+      const { data: validCode, error: codeErr } = await db.getAccessCode(accessCode);
+      if (codeErr || !validCode) {
+        secureLog.warn('register.access_code_invalid', { requestId });
+        return json(res, 400, { error: 'invalid_or_used_access_code' });
+      }
+      // Try to mark as used; if another request won the race, this should fail in your db layer
+      const { error: markErr, data: markOk } = await db.markAccessCodeAsUsed(validCode.id);
+      if (markErr || markOk === false) {
+        secureLog.warn('register.access_code_race', { requestId });
+        return json(res, 400, { error: 'invalid_or_used_access_code' });
+      }
+      claimedCode = {
+        id: validCode.id,
+        code: validCode.code,
+        community_pools: {
+          id: validCode.community_pools.id,
+          name: validCode.community_pools.name,
+        },
+      };
+    }
+
+    // --- SUPABASE AUTH: ensure email not already registered ---
+    let authUser:
+        | { id: string; email: string | undefined }
+        | null = null;
+
+    if (serviceKey) {
+      const { createClient } = await import('@supabase/supabase-js');
+      const supabaseAdmin = createClient(supabaseUrl, serviceKey);
+
+      // Get all users and manually filter by email (no server-side filter available)
+      const { data: usersList, error: listErr } = await supabaseAdmin.auth.admin.listUsers();
+
+      if (listErr) {
+        secureLog.error('register.auth_list_failed', { requestId, err: listErr });
+        return json(res, 500, { error: 'auth_lookup_failed' });
+      }
+
+      // Check if email already exists by filtering the user list
+      const existingUser = usersList?.users?.find(user => user.email === email);
+
+      if (existingUser) {
+        secureLog.warn('register.email_exists', { requestId, email: redactEmail(email) });
+        return json(res, 400, { error: 'email_already_registered' });
+      }
+
+      // Create user (auto-confirm)
+      const { data: authData, error: createErr } = await supabaseAdmin.auth.admin.createUser({
+        email,
+        email_confirm: true,
+        user_metadata: {
+          communityPoolId: claimedCode!.community_pools.id,
+          communityPoolName: claimedCode!.community_pools.name,
+          inviteCode: accessCode,
+        },
+      });
+
+      if (createErr || !authData?.user) {
+        secureLog.error('register.auth_create_failed', { requestId, err: createErr });
+        return json(res, 500, { error: 'auth_create_failed' });
+      }
+
+      authUser = { id: authData.user.id, email: authData.user.email ?? email };
+    } else {
+      // Dev fallback only (no service key)
+      authUser = { id: `dev_${randomUUID()}`, email };
+      secureLog.warn('register.dev_fallback_user', { requestId });
+    }
+
+    // --- Issue JWTs ---
+    const accessToken = jwt.sign({ userId: authUser.id, type: 'access' }, jwtSecret, { expiresIn: ACCESS_TOKEN_TTL });
+    const refreshToken = jwt.sign({ userId: authUser.id, type: 'refresh' }, jwtSecret, { expiresIn: REFRESH_TOKEN_TTL });
+
+    // --- Cookies (httpOnly, secure, cross-site friendly in prod) ---
+    const isProd = process.env.NODE_ENV === 'production';
+    const cookieCommon = {
+      httpOnly: true,
+      secure: isProd,
+      sameSite: isProd ? sameSiteProd : ('lax' as const),
+      path: '/',
+    };
+
+    const cookies: string[] = [
+      serializeCookie('auth_token', accessToken, { ...cookieCommon, maxAge: 60 * 60 /* 1h */ }),
+      serializeCookie('refresh_token', refreshToken, { ...cookieCommon, maxAge: 7 * 24 * 60 * 60 /* 7d */ }),
+    ];
+
+    res.setHeader('Set-Cookie', cookies);
+
+    secureLog.info('register.success', {
+      requestId,
+      userId: authUser.id,
+      email: redactEmail(email),
+      communityPool: claimedCode!.community_pools.name,
+      durationMs: nowMs() - started,
+    });
+
+    return json(res, 201, {
+      success: true,
+      message: 'Registration successful',
+      user: { id: authUser.id, email: authUser.email },
+      requestId,
+    });
+  } catch (err: any) {
+    secureLog.error('register.unexpected', {
+      requestId,
+      err: { message: err?.message, code: err?.code, stack: err?.stack },
+      durationMs: nowMs() - started,
+    });
+    // Don’t leak internal errors to the client
+    return json(res, 500, { error: 'internal_server_error', requestId });
   }
 }

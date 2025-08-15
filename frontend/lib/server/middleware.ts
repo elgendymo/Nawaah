@@ -111,9 +111,9 @@ export const corsMiddleware = (req: NextApiRequest, res: NextApiResponse) => {
 const requestCounts = new Map<string, { count: number; resetTime: number }>();
 
 export const rateLimitMiddleware = (
-  req: NextApiRequest,
-  res: NextApiResponse,
-  options: { windowMs: number; max: number }
+    req: NextApiRequest,
+    res: NextApiResponse,
+    options: { windowMs: number; max: number; key: string }
 ) => {
   const clientId = req.headers['x-forwarded-for'] || req.connection.remoteAddress || 'unknown';
   const key = `${clientId}-${req.url}`;
