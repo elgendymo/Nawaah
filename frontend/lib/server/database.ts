@@ -258,15 +258,15 @@ export class DatabaseClient {
     }
 
     try {
-      // Use the original Supabase query structure to maintain consistency
+      // Use the correct column name: isUsed (not is_used)
       const result = await this.supabaseClient
         .from('access_codes')
         .select(`
-          id, code, is_used,
+          id, code, isUsed,
           community_pools (id, name, location, description)
         `)
         .eq('code', code)
-        .eq('is_used', false)
+        .eq('isUsed', false)
         .single();
 
       return result;
