@@ -62,6 +62,8 @@
   "author": "Nawaah Team",
   "license": "MIT",
   "dependencies": {
-    "@supabase/supabase-js": "^2.53.0"
+    "@flags-sdk/statsig": "^0.2.2",
+    "@supabase/supabase-js": "^2.53.0",
+    "flags": "^4.0.1"
   }
 }

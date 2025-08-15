@@ -1,8 +1,8 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import jwt from 'jsonwebtoken';
-import { supabase } from '../../../lib/server/supabase';
-import { corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware } from '../../../lib/server/middleware';
-import { secureLog } from '../../../lib/server/sanitizeLog';
+import { supabase } from '@/lib/server/supabase';
+import { corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware } from '@/lib/server/middleware';
+import { secureLog } from '@/lib/server/sanitizeLog';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   // Apply security middleware

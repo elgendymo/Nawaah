@@ -1,6 +1,6 @@
 import { NextApiRequest, NextApiResponse } from 'next';
-import { corsMiddleware, securityHeadersMiddleware } from '../../../lib/server/middleware';
-import { secureLog } from '../../../lib/server/sanitizeLog';
+import { corsMiddleware, securityHeadersMiddleware } from '@/lib/server/middleware';
+import { secureLog } from '@/lib/server/sanitizeLog';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   // Apply security middleware
