@@ -116,7 +116,7 @@ export default function DashboardPage() {
                 <div className="space-y-3">
                   <p className="text-gray-700 font-medium">This is taking longer than usual</p>
                   <p className="text-gray-600 text-sm">
-                    We're having trouble connecting to our servers. Don't worry - we'll show you
+                    We&apos;re having trouble connecting to our servers. Don&apos;t worry - we&apos;ll show you
                     your cached data in a moment, or you can try refreshing the page.
                   </p>
                   <button

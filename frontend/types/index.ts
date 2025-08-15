@@ -178,12 +178,6 @@ export interface ValueRanking {
 }
 
 // API Response Types
-export interface ApiResponse<T = any> {
-  message?: string;
-  error?: string;
-  data?: T;
-}
-
 export interface ProfileStatus {
   hasProfile: boolean;
   isComplete: boolean;

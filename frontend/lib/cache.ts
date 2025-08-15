@@ -6,7 +6,7 @@ interface CacheItem<T> {
 }
 
 class ApiCache {
-  private cache = new Map<string, CacheItem<any>>();
+  private cache = new Map<string, CacheItem<unknown>>();
   private readonly DEFAULT_TTL = 5 * 60 * 1000; // 5 minutes
 
   set<T>(key: string, data: T, ttl: number = this.DEFAULT_TTL): void {
@@ -17,7 +17,7 @@ class ApiCache {
     });
   }
 
-  get<T>(key: string): T | null {
+  get<T>(key: string): unknown {
     const item = this.cache.get(key);
     if (!item) return null;
 
@@ -49,7 +49,7 @@ class ApiCache {
   // Get stale data even if expired (useful for fallbacks)
   getStale<T>(key: string): T | null {
     const item = this.cache.get(key);
-    return item ? item.data : null;
+    return item ? item.data as T : null;
   }
 }
 

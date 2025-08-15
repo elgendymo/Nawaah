@@ -258,29 +258,16 @@ export class DatabaseClient {
     }
 
     try {
+      // Use the original Supabase query structure to maintain consistency
       const result = await this.supabaseClient
         .from('access_codes')
-        .select('id, code, isUsed, communityPoolId')
+        .select(`
+          id, code, is_used,
+          community_pools (id, name, location, description)
+        `)
         .eq('code', code)
-        .eq('isUsed', false)
+        .eq('is_used', false)
         .single();
-
-      if (result.error) {
-        return result;
-      }
-
-      // Get community pool details separately if needed
-      if (result.data?.communityPoolId) {
-        const { data: poolData } = await this.supabaseClient
-          .from('community_pools')
-          .select('id, name, location, description')
-          .eq('id', result.data.communityPoolId)
-          .single();
-
-        if (poolData) {
-          result.data.community_pools = poolData;
-        }
-      }
 
       return result;
     } catch (error) {

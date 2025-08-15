@@ -1,7 +1,7 @@
 // tests/accessibility.test.tsx
 
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import '@testing-library/jest-dom';
 import { AuthForm } from '@/components/AuthForm';
@@ -14,6 +14,10 @@ expect.extend(toHaveNoViolations);
 describe('Accessibility Tests', () => {
   test('AuthForm should be accessible', async () => {
     const { container } = render(<AuthForm />);
+
+    // Wait for any async operations to complete
+    await new Promise(resolve => setTimeout(resolve, 0));
+
     const results = await axe(container);
     expect(results).toHaveNoViolations();
   });

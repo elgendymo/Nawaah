@@ -5,10 +5,13 @@ import {MatchCard} from '@/components/MatchCard';
 import { Match, EducationLevel } from '@/types';
 
 describe('Security Tests - XSS Prevention', () => {
-  test('AuthForm should sanitize malicious input', () => {
+  test('AuthForm should sanitize malicious input', async () => {
     const maliciousInput = '<script>alert("xss")</script>';
 
     render(<AuthForm />);
+
+    // Wait for component to initialize
+    await new Promise(resolve => setTimeout(resolve, 0));
 
     const codeInput = screen.getByPlaceholderText(/access code/i);
 
