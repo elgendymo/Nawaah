@@ -38,6 +38,13 @@ export const authMiddleware = async (
       return true; // Authentication failed
     }
 
+    // Check if Supabase is configured before using it
+    if (!supabase) {
+      console.error('Supabase not configured - cannot authenticate user');
+      res.status(500).json({ error: 'Database configuration error' });
+      return true; // Authentication failed
+    }
+
     // Get user from Supabase
     const { data: user, error } = await supabase
       .from('users')

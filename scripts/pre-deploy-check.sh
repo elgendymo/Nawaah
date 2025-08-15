@@ -45,9 +45,9 @@ fi
 # Install dependencies if needed
 print_status "Installing dependencies..."
 npm install
-cd frontend && npm install
-cd ../backend && npm install
-cd ..
+cd /Users/moel-gendy/IdeaProjects/Nawaah/frontend && npm install
+cd /Users/moel-gendy/IdeaProjects/Nawaah/backend && npm install
+cd /Users/moel-gendy/IdeaProjects/Nawaah
 
 print_success "Dependencies installed"
 

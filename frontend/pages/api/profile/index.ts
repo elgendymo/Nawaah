@@ -20,6 +20,12 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
 
   if (req.method === 'GET') {
     try {
+      // Check if Supabase is configured before using it
+      if (!supabase) {
+        console.error('Supabase not configured - cannot fetch profile');
+        return res.status(500).json({ error: 'Database configuration error' });
+      }
+
       const { data: profile, error } = await supabase
         .from('profiles')
         .select('*')
