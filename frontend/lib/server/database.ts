@@ -403,7 +403,7 @@ export class DatabaseClient {
         const stmt = this.sqliteDb.prepare(`
           UPDATE access_codes 
           SET is_used = 1, used_at = datetime('now') 
-          WHERE id = ?
+          WHERE id = ? AND is_used = 0
         `);
         const result = stmt.run(codeId);
         return this.formatSQLiteResult({
@@ -424,9 +424,86 @@ export class DatabaseClient {
       return await this.supabaseClient
         .from('access_codes')
         .update({ isUsed: true, usedAt: new Date().toISOString() })
-        .eq('id', codeId);
+        .eq('id', codeId)
+        .eq('isUsed', false); // Only update if still unused
     } catch (error) {
       console.error('Supabase markAccessCodeAsUsed error:', error);
+      return this.formatSQLiteResult(null, error as Error);
+    }
+  }
+
+  // Atomic claim access code method to prevent race conditions
+  async claimAccessCode(code: string): Promise<DatabaseResult<any>> {
+    if (this.useSQLite && this.sqliteDb) {
+      try {
+        // Use a transaction for atomic operation
+        const transaction = this.sqliteDb.transaction(() => {
+          // First, try to claim the code atomically
+          const claimStmt = this.sqliteDb!.prepare(`
+            UPDATE access_codes 
+            SET is_used = 1, used_at = datetime('now') 
+            WHERE code = ? AND is_used = 0
+          `);
+          const claimResult = claimStmt.run(code);
+
+          if (claimResult.changes === 0) {
+            throw new Error('Access code not found or already used');
+          }
+
+          // Get the claimed code with community pool info
+          const getStmt = this.sqliteDb!.prepare(`
+            SELECT ac.*, cp.name as community_pool_name, cp.location, cp.description
+            FROM access_codes ac
+            LEFT JOIN community_pools cp ON ac.community_pool_id = cp.id
+            WHERE ac.code = ?
+          `);
+          const result = getStmt.get(code) as SQLiteAccessCodeResult;
+
+          return {
+            id: result.id,
+            code: result.code,
+            is_used: Boolean(result.is_used),
+            community_pools: {
+              id: result.community_pool_id,
+              name: result.community_pool_name,
+              location: result.location,
+              description: result.description
+            }
+          };
+        });
+
+        const result = transaction();
+        return this.formatSQLiteResult(result);
+      } catch (error) {
+        console.error('SQLite claimAccessCode error:', error);
+        return this.formatSQLiteResult(null, error as Error);
+      }
+    }
+
+    if (!this.supabaseClient) {
+      return this.formatSQLiteResult(null, new Error('No database client available'));
+    }
+
+    try {
+      // For Supabase, use update with condition and return the updated row
+      const { data, error } = await this.supabaseClient
+        .from('access_codes')
+        .update({ isUsed: true, usedAt: new Date().toISOString() })
+        .eq('code', code)
+        .eq('isUsed', false)
+        .select(`
+          id, code, isUsed,
+          community_pools (id, name, location, description)
+        `)
+        .single();
+
+      if (error) {
+        return { data: null, error };
+      }
+
+      return { data, error: null };
+    } catch (error) {
+      console.error('Supabase claimAccessCode error:', error);
       return this.formatSQLiteResult(null, error as Error);
     }
   }
