@@ -30,6 +30,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       timestamp: new Date().toISOString()
     };
 
+    // eslint-disable-next-line no-console
     console.log('🔍 Environment check:', envCheck);
 
     if (config.useSupabase && (!config.supabaseUrl || !config.serviceKey)) {
@@ -51,12 +52,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         );
 
         // Simple connection test
-        const { data, error } = await supabase
+        const { error } = await supabase
           .from('access_codes')
           .select('count(*)', { count: 'exact' })
           .limit(1);
 
         if (error) {
+          // eslint-disable-next-line no-console
           console.error('❌ Supabase query error:', error);
           return res.status(500).json({
             error: 'Supabase connection failed',
@@ -75,6 +77,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         });
 
       } catch (connectionError) {
+        // eslint-disable-next-line no-console
         console.error('❌ Supabase connection error:', connectionError);
         return res.status(500).json({
           error: 'Supabase connection failed',
@@ -95,6 +98,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
   } catch (error) {
+    // eslint-disable-next-line no-console
     console.error('❌ Debug endpoint error:', error);
     return res.status(500).json({
       error: 'Debug endpoint failed',

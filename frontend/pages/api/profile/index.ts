@@ -1,4 +1,4 @@
-import type { NextApiRequest, NextApiResponse } from 'next';
+import type { NextApiResponse } from 'next';
 import { db } from '@/lib/server/database';
 import { corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware, AuthenticatedRequest, authMiddleware } from '@/lib/server/middleware';
 import { secureLog } from '@/lib/server/sanitizeLog';

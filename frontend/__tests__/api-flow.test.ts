@@ -4,23 +4,19 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 // Mock DB module before importing handlers
-const mockDb = {
-  getAccessCode: jest.fn(),
-  claimAccessCode: jest.fn(),
-  createUser: jest.fn(),
-  getUserById: jest.fn(),
-  upsertProfilePhase1: jest.fn(),
-  upsertProfilePhase2: jest.fn(),
-  getProfileByUserId: jest.fn(),
-};
 
 jest.mock('@/lib/server/database', () => ({
   db: {
+    getAccessCode: jest.fn(),
     claimAccessCode: jest.fn(),
     getUserByEmail: jest.fn(),
     createUser: jest.fn(),
+    getUserById: jest.fn(),
     getProfileByUserId: jest.fn(),
     upsertProfilePhase1: jest.fn(),
+    upsertProfilePhase2: jest.fn(),
+    getUsersByAccessCode: jest.fn(),
+    getUsersByCommunityPool: jest.fn(),
   },
   isDatabaseConfigured: jest.fn(() => true),
 }));
@@ -65,6 +61,9 @@ const phase1Handler = require('@/pages/api/profile/phase1').default as (req: Nex
 const phase2Handler = require('@/pages/api/profile/phase2').default as (req: NextApiRequest, res: NextApiResponse) => Promise<void>;
 const statusHandler = require('@/pages/api/profile/status').default as (req: NextApiRequest, res: NextApiResponse) => Promise<void>;
 
+// Get the mocked db for testing
+const { db } = require('@/lib/server/database');
+
 // Ensure deterministic env
 beforeAll(() => {
   // Avoid assigning to read-only NODE_ENV; not needed for this test
@@ -82,7 +81,7 @@ describe('Full registration and profile flow', () => {
     const email = 'user@example.com';
 
     // Step 1: Verify access code
-    mockDb.getAccessCode.mockResolvedValueOnce({
+    db.getAccessCode.mockResolvedValueOnce({
       data: {
         id: 1,
         code: accessCode,
@@ -98,7 +97,7 @@ describe('Full registration and profile flow', () => {
     expect((v.res as any)._body).toMatchObject({ valid: true });
 
     // Step 2: Register (SQLite path forced)
-    mockDb.claimAccessCode.mockResolvedValueOnce({
+    db.claimAccessCode.mockResolvedValueOnce({
       data: {
         id: 1,
         code: accessCode,
@@ -106,7 +105,8 @@ describe('Full registration and profile flow', () => {
       },
       error: null,
     });
-    mockDb.createUser.mockResolvedValueOnce({ data: { id: 123, email, community_pool_id: 1 }, error: null });
+    db.getUserByEmail.mockResolvedValueOnce({ data: null, error: null });
+    db.createUser.mockResolvedValueOnce({ data: { id: 123, email, community_pool_id: 1 }, error: null });
 
     const r = createReqRes({ method: 'POST', body: { accessCode, email } });
     await registerHandler(r.req, r.res);
@@ -123,8 +123,8 @@ describe('Full registration and profile flow', () => {
     // Step 3: Phase 1 save
     const phase1Payload = { firstName: 'Ali', lastName: 'Z', age: 28, gender: 'MALE' };
     // auth lookup for phase1
-    mockDb.getUserById.mockResolvedValueOnce({ data: { id: 123, email }, error: null });
-    mockDb.upsertProfilePhase1.mockResolvedValueOnce({
+    db.getUserById.mockResolvedValueOnce({ data: { id: 123, email }, error: null });
+    db.upsertProfilePhase1.mockResolvedValueOnce({
       data: {
         id: 'p1', userId: '123', firstName: 'Ali', lastName: 'Z', age: 28, gender: 'MALE',
         isComplete: false,
@@ -140,8 +140,8 @@ describe('Full registration and profile flow', () => {
     // Step 4: Phase 2 save
     const phase2Payload = { deenRank: 5, familyRank: 4, careerRank: 3, financialStabilityRank: 4, lifestyleRank: 3 };
     // auth lookup for phase2
-    mockDb.getUserById.mockResolvedValueOnce({ data: { id: 123, email }, error: null });
-    mockDb.upsertProfilePhase2.mockResolvedValueOnce({
+    db.getUserById.mockResolvedValueOnce({ data: { id: 123, email }, error: null });
+    db.upsertProfilePhase2.mockResolvedValueOnce({
       data: {
         id: 'p1', userId: '123', firstName: 'Ali', lastName: 'Z', age: 28, gender: 'MALE',
         isComplete: true, completedAt: new Date().toISOString(),
@@ -156,8 +156,8 @@ describe('Full registration and profile flow', () => {
 
     // Step 5: Status shows complete
     // auth lookup for status
-    mockDb.getUserById.mockResolvedValueOnce({ data: { id: 123, email }, error: null });
-    mockDb.getProfileByUserId.mockResolvedValueOnce({
+    db.getUserById.mockResolvedValueOnce({ data: { id: 123, email }, error: null });
+    db.getProfileByUserId.mockResolvedValueOnce({
       data: {
         id: 'p1', userId: '123', firstName: 'Ali', lastName: 'Z', age: 28, gender: 'MALE',
         isComplete: true, completedAt: new Date().toISOString(),

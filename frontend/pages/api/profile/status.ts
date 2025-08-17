@@ -1,6 +1,4 @@
-import type { NextApiRequest, NextApiResponse } from 'next';
-import jwt from 'jsonwebtoken';
-import { z } from 'zod';
+import type { NextApiResponse } from 'next';
 import { db } from '@/lib/server/database';
 import type { AuthenticatedRequest } from '@/lib/server/middleware';
 import { authMiddleware, corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware } from '@/lib/server/middleware';

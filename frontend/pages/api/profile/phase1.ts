@@ -1,8 +1,7 @@
-import type { NextApiRequest, NextApiResponse } from 'next';
-import jwt from 'jsonwebtoken';
+import type { NextApiResponse } from 'next';
 import { z } from 'zod';
-import { randomUUID } from 'crypto';
 import { db } from '@/lib/server/database';
+import { corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware, authMiddleware, AuthenticatedRequest } from '@/lib/server/middleware';
 
 const Phase1Schema = z.object({
   firstName: z.string().trim().min(1),
@@ -20,7 +19,21 @@ const Phase1Schema = z.object({
   wantsChildren: z.boolean().optional(),
 });
 
-export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+export default async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
+  // Apply security middleware
+  securityHeadersMiddleware(req, res);
+
+  if (corsMiddleware(req, res)) return;
+
+  // Rate limiting
+  if (rateLimitMiddleware(req, res, {windowMs: 15 * 60 * 1000, max: 100})) {
+    return;
+  }
+
+  // Authenticate user
+  const authResult = await authMiddleware(req, res);
+  if (authResult) return; // Authentication failed
+
   if (req.method !== 'POST') {
     res.setHeader('Allow', ['POST']);
     return res.status(405).json({ error: 'Method not allowed' });

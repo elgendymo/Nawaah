@@ -126,7 +126,7 @@ export const rateLimitMiddleware = (
     res: NextApiResponse,
     options: { windowMs: number; max: number }
 ) => {
-  const clientId = req.headers['x-forwarded-for'] || req.connection.remoteAddress || 'unknown';
+  const clientId = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown';
   const key = `${clientId}-${req.url}`;
   const now = Date.now();
 
