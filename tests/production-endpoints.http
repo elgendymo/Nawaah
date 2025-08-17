@@ -12,7 +12,7 @@ POST https://nawaah.vercel.app/api/auth/verify-code
 Content-Type: application/json
 
 {
-  "accessCode": "DEMO002"
+  "accessCode": "DEMO001"
 }
 
 ###
@@ -104,3 +104,135 @@ Content-Type: application/json
 {
   "accessCode": "INV003"
 }
+
+###
+
+### 11. Test Profile Phase1 - Valid Data (requires authentication)
+### Note: Must be logged in first using register/login endpoints above
+POST https://nawaah.vercel.app/api/profile/phase1
+Content-Type: application/json
+
+{
+  "firstName": "Ahmed",
+  "lastName": "Ali",
+  "age": 28,
+  "gender": "MALE",
+  "city": "Cairo",
+  "bio": "Software engineer passionate about technology and Islamic values",
+  "willingToRelocate": "WITHIN_COUNTRY",
+  "prayerFrequency": "FIVE_TIMES_DAILY",
+  "hijabView": "OBLIGATORY",
+  "educationLevel": "BACHELORS",
+  "smokingView": "NEVER",
+  "hasChildren": false,
+  "wantsChildren": true
+}
+
+###
+
+### 12. Test Profile Phase1 - Female Profile (requires authentication)
+POST https://nawaah.vercel.app/api/profile/phase1
+Content-Type: application/json
+
+{
+  "firstName": "Fatima",
+  "lastName": "Hassan",
+  "age": 25,
+  "gender": "FEMALE",
+  "city": "Alexandria",
+  "bio": "Teacher who loves working with children and community involvement",
+  "willingToRelocate": "YES",
+  "prayerFrequency": "REGULARLY",
+  "hijabView": "PERSONAL_CHOICE",
+  "educationLevel": "MASTERS",
+  "smokingView": "NEVER",
+  "hasChildren": false,
+  "wantsChildren": true
+}
+
+###
+
+### 13. Test Profile Phase1 - Minimal Required Data
+POST https://nawaah.vercel.app/api/profile/phase1
+Content-Type: application/json
+
+{
+  "firstName": "Omar",
+  "lastName": "Mohamed",
+  "age": 30,
+  "gender": "MALE",
+  "city": "Giza",
+  "willingToRelocate": "NO",
+  "prayerFrequency": "SOMETIMES",
+  "hijabView": "UNIMPORTANT",
+  "educationLevel": "HIGH_SCHOOL",
+  "smokingView": "NO_PREFERENCE"
+}
+
+###
+
+### 14. Test Profile Phase1 - Invalid Data (should fail)
+POST https://nawaah.vercel.app/api/profile/phase1
+Content-Type: application/json
+
+{
+  "firstName": "",
+  "lastName": "Test",
+  "age": 16,
+  "gender": "INVALID_GENDER",
+  "city": "",
+  "willingToRelocate": "INVALID_PREFERENCE",
+  "prayerFrequency": "INVALID_FREQUENCY",
+  "hijabView": "INVALID_VIEW",
+  "educationLevel": "INVALID_EDUCATION",
+  "smokingView": "INVALID_SMOKING"
+}
+
+###
+
+### 15. Test Profile Phase1 - Missing Required Fields
+POST https://nawaah.vercel.app/api/profile/phase1
+Content-Type: application/json
+
+{
+  "firstName": "John",
+  "bio": "Missing required fields"
+}
+
+###
+
+### 16. Test Profile Phase2 - Valid Rankings (requires Phase1 completion first)
+POST https://nawaah.vercel.app/api/profile/phase2
+Content-Type: application/json
+
+{
+  "deenRank": 1,
+  "familyRank": 2,
+  "careerRank": 3,
+  "financialStabilityRank": 4,
+  "lifestyleRank": 5
+}
+
+###
+
+### 17. Test Profile Phase2 - Invalid Rankings (duplicate values)
+POST https://nawaah.vercel.app/api/profile/phase2
+Content-Type: application/json
+
+{
+  "deenRank": 1,
+  "familyRank": 1,
+  "careerRank": 3,
+  "financialStabilityRank": 4,
+  "lifestyleRank": 5
+}
+
+###
+
+### 18. Test Profile Status (requires authentication)
+GET https://nawaah.vercel.app/api/profile/status
+
+###
+
+### 19. Test Get Profile (requires authentication)
+GET https://nawaah.vercel.app/api/profile
