@@ -9,6 +9,7 @@ import {
   MatchDecision,
   CooldownStatus,
   CommunityPool,
+  VerifyAccessCodeResponse,
 } from '@/types';
 
 const isBrowser = typeof window !== 'undefined';
@@ -224,19 +225,21 @@ export class ApiClient {
 
   // ===== Auth =====
 
-  async verifyAccessCode(accessCode: string): Promise<Json> {
-    const { data } = await this.client.post('/api/auth/verify-code', { accessCode });
-    return data as Json;
+  async verifyAccessCode(accessCode: string): Promise<VerifyAccessCodeResponse> {
+    const response = await this.client.post<VerifyAccessCodeResponse>('/api/auth/verify-code', { accessCode });
+    return response.data;
   }
 
   async register(accessCode: string, email: string): Promise<AuthResponse> {
-    const { data } = await this.client.post('/api/auth/register', { accessCode, email });
-    return data as AuthResponse;
+    const response = await this.client.post<AuthResponse>('/api/auth/register', { accessCode, email });
+    // Token is now set as httpOnly cookie by the server
+    return response.data;
   }
 
   async login(email: string): Promise<AuthResponse> {
-    const { data } = await this.client.post('/api/auth/login', { email });
-    return data as AuthResponse;
+    const response = await this.client.post<AuthResponse>('/api/auth/login', { email });
+    // Token is now set as httpOnly cookie by the server
+    return response.data;
   }
 
   async isAuthenticated(): Promise<boolean> {

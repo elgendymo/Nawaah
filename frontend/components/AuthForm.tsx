@@ -28,8 +28,11 @@ export function AuthForm() {
     try {
       const response = await apiClient.verifyAccessCode(data.accessCode);
       if (response.valid) {
-        setCommunityPool(response.communityPool.name || 'Community Pool');
+        const poolName = (response.communityPool as { name?: string } | undefined)?.name;
+        setCommunityPool(poolName || 'Community Pool');
         setStep('email');
+      } else {
+        setError('Invalid access code. Please check and try again.');
       }
     } catch (err: any) {
       console.error('Access code verification error:', err);

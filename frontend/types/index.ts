@@ -190,3 +190,14 @@ export interface CooldownStatus {
   nextMatchDate?: string;
   lastMatchDate?: string;
 }
+
+export interface VerifyAccessCodeResponse {
+  valid: boolean;
+  communityPool?: {
+    id: string | number;
+    name: string;
+    location?: string;
+    description?: string;
+  };
+  requestId?: string;
+}
