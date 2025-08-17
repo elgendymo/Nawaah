@@ -50,11 +50,11 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
       const result = await this.supabaseClient
         .from('access_codes')
         .select(`
-          id, code, is_used,
+          id, code, isUsed,
           community_pools (id, name, location, description)
         `)
         .ilike('code', code)
-        .eq('is_used', false)
+        .eq('isUsed', false)
         .maybeSingle();
 
       if ((result as any).error) {
@@ -71,7 +71,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         data: {
           id: data.id,
           code: data.code,
-          isUsed: data.is_used,
+          isUsed: data.isUsed,
           community_pools: data.community_pools,
         },
         error: null,
@@ -86,11 +86,11 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     try {
       const result = await this.supabaseClient
         .from('access_codes')
-        .update({ is_used: true, used_at: new Date().toISOString() })
+        .update({ isUsed: true, usedAt: new Date().toISOString() })
         .ilike('code', code)
-        .eq('is_used', false)
+        .eq('isUsed', false)
         .select(`
-          id, code, is_used,
+          id, code, isUsed,
           community_pools (id, name, location, description)
         `)
         .maybeSingle();
@@ -108,7 +108,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         data: {
           id: data.id,
           code: data.code,
-          isUsed: data.is_used,
+          isUsed: data.isUsed,
           community_pools: data.community_pools,
         },
         error: null,
@@ -123,9 +123,9 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     try {
       const result = await this.supabaseClient
         .from('access_codes')
-        .update({ is_used: true, used_at: new Date().toISOString() })
+        .update({ isUsed: true, usedAt: new Date().toISOString() })
         .eq('id', codeId)
-        .eq('is_used', false);
+        .eq('isUsed', false);
 
       return result as any;
     } catch (error) {
@@ -139,8 +139,8 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
       const now = new Date().toISOString();
       const result = await this.supabaseClient
         .from('users')
-        .insert({ email, community_pool_id: communityPoolId, created_at: now, updated_at: now })
-        .select('id, email, community_pool_id')
+        .insert({ email, communityPoolId, createdAt: now, updatedAt: now })
+        .select('id, email, communityPoolId')
         .maybeSingle();
 
       if ((result as any).error) {
@@ -153,7 +153,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
       const data = result.data as any;
       return {
-        data: { id: data.id, email: data.email, communityPoolId: data.community_pool_id },
+        data: { id: data.id, email: data.email, communityPoolId: data.communityPoolId },
         error: null,
       };
     } catch (error) {
@@ -167,8 +167,8 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
       const now = new Date().toISOString();
       const result = await this.supabaseClient
         .from('users')
-        .insert({ id, email, community_pool_id: communityPoolId, created_at: now, updated_at: now })
-        .select('id, email, community_pool_id')
+        .insert({ id, email, communityPoolId, createdAt: now, updatedAt: now })
+        .select('id, email, communityPoolId')
         .maybeSingle();
 
       if ((result as any).error) {
@@ -177,13 +177,13 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         if (/duplicate|unique/i.test(message)) {
           const existing = await this.supabaseClient
             .from('users')
-            .select('id, email, community_pool_id')
+            .select('id, email, communityPoolId')
             .eq('id', id)
             .maybeSingle();
           if (existing.data) {
             const data = existing.data as any;
             return {
-              data: { id: data.id, email: data.email, communityPoolId: data.community_pool_id },
+              data: { id: data.id, email: data.email, communityPoolId: data.communityPoolId },
               error: null,
             };
           }
@@ -197,7 +197,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
       const data = result.data as any;
       return {
-        data: { id: data.id, email: data.email, communityPoolId: data.community_pool_id },
+        data: { id: data.id, email: data.email, communityPoolId: data.communityPoolId },
         error: null,
       };
     } catch (error) {
@@ -236,8 +236,8 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     try {
       const { data, error } = await this.supabaseClient
         .from('users')
-        .select('id, email, community_pool_id, created_at, updated_at')
-        .eq('community_pool_id', poolId);
+        .select('id, email, communityPoolId, createdAt, updatedAt')
+        .eq('communityPoolId', poolId);
 
       if (error) return { data: [], error: { message: error.message } };
       return { data: data || [], error: null };
@@ -252,7 +252,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
       // First get the access code and its community pool
       const { data: accessCodeData, error: codeError } = await this.supabaseClient
         .from('access_codes')
-        .select('community_pool_id, is_used')
+        .select('communityPoolId, isUsed')
         .ilike('code', accessCode)
         .single();
 
@@ -261,15 +261,15 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
       }
 
       // Check if the code is used
-      if (!accessCodeData.is_used) {
+      if (!accessCodeData.isUsed) {
         return { data: [], error: null };
       }
 
       // Get users from that community pool
       const { data, error } = await this.supabaseClient
         .from('users')
-        .select('id, email, community_pool_id, created_at, updated_at')
-        .eq('community_pool_id', accessCodeData.community_pool_id);
+        .select('id, email, communityPoolId, createdAt, updatedAt')
+        .eq('communityPoolId', accessCodeData.communityPoolId);
 
       if (error) return { data: [], error: { message: error.message } };
       return { data: data || [], error: null };
@@ -284,7 +284,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
       const { data, error } = await this.supabaseClient
         .from('profiles')
         .select('*')
-        .eq('user_id', userId)
+        .eq('userId', userId)
         .maybeSingle();
       if (error) return { data: null, error: { message: error.message } };
       return { data: data ? this.mapProfileRow(data) : null, error: null };
@@ -298,27 +298,27 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     try {
       const now = new Date().toISOString();
       const insertPayload = {
-        user_id: userId,
-        first_name: payload.firstName ?? null,
-        last_name: payload.lastName ?? null,
+        userId: userId,
+        firstName: payload.firstName ?? null,
+        lastName: payload.lastName ?? null,
         age: payload.age ?? null,
         gender: payload.gender ?? null,
         city: payload.city ?? null,
         bio: payload.bio ?? null,
-        willing_to_relocate: payload.willingToRelocate ?? null,
-        prayer_frequency: payload.prayerFrequency ?? null,
-        hijab_view: payload.hijabView ?? null,
-        education_level: payload.educationLevel ?? null,
-        smoking_view: payload.smokingView ?? null,
-        has_children: payload.hasChildren ?? null,
-        wants_children: payload.wantsChildren ?? null,
-        created_at: now,
-        updated_at: now,
+        willingToRelocate: payload.willingToRelocate ?? null,
+        prayerFrequency: payload.prayerFrequency ?? null,
+        hijabView: payload.hijabView ?? null,
+        educationLevel: payload.educationLevel ?? null,
+        smokingView: payload.smokingView ?? null,
+        hasChildren: payload.hasChildren ?? null,
+        wantsChildren: payload.wantsChildren ?? null,
+        createdAt: now,
+        updatedAt: now,
       };
 
       const { data, error } = await this.supabaseClient
         .from('profiles')
-        .upsert(insertPayload, { onConflict: 'user_id' })
+        .upsert(insertPayload, { onConflict: 'userId' })
         .select('*')
         .maybeSingle();
 
@@ -333,19 +333,19 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
   async upsertProfilePhase2(userId: string | number, payload: any): Promise<DatabaseResult<any>> {
     try {
       const updatePayload = {
-        deen_rank: payload.deenRank ?? null,
-        family_rank: payload.familyRank ?? null,
-        career_rank: payload.careerRank ?? null,
-        financial_stability_rank: payload.financialStabilityRank ?? null,
-        lifestyle_rank: payload.lifestyleRank ?? null,
-        is_complete: true,
-        completed_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
+        deenRank: payload.deenRank ?? null,
+        familyRank: payload.familyRank ?? null,
+        careerRank: payload.careerRank ?? null,
+        financialStabilityRank: payload.financialStabilityRank ?? null,
+        lifestyleRank: payload.lifestyleRank ?? null,
+        isComplete: true,
+        completedAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
       };
 
       const { data, error } = await this.supabaseClient
         .from('profiles')
-        .upsert({ user_id: userId, ...updatePayload }, { onConflict: 'user_id' })
+        .upsert({ userId: userId, ...updatePayload }, { onConflict: 'userId' })
         .select('*')
         .maybeSingle();
 
