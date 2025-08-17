@@ -14,16 +14,16 @@ model User {
   id        String   @id @default(uuid())
   email     String   @unique
   role      String   @default("SEEKER") // UserRole enum values: SEEKER, GUARDIAN, ORGANIZER, ADMIN
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   // Community Pool relationship
-  communityPoolId String?
+  communityPoolId String? @map("community_pool_id")
   communityPool   CommunityPool? @relation(fields: [communityPoolId], references: [id])
 
   // Access code relationship
-  accessCodeId String?
+  accessCodeId String? @map("access_code_id")
   accessCode   AccessCode? @relation(fields: [accessCodeId], references: [id])
 
   // Profile data
@@ -43,39 +43,39 @@ model User {
 
 model Profile {
   id     String @id @default(uuid())
-  userId String @unique
+  userId String @unique @map("user_id")
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   // Basic info
-  firstName String
-  lastName  String
+  firstName String @map("first_name")
+  lastName  String @map("last_name")
   age       Int
   gender    String // Gender enum values: MALE, FEMALE
   city      String
   bio       String?
 
   // Phase 1: Core Filtering (CSP) answers
-  willingToRelocate String // RelocatePreference enum values: YES, NO, WITHIN_CITY, WITHIN_COUNTRY
-  prayerFrequency   String // PrayerFrequency enum values: FIVE_TIMES_DAILY, REGULARLY, SOMETIMES, RARELY
-  hijabView         String // HijabView enum values: OBLIGATORY, RECOMMENDED, PERSONAL_CHOICE, UNIMPORTANT
-  educationLevel    String // EducationLevel enum values: HIGH_SCHOOL, BACHELORS, MASTERS, PHD, VOCATIONAL, OTHER
-  smokingView       String // SmokingView enum values: NEVER, SOCIALLY, REGULARLY, NO_PREFERENCE
-  hasChildren       Boolean
-  wantsChildren     Boolean
+  willingToRelocate String @map("willing_to_relocate") // RelocatePreference enum values: YES, NO, WITHIN_CITY, WITHIN_COUNTRY
+  prayerFrequency   String @map("prayer_frequency") // PrayerFrequency enum values: FIVE_TIMES_DAILY, REGULARLY, SOMETIMES, RARELY
+  hijabView         String @map("hijab_view") // HijabView enum values: OBLIGATORY, RECOMMENDED, PERSONAL_CHOICE, UNIMPORTANT
+  educationLevel    String @map("education_level") // EducationLevel enum values: HIGH_SCHOOL, BACHELORS, MASTERS, PHD, VOCATIONAL, OTHER
+  smokingView       String @map("smoking_view") // SmokingView enum values: NEVER, SOCIALLY, REGULARLY, NO_PREFERENCE
+  hasChildren       Boolean @map("has_children")
+  wantsChildren     Boolean @map("wants_children")
 
   // Phase 2: Value rankings (MCDM)
-  deenRank               Int // 1-5 ranking
-  familyRank             Int
-  careerRank             Int
-  financialStabilityRank Int
-  lifestyleRank          Int
+  deenRank               Int @map("deen_rank") // 1-5 ranking
+  familyRank             Int @map("family_rank")
+  careerRank             Int @map("career_rank")
+  financialStabilityRank Int @map("financial_stability_rank")
+  lifestyleRank          Int @map("lifestyle_rank")
 
   // Profile completion status
-  isComplete  Boolean   @default(false)
-  completedAt DateTime?
+  isComplete  Boolean   @default(false) @map("is_complete")
+  completedAt DateTime? @map("completed_at")
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("profiles")
 }
@@ -85,11 +85,11 @@ model CommunityPool {
   name        String
   description String?
   location    String
-  isActive    Boolean @default(true)
+  isActive    Boolean @default(true) @map("is_active")
 
   // Organizer info
-  organizerName  String
-  organizerEmail String
+  organizerName  String @map("organizer_name")
+  organizerEmail String @map("organizer_email")
 
   // Pool members
   users User[]
@@ -100,8 +100,8 @@ model CommunityPool {
   // Access codes for this pool
   accessCodes AccessCode[]
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("community_pools")
 }
@@ -111,25 +111,25 @@ model Match {
   status String @default("PENDING_REVIEW") // MatchStatus enum values: PENDING_REVIEW, INTEREST_SHOWN, MUTUAL_INTEREST, DECLINED, EXPIRED
 
   // The female seeker receiving matches
-  seekerId String
+  seekerId String @map("seeker_id")
   seeker   User   @relation("SeekerMatches", fields: [seekerId], references: [id])
 
   // The male candidates (up to 4)
-  candidateId String
+  candidateId String @map("candidate_id")
   candidate   User   @relation("CandidateMatches", fields: [candidateId], references: [id])
 
   // Community pool context
-  communityPoolId String
+  communityPoolId String @map("community_pool_id")
   communityPool   CommunityPool @relation(fields: [communityPoolId], references: [id])
 
   // Compatibility score (lower = more compatible)
-  compatibilityScore Float
+  compatibilityScore Float @map("compatibility_score")
 
   // Match round info
-  matchRound Int @default(1)
+  matchRound Int @default(1) @map("match_round")
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   // Match decisions
   decisions MatchDecision[]
@@ -140,16 +140,16 @@ model Match {
 model MatchDecision {
   id String @id @default(uuid())
 
-  matchId String
+  matchId String @map("match_id")
   match   Match  @relation(fields: [matchId], references: [id], onDelete: Cascade)
 
-  userId String
+  userId String @map("user_id")
   user   User   @relation(fields: [userId], references: [id])
 
   decision String // DecisionType enum values: INTERESTED, DECLINED, MAYBE
   notes    String?
 
-  createdAt DateTime @default(now())
+  createdAt DateTime @default(now()) @map("created_at")
 
   @@unique([matchId, userId])
   @@map("match_decisions")
@@ -158,17 +158,17 @@ model MatchDecision {
 model AccessCode {
   id     String  @id @default(uuid())
   code   String  @unique
-  isUsed Boolean @default(false)
+  isUsed Boolean @default(false) @map("is_used")
 
   // Users who have used this access code
   users User[]
 
   // Community pool this code belongs to
-  communityPoolId String?
+  communityPoolId String? @map("community_pool_id")
   communityPool   CommunityPool? @relation(fields: [communityPoolId], references: [id])
 
-  createdAt DateTime  @default(now())
-  usedAt    DateTime?
+  createdAt DateTime  @default(now()) @map("created_at")
+  usedAt    DateTime? @map("used_at")
 
   @@map("access_codes")
 }

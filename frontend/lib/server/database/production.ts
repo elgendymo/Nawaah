@@ -14,8 +14,8 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
   private initializeSupabaseConnection(): SupabaseClient {
     const cfg = envConfig();
     // Prefer service role key on server to bypass RLS in API routes
-    const supabaseUrl = cfg.supabaseUrl || process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseKey = cfg.serviceKey || process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const supabaseUrl = cfg.supabaseUrl || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseKey = cfg.serviceKey || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
     console.log('🔍 Supabase Configuration Check:', {
       hasUrl: !!supabaseUrl,
@@ -47,47 +47,35 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
   async getAccessCode(code: string): Promise<DatabaseResult<any>> {
     try {
-      let result = await this.supabaseClient
+      const result = await this.supabaseClient
         .from('access_codes')
         .select(`
-          id, code, isUsed,
+          id, code, is_used,
           community_pools (id, name, location, description)
         `)
         .ilike('code', code)
-        .eq('isUsed', false)
+        .eq('is_used', false)
         .maybeSingle();
 
       if ((result as any).error) {
-        // If isUsed column doesn't exist, try is_used
-        if ((result as any).error.message?.includes('column') && (result as any).error.message?.includes('isUsed')) {
-          result = await this.supabaseClient
-            .from('access_codes')
-            .select(`
-              id, code, is_used,
-              community_pools (id, name, location, description)
-            `)
-            .ilike('code', code)
-            .eq('is_used', false)
-            .maybeSingle();
-
-          if ((result as any).error || !result.data) return result as any;
-
-          // Normalize shape
-          const data = result.data as any;
-          return {
-            data: {
-              id: data.id,
-              code: data.code,
-              isUsed: data.is_used,
-              community_pools: data.community_pools,
-            },
-            error: null,
-          };
-        }
         return result as any;
       }
 
-      return result as any;
+      if (!result.data) {
+        return { data: null, error: null };
+      }
+
+      // Normalize the response
+      const data = result.data as any;
+      return {
+        data: {
+          id: data.id,
+          code: data.code,
+          isUsed: data.is_used,
+          community_pools: data.community_pools,
+        },
+        error: null,
+      };
     } catch (error) {
       console.error('Supabase getAccessCode error:', error);
       return this.formatSQLiteResult(null, error as Error);
@@ -96,49 +84,35 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
   async claimAccessCode(code: string): Promise<DatabaseResult<any>> {
     try {
-      let result = await this.supabaseClient
+      const result = await this.supabaseClient
         .from('access_codes')
-        .update({ isUsed: true, usedAt: new Date().toISOString() })
+        .update({ is_used: true, used_at: new Date().toISOString() })
         .ilike('code', code)
-        .eq('isUsed', false)
+        .eq('is_used', false)
         .select(`
-          id, code, isUsed,
+          id, code, is_used,
           community_pools (id, name, location, description)
         `)
         .maybeSingle();
 
       if ((result as any).error) {
-        // If error mentions column not existing, try snake_case
-        if ((result as any).error.message?.includes('column') &&
-            ((result as any).error.message?.includes('isUsed') || (result as any).error.message?.includes('usedAt'))) {
-          result = await this.supabaseClient
-            .from('access_codes')
-            .update({ is_used: true, used_at: new Date().toISOString() })
-            .ilike('code', code)
-            .eq('is_used', false)
-            .select(`
-              id, code, is_used,
-              community_pools (id, name, location, description)
-            `)
-            .maybeSingle();
-
-          if ((result as any).error || !result.data) return result as any;
-
-          const data = result.data as any;
-          return {
-            data: {
-              id: data.id,
-              code: data.code,
-              isUsed: data.is_used,
-              community_pools: data.community_pools,
-            },
-            error: null,
-          };
-        }
         return result as any;
       }
 
-      return result as any;
+      if (!result.data) {
+        return { data: null, error: { message: 'Access code not found or already used' } };
+      }
+
+      const data = result.data as any;
+      return {
+        data: {
+          id: data.id,
+          code: data.code,
+          isUsed: data.is_used,
+          community_pools: data.community_pools,
+        },
+        error: null,
+      };
     } catch (error) {
       console.error('Supabase claimAccessCode exception:', error);
       return this.formatSQLiteResult(null, error as Error);
@@ -147,23 +121,11 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
   async markAccessCodeAsUsed(codeId: number): Promise<DatabaseResult<any>> {
     try {
-      let result = await this.supabaseClient
+      const result = await this.supabaseClient
         .from('access_codes')
-        .update({ isUsed: true, usedAt: new Date().toISOString() })
+        .update({ is_used: true, used_at: new Date().toISOString() })
         .eq('id', codeId)
-        .eq('isUsed', false);
-
-      if ((result as any).error) {
-        // If error mentions column not existing, try snake_case
-        if ((result as any).error.message?.includes('column') &&
-            ((result as any).error.message?.includes('isUsed') || (result as any).error.message?.includes('usedAt'))) {
-          result = await this.supabaseClient
-            .from('access_codes')
-            .update({ is_used: true, used_at: new Date().toISOString() })
-            .eq('id', codeId)
-            .eq('is_used', false);
-        }
-      }
+        .eq('is_used', false);
 
       return result as any;
     } catch (error) {
@@ -175,51 +137,25 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
   async createUser(email: string, communityPoolId: number | string): Promise<DatabaseResult<any>> {
     try {
       const now = new Date().toISOString();
-      let result = await this.supabaseClient
+      const result = await this.supabaseClient
         .from('users')
-        .insert({ email, communityPoolId, createdAt: now, updatedAt: now })
-        .select('id, email, communityPoolId')
+        .insert({ email, community_pool_id: communityPoolId, created_at: now, updated_at: now })
+        .select('id, email, community_pool_id')
         .maybeSingle();
 
       if ((result as any).error) {
-        // If error mentions column not existing, try snake_case
-        const message = (result as any).error.message || '';
-        if (message.includes('column') && (message.includes('communityPoolId') || message.includes('createdAt') || message.includes('updatedAt'))) {
-          result = await this.supabaseClient
-            .from('users')
-            .insert({ email, community_pool_id: communityPoolId, created_at: now, updated_at: now })
-            .select('id, email, community_pool_id')
-            .maybeSingle();
-
-          if ((result as any).error || !result.data) return result as any;
-
-          const data = result.data as any;
-          return {
-            data: { id: data.id, email: data.email, communityPoolId: data.community_pool_id },
-            error: null,
-          };
-        }
         return result as any;
       }
 
       if (!result.data) {
-        // No error but no data - try snake_case as fallback
-        result = await this.supabaseClient
-          .from('users')
-          .insert({ email, community_pool_id: communityPoolId, created_at: now, updated_at: now })
-          .select('id, email, community_pool_id')
-          .maybeSingle();
-
-        if ((result as any).error || !result.data) return result as any;
-
-        const data = result.data as any;
-        return {
-          data: { id: data.id, email: data.email, communityPoolId: data.community_pool_id },
-          error: null,
-        };
+        return { data: null, error: { message: 'Failed to create user' } };
       }
 
-      return result as any;
+      const data = result.data as any;
+      return {
+        data: { id: data.id, email: data.email, communityPoolId: data.community_pool_id },
+        error: null,
+      };
     } catch (error) {
       console.error('Supabase createUser error:', error);
       return this.formatSQLiteResult(null, error as Error);
@@ -229,43 +165,41 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
   async createUserWithId(id: string | number, email: string, communityPoolId: number | string): Promise<DatabaseResult<any>> {
     try {
       const now = new Date().toISOString();
-      let result = await this.supabaseClient
+      const result = await this.supabaseClient
         .from('users')
-        .insert({ id, email, communityPoolId, createdAt: now, updatedAt: now })
-        .select('id, email, communityPoolId')
+        .insert({ id, email, community_pool_id: communityPoolId, created_at: now, updated_at: now })
+        .select('id, email, community_pool_id')
         .maybeSingle();
 
       if ((result as any).error) {
-        // If error mentions column not existing, try snake_case
         const message: string = (result as any).error.message || '';
-        if (message.includes('column') && (message.includes('communityPoolId') || message.includes('createdAt') || message.includes('updatedAt'))) {
-          result = await this.supabaseClient
-            .from('users')
-            .insert({ id, email, community_pool_id: communityPoolId, created_at: now, updated_at: now })
-            .select('id, email, community_pool_id')
-            .maybeSingle();
-
-          if ((result as any).error || !result.data) return result as any;
-
-          const data = result.data as any;
-          return {
-            data: { id: data.id, email: data.email, communityPoolId: data.community_pool_id },
-            error: null,
-          };
-        }
         // If duplicate key on id/email, treat as success by fetching existing
         if (/duplicate|unique/i.test(message)) {
           const existing = await this.supabaseClient
             .from('users')
-            .select('id, email')
+            .select('id, email, community_pool_id')
             .eq('id', id)
             .maybeSingle();
-          return existing as any;
+          if (existing.data) {
+            const data = existing.data as any;
+            return {
+              data: { id: data.id, email: data.email, communityPoolId: data.community_pool_id },
+              error: null,
+            };
+          }
         }
         return result as any;
       }
 
-      return result as any;
+      if (!result.data) {
+        return { data: null, error: { message: 'Failed to create user' } };
+      }
+
+      const data = result.data as any;
+      return {
+        data: { id: data.id, email: data.email, communityPoolId: data.community_pool_id },
+        error: null,
+      };
     } catch (error) {
       console.error('Supabase createUserWithId error:', error);
       return this.formatSQLiteResult(null, error as Error);
@@ -318,7 +252,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
       // First get the access code and its community pool
       const { data: accessCodeData, error: codeError } = await this.supabaseClient
         .from('access_codes')
-        .select('community_pool_id, is_used, isUsed')
+        .select('community_pool_id, is_used')
         .ilike('code', accessCode)
         .single();
 
@@ -326,9 +260,8 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         return { data: [], error: null };
       }
 
-      // Check if the code is used (handle both snake_case and camelCase)
-      const isUsed = accessCodeData.is_used || accessCodeData.isUsed;
-      if (!isUsed) {
+      // Check if the code is used
+      if (!accessCodeData.is_used) {
         return { data: [], error: null };
       }
 
