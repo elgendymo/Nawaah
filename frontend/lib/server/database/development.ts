@@ -303,46 +303,95 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
 
   async upsertProfilePhase1(userId: string | number, payload: any): Promise<DatabaseResult<any>> {
     try {
+      // Convert string values to proper types before database operations
+      const processedPayload = {
+        firstName: payload.firstName ?? null,
+        lastName: payload.lastName ?? null,
+        age: payload.age ? (typeof payload.age === 'string' ? parseInt(payload.age, 10) : payload.age) : null,
+        gender: payload.gender ?? null,
+        city: payload.city ?? null,
+        bio: payload.bio ?? null,
+        willingToRelocate: payload.willingToRelocate ?? null,
+        prayerFrequency: payload.prayerFrequency ?? null,
+        hijabView: payload.hijabView ?? null,
+        educationLevel: payload.educationLevel ?? null,
+        smokingView: payload.smokingView ?? null,
+        hasChildren: payload.hasChildren !== null ?
+          (typeof payload.hasChildren === 'string' ?
+            (payload.hasChildren === 'true' ? 1 : 0) :
+            (payload.hasChildren ? 1 : 0)) : null,
+        wantsChildren: payload.wantsChildren !== null ?
+          (typeof payload.wantsChildren === 'string' ?
+            (payload.wantsChildren === 'true' ? 1 : 0) :
+            (payload.wantsChildren ? 1 : 0)) : null
+      };
+
       const exists = this.sqliteDb.prepare('SELECT id FROM profiles WHERE user_id = ?').get(userId) as any;
+
       if (!exists) {
+        // Insert new profile with default rankings
         this.sqliteDb.prepare(`
-          INSERT INTO profiles (user_id, first_name, last_name, age, gender, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, datetime('now'), datetime('now'))
-        `).run(userId, payload.firstName ?? null, payload.lastName ?? null, payload.age ?? null, payload.gender ?? null);
+          INSERT INTO profiles (
+            user_id, first_name, last_name, age, gender, city, bio,
+            willing_to_relocate, prayer_frequency, hijab_view, education_level,
+            smoking_view, has_children, wants_children,
+            deen_rank, family_rank, career_rank, financial_stability_rank, lifestyle_rank,
+            is_complete, created_at, updated_at
+          )
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 2, 3, 4, 5, 0, datetime('now'), datetime('now'))
+        `).run(
+          userId,
+          processedPayload.firstName,
+          processedPayload.lastName,
+          processedPayload.age,
+          processedPayload.gender,
+          processedPayload.city,
+          processedPayload.bio,
+          processedPayload.willingToRelocate,
+          processedPayload.prayerFrequency,
+          processedPayload.hijabView,
+          processedPayload.educationLevel,
+          processedPayload.smokingView,
+          processedPayload.hasChildren,
+          processedPayload.wantsChildren
+        );
+      } else {
+        // Update existing profile
+        this.sqliteDb.prepare(`
+          UPDATE profiles SET
+            first_name = COALESCE(?, first_name),
+            last_name = COALESCE(?, last_name),
+            age = COALESCE(?, age),
+            gender = COALESCE(?, gender),
+            city = COALESCE(?, city),
+            bio = COALESCE(?, bio),
+            willing_to_relocate = COALESCE(?, willing_to_relocate),
+            prayer_frequency = COALESCE(?, prayer_frequency),
+            hijab_view = COALESCE(?, hijab_view),
+            education_level = COALESCE(?, education_level),
+            smoking_view = COALESCE(?, smoking_view),
+            has_children = COALESCE(?, has_children),
+            wants_children = COALESCE(?, wants_children),
+            updated_at = datetime('now')
+          WHERE user_id = ?
+        `).run(
+          processedPayload.firstName,
+          processedPayload.lastName,
+          processedPayload.age,
+          processedPayload.gender,
+          processedPayload.city,
+          processedPayload.bio,
+          processedPayload.willingToRelocate,
+          processedPayload.prayerFrequency,
+          processedPayload.hijabView,
+          processedPayload.educationLevel,
+          processedPayload.smokingView,
+          processedPayload.hasChildren,
+          processedPayload.wantsChildren,
+          userId
+        );
       }
-      this.sqliteDb.prepare(`
-        UPDATE profiles SET
-          first_name = COALESCE(?, first_name),
-          last_name = COALESCE(?, last_name),
-          age = COALESCE(?, age),
-          gender = COALESCE(?, gender),
-          city = COALESCE(?, city),
-          bio = COALESCE(?, bio),
-          willing_to_relocate = COALESCE(?, willing_to_relocate),
-          prayer_frequency = COALESCE(?, prayer_frequency),
-          hijab_view = COALESCE(?, hijab_view),
-          education_level = COALESCE(?, education_level),
-          smoking_view = COALESCE(?, smoking_view),
-          has_children = COALESCE(?, has_children),
-          wants_children = COALESCE(?, wants_children),
-          updated_at = datetime('now')
-        WHERE user_id = ?
-      `).run(
-        payload.firstName ?? null,
-        payload.lastName ?? null,
-        payload.age ?? null,
-        payload.gender ?? null,
-        payload.city ?? null,
-        payload.bio ?? null,
-        payload.willingToRelocate ?? null,
-        payload.prayerFrequency ?? null,
-        payload.hijabView ?? null,
-        payload.educationLevel ?? null,
-        payload.smokingView ?? null,
-        payload.hasChildren ?? null,
-        payload.wantsChildren ?? null,
-        userId
-      );
+
       const row = this.sqliteDb.prepare('SELECT * FROM profiles WHERE user_id = ?').get(userId);
       return this.formatSQLiteResult(this.mapProfileRow(row));
     } catch (error) {

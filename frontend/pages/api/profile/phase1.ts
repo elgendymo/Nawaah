@@ -4,8 +4,8 @@ import { db } from '@/lib/server/database';
 import { corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware, authMiddleware, AuthenticatedRequest } from '@/lib/server/middleware';
 
 const Phase1Schema = z.object({
-  firstName: z.string().trim().min(1),
-  lastName: z.string().trim().min(1),
+  firstName: z.string().trim().min(1, 'First name is required'),
+  lastName: z.string().trim().min(1, 'Last name is required'),
   age: z.union([
     z.number().int().min(18).max(100),
     z.string().transform((val) => {
@@ -16,8 +16,8 @@ const Phase1Schema = z.object({
       return num;
     })
   ]),
-  gender: z.string().trim(),
-  city: z.string().trim().optional(),
+  gender: z.string().trim().min(1, 'Gender is required'),
+  city: z.string().trim().min(1, 'City is required'),
   bio: z.string().trim().optional(),
   willingToRelocate: z.string().optional(),
   prayerFrequency: z.string().optional(),

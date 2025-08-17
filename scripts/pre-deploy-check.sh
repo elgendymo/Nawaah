@@ -113,6 +113,24 @@ fi
 
 cd ..
 
+# Run comprehensive database validation
+print_status "Running comprehensive database validation..."
+if node scripts/db-validation-check.js; then
+    print_success "Database validation passed"
+else
+    print_error "Database validation failed - check output above"
+    exit 1
+fi
+
+# Run API validation tests
+print_status "Running API validation tests..."
+if node scripts/api-validation-test.js; then
+    print_success "API validation tests passed"
+else
+    print_warning "API validation tests failed - some issues detected"
+    # Don't exit here as these might be warnings or require server to be running
+fi
+
 # Build the project
 print_status "Building backend..."
 cd backend

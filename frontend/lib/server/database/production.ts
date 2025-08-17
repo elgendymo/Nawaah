@@ -305,22 +305,48 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         .eq('userId', userId)
         .maybeSingle();
 
-      const profileData = {
-        firstName: payload.firstName ?? null,
-        lastName: payload.lastName ?? null,
-        age: payload.age ?? null,
-        gender: payload.gender ?? null,
-        city: payload.city ?? null,
-        bio: payload.bio ?? null,
-        willingToRelocate: payload.willingToRelocate ?? null,
-        prayerFrequency: payload.prayerFrequency ?? null,
-        hijabView: payload.hijabView ?? null,
-        educationLevel: payload.educationLevel ?? null,
-        smokingView: payload.smokingView ?? null,
-        hasChildren: payload.hasChildren ?? null,
-        wantsChildren: payload.wantsChildren ?? null,
+      // Validate required fields before database operation
+      const requiredFields = ['firstName', 'lastName', 'age', 'gender', 'city'];
+      for (const field of requiredFields) {
+        if (!payload[field] || payload[field] === null) {
+          return {
+            data: null,
+            error: { message: `Required field '${field}' is missing or null` }
+          };
+        }
+      }
+
+      // Convert and validate data types
+      const processedPayload = {
+        firstName: String(payload.firstName).trim(),
+        lastName: String(payload.lastName).trim(),
+        age: typeof payload.age === 'string' ? parseInt(payload.age, 10) : payload.age,
+        gender: String(payload.gender).trim(),
+        city: String(payload.city).trim(),
+        bio: payload.bio ? String(payload.bio).trim() : null,
+        willingToRelocate: payload.willingToRelocate || null,
+        prayerFrequency: payload.prayerFrequency || null,
+        hijabView: payload.hijabView || null,
+        educationLevel: payload.educationLevel || null,
+        smokingView: payload.smokingView || null,
+        hasChildren: payload.hasChildren !== null ?
+          (typeof payload.hasChildren === 'string' ?
+            payload.hasChildren === 'true' :
+            Boolean(payload.hasChildren)) : false,
+        wantsChildren: payload.wantsChildren !== null ?
+          (typeof payload.wantsChildren === 'string' ?
+            payload.wantsChildren === 'true' :
+            Boolean(payload.wantsChildren)) : false,
         updatedAt: now,
       };
+
+      // Validate age range
+      if (processedPayload.age < 18 || processedPayload.age > 100) {
+        return {
+          data: null,
+          error: { message: 'Age must be between 18 and 100' }
+        };
+      }
 
       let result;
 
@@ -328,17 +354,17 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         // Update existing profile
         result = await this.supabaseClient
           .from('profiles')
-          .update(profileData)
+          .update(processedPayload)
           .eq('userId', userId)
           .select('*')
           .single();
       } else {
-        // Insert new profile (let Supabase generate the UUID for id)
+        // Insert new profile with all required fields
         const insertData = {
           userId: userId,
-          ...profileData,
+          ...processedPayload,
           createdAt: now,
-          // Set default rankings for new profiles
+          // Set default rankings for new profiles (required fields)
           deenRank: 1,
           familyRank: 2,
           careerRank: 3,
@@ -346,6 +372,17 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
           lifestyleRank: 5,
           isComplete: false
         };
+
+        console.log('🔍 Inserting profile data:', {
+          userId,
+          requiredFields: {
+            firstName: insertData.firstName,
+            lastName: insertData.lastName,
+            age: insertData.age,
+            gender: insertData.gender,
+            city: insertData.city
+          }
+        });
 
         result = await this.supabaseClient
           .from('profiles')
@@ -356,7 +393,16 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
       const { data, error } = result;
 
-      if (error) return { data: null, error: { message: error.message } };
+      if (error) {
+        console.error('Database operation failed:', {
+          error: error.message,
+          code: error.code,
+          details: error.details,
+          hint: error.hint
+        });
+        return { data: null, error: { message: error.message } };
+      }
+
       return { data: data ? this.mapProfileRow(data) : null, error: null };
     } catch (error) {
       console.error('Supabase upsertProfilePhase1 error:', error);
