@@ -1,4 +1,5 @@
 import { NextApiRequest, NextApiResponse } from 'next';
+import { envConfig } from '@/lib/server/envConfig';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -14,64 +15,81 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   try {
+    const config = envConfig();
+
     // Check environment variables
     const envCheck = {
       NODE_ENV: process.env.NODE_ENV,
-      hasSupabaseUrl: !!process.env.SUPABASE_URL,
-      hasSupabaseKey: !!process.env.SUPABASE_ANON_KEY,
-      supabaseUrlPrefix: process.env.SUPABASE_URL ? process.env.SUPABASE_URL.substring(0, 20) + '...' : 'MISSING',
+      isProd: config.isProd,
+      useSupabase: config.useSupabase,
+      useSQLite: config.useSQLite,
+      hasSupabaseUrl: !!config.supabaseUrl,
+      hasServiceKey: !!config.serviceKey,
+      hasJwtSecret: !!config.jwtSecret,
+      supabaseUrlPrefix: config.supabaseUrl ? config.supabaseUrl.substring(0, 20) + '...' : 'MISSING',
       timestamp: new Date().toISOString()
     };
 
     console.log('🔍 Environment check:', envCheck);
 
-    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_ANON_KEY) {
+    if (config.useSupabase && (!config.supabaseUrl || !config.serviceKey)) {
       return res.status(500).json({
-        error: 'Missing environment variables',
+        error: 'Missing Supabase environment variables',
         envCheck,
-        requiredVars: ['SUPABASE_URL', 'SUPABASE_ANON_KEY'],
+        requiredVars: ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'],
         timestamp: new Date().toISOString()
       });
     }
 
-    // Test Supabase connection directly
-    try {
-      const { createClient } = await import('@supabase/supabase-js');
-      const supabase = createClient(
-        process.env.SUPABASE_URL!,
-        process.env.SUPABASE_ANON_KEY!
-      );
+    // Test Supabase connection if configured
+    if (config.useSupabase) {
+      try {
+        const { createClient } = await import('@supabase/supabase-js');
+        const supabase = createClient(
+          config.supabaseUrl!,
+          config.serviceKey!
+        );
 
-      // Simple connection test
-      const { data, error } = await supabase
-        .from('access_codes')
-        .select('count(*)', { count: 'exact' })
-        .limit(1);
+        // Simple connection test
+        const { data, error } = await supabase
+          .from('access_codes')
+          .select('count(*)', { count: 'exact' })
+          .limit(1);
 
-      if (error) {
-        console.error('❌ Supabase query error:', error);
+        if (error) {
+          console.error('❌ Supabase query error:', error);
+          return res.status(500).json({
+            error: 'Supabase connection failed',
+            details: error.message,
+            envCheck,
+            timestamp: new Date().toISOString()
+          });
+        }
+
+        return res.status(200).json({
+          status: 'OK',
+          message: 'Supabase connection successful',
+          envCheck,
+          connectionTest: 'PASSED',
+          timestamp: new Date().toISOString()
+        });
+
+      } catch (connectionError) {
+        console.error('❌ Supabase connection error:', connectionError);
         return res.status(500).json({
           error: 'Supabase connection failed',
-          details: error.message,
+          details: connectionError instanceof Error ? connectionError.message : 'Connection error',
           envCheck,
           timestamp: new Date().toISOString()
         });
       }
-
+    } else {
+      // SQLite mode
       return res.status(200).json({
         status: 'OK',
-        message: 'Supabase connection successful',
+        message: 'SQLite mode - no Supabase connection test needed',
         envCheck,
-        connectionTest: 'PASSED',
-        timestamp: new Date().toISOString()
-      });
-
-    } catch (connectionError) {
-      console.error('❌ Supabase connection error:', connectionError);
-      return res.status(500).json({
-        error: 'Supabase connection failed',
-        details: connectionError instanceof Error ? connectionError.message : 'Connection error',
-        envCheck,
+        connectionTest: 'SKIPPED',
         timestamp: new Date().toISOString()
       });
     }

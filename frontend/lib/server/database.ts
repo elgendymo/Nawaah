@@ -131,8 +131,8 @@ const getSupabaseConnection = (): SupabaseClient | null => {
   const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   
-  // Enhanced logging for production debugging
-  if (process.env.NODE_ENV === 'production') {
+  // Only log in production or when Supabase is explicitly being used
+  if (process.env.NODE_ENV === 'production' || process.env.FORCE_SUPABASE === 'true') {
     console.log('🔍 Supabase Configuration Check:', {
       hasUrl: !!supabaseUrl,
       hasKey: !!supabaseKey,
@@ -141,12 +141,15 @@ const getSupabaseConnection = (): SupabaseClient | null => {
     });
   }
 
+  // Only warn about missing credentials if we're actually trying to use Supabase
   if (!supabaseUrl || !supabaseKey) {
-    console.warn('⚠️ Supabase credentials missing:', {
-      SUPABASE_URL: !!supabaseUrl,
-      SUPABASE_ANON_KEY: !!supabaseKey,
-      NODE_ENV: process.env.NODE_ENV
-    });
+    if (process.env.NODE_ENV === 'production' || process.env.FORCE_SUPABASE === 'true') {
+      console.warn('⚠️ Supabase credentials missing:', {
+        SUPABASE_URL: !!supabaseUrl,
+        SUPABASE_ANON_KEY: !!supabaseKey,
+        NODE_ENV: process.env.NODE_ENV
+      });
+    }
     return null;
   }
   
@@ -167,16 +170,18 @@ export class DatabaseClient {
   private useSQLite: boolean;
 
   constructor() {
-    // Determine which database to use - Force Supabase in production
+    // Determine which database to use - Force SQLite in development when configured
     const isProduction = process.env.NODE_ENV === 'production';
     const forceSupabase = process.env.FORCE_SUPABASE === 'true';
+    const forceSQLite = process.env.FORCE_SQLITE === 'true';
 
     this.useSQLite = (!isProduction && !forceSupabase) && (
+      forceSQLite ||
       process.env.USE_SQLITE === 'true' ||
       process.env.DISABLE_SUPABASE === 'true'
     );
 
-    if (isProduction || forceSupabase) {
+    if (isProduction && !forceSupabase) {
       // In production, always try Supabase first
       console.log('🚀 Production environment detected - attempting Supabase connection');
       this.supabaseClient = getSupabaseConnection();
@@ -187,20 +192,24 @@ export class DatabaseClient {
         console.log('✅ Using Supabase database for production');
       }
     } else {
-      // Development: Use SQLite
+      // Development: Use SQLite when configured
       if (this.useSQLite) {
         try {
           this.sqliteDb = getSQLiteConnection();
           console.log('✅ Using SQLite database for local development');
         } catch (error) {
           console.error('❌ Failed to initialize SQLite:', error);
-          // In development, try Supabase as fallback
-          console.log('🔄 Attempting Supabase fallback in development...');
-          this.supabaseClient = getSupabaseConnection();
-          if (!this.supabaseClient) {
-            throw new Error('Database initialization failed: Both SQLite and Supabase unavailable');
+          // In development, only try Supabase as fallback if not forcing SQLite
+          if (!forceSQLite) {
+            console.log('🔄 Attempting Supabase fallback in development...');
+            this.supabaseClient = getSupabaseConnection();
+            if (!this.supabaseClient) {
+              throw new Error('Database initialization failed: Both SQLite and Supabase unavailable');
+            }
+            this.useSQLite = false;
+          } else {
+            throw new Error('SQLite database initialization failed and SQLite is forced');
           }
-          this.useSQLite = false;
         }
       } else {
         this.supabaseClient = getSupabaseConnection();
@@ -504,6 +513,39 @@ export class DatabaseClient {
       return { data, error: null };
     } catch (error) {
       console.error('Supabase claimAccessCode error:', error);
+      return this.formatSQLiteResult(null, error as Error);
+    }
+  }
+
+  // Get community pool by ID
+  async getCommunityPoolById(poolId: number | string): Promise<DatabaseResult<any>> {
+    if (this.useSQLite && this.sqliteDb) {
+      try {
+        const result = this.sqliteDb.prepare(`
+          SELECT id, name, location, description
+          FROM community_pools
+          WHERE id = ?
+        `).get(poolId);
+
+        return this.formatSQLiteResult(result || null);
+      } catch (error) {
+        console.error('SQLite getCommunityPoolById error:', error);
+        return this.formatSQLiteResult(null, error as Error);
+      }
+    }
+
+    if (!this.supabaseClient) {
+      return this.formatSQLiteResult(null, new Error('No database client available'));
+    }
+
+    try {
+      return await this.supabaseClient
+        .from('community_pools')
+        .select('id, name, location, description')
+        .eq('id', poolId)
+        .single();
+    } catch (error) {
+      console.error('Supabase getCommunityPoolById error:', error);
       return this.formatSQLiteResult(null, error as Error);
     }
   }

@@ -28,7 +28,7 @@ export function AuthForm() {
     try {
       const response = await apiClient.verifyAccessCode(data.accessCode);
       if (response.valid) {
-        setCommunityPool(response.communityPool);
+        setCommunityPool(response.communityPool.name || 'Community Pool');
         setStep('email');
       }
     } catch (err: any) {
@@ -58,7 +58,9 @@ export function AuthForm() {
       } else if (err.response?.status === 404) {
         setError('Service not found. Please contact support if this persists.');
       } else {
-        setError(err.response?.data?.error || 'Invalid access code. Please check and try again.');
+        // Ensure we always set a string, never an object
+        const errorMessage = err.response?.data?.error || err.response?.data?.message || err.message || 'Invalid access code. Please check and try again.';
+        setError(typeof errorMessage === 'string' ? errorMessage : 'An unexpected error occurred. Please try again.');
       }
     } finally {
       setIsLoading(false);

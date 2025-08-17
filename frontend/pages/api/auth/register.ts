@@ -42,6 +42,25 @@ function json(res: NextApiResponse, status: number, body: unknown) {
   res.status(status).json(body);
 }
 
+// Determine if we're using Supabase or SQLite
+function getEnvironmentConfig() {
+  const isProduction = process.env.NODE_ENV === 'production';
+  const forceSupabase = process.env.FORCE_SUPABASE === 'true';
+  const forceSQLite = process.env.FORCE_SQLITE === 'true';
+
+  const useSupabase = (isProduction && !forceSQLite) || forceSupabase;
+  const useSQLite = (!isProduction && !forceSupabase) || forceSQLite;
+
+  return {
+    useSupabase,
+    useSQLite,
+    isProduction,
+    supabaseUrl: process.env.SUPABASE_URL,
+    serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+    jwtSecret: process.env.SUPABASE_JWT_SECRET || process.env.JWT_SECRET,
+  };
+}
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   // Security headers first
   securityHeadersMiddleware(req, res);
@@ -55,8 +74,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   // Rate limit (keyed by IP + stable hash of email if present)
   const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
-  const emailForKey = typeof req.body?.email === 'string' ? req.body.email : '';
-  const emailHash = createHash('sha256').update(emailForKey.toLowerCase()).digest('hex').slice(0, 16);
   if (rateLimitMiddleware(req, res, {windowMs: RATE_WINDOW_MS, max: RATE_MAX})) {
     return;
   }
@@ -76,25 +93,32 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const accessCode = parsed.data.accessCode.toUpperCase();
     const email = parsed.data.email.toLowerCase();
 
-    // Env/config guards
+    // Get environment configuration
+    const config = getEnvironmentConfig();
+
+    // Database configuration check
     if (!isDatabaseConfigured()) {
       secureLog.error('register.db_not_configured', { requestId });
       return json(res, 500, { error: 'db_configuration_error' });
     }
-    const supabaseUrl = process.env.SUPABASE_URL;
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    const jwtSecret = process.env.SUPABASE_JWT_SECRET || process.env.JWT_SECRET;
 
-    if (!supabaseUrl) {
-      secureLog.error('register.env_missing', { requestId, var: 'SUPABASE_URL' });
-      return json(res, 500, { error: 'server_configuration_error' });
+    // Environment-specific validation
+    if (config.useSupabase) {
+      if (!config.supabaseUrl) {
+        secureLog.error('register.env_missing', { requestId, var: 'SUPABASE_URL' });
+        return json(res, 500, { error: 'server_configuration_error' });
+      }
+      if (!config.serviceKey && config.isProduction) {
+        secureLog.error('register.env_missing', { requestId, var: 'SUPABASE_SERVICE_ROLE_KEY' });
+        return json(res, 500, { error: 'server_configuration_error' });
+      }
     }
-    if (!serviceKey && process.env.NODE_ENV === 'production') {
-      secureLog.error('register.env_missing', { requestId, var: 'SUPABASE_SERVICE_ROLE_KEY' });
-      return json(res, 500, { error: 'server_configuration_error' });
-    }
-    if (!jwtSecret) {
-      secureLog.error('register.env_missing', { requestId, var: 'SUPABASE_JWT_SECRET or JWT_SECRET' });
+
+    if (!config.jwtSecret) {
+      secureLog.error('register.env_missing', {
+        requestId,
+        var: config.useSupabase ? 'SUPABASE_JWT_SECRET or JWT_SECRET' : 'JWT_SECRET'
+      });
       return json(res, 500, { error: 'server_configuration_error' });
     }
 
@@ -103,14 +127,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       ip,
       email: redactEmail(email),
       env: process.env.NODE_ENV,
+      database: config.useSupabase ? 'supabase' : 'sqlite',
     });
 
     // --- ATOMICALLY CLAIM ACCESS CODE ---
-    // Recommended: implement db.claimAccessCode(code) to "update where is_used=false returning *"
-    // and get the code + related community in one round-trip safely.
-    let claimedCode:
-        | { id: string; code: string; community_pools: { id: string; name: string } }
-        | null = null;
+    let claimedCode: any = null;
 
     if (typeof (db as any).claimAccessCode === 'function') {
       const { data, error } = await (db as any).claimAccessCode(accessCode);
@@ -120,18 +141,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }
       claimedCode = data;
     } else {
-      // Fallback (less ideal, two-step): get + mark used; still try to be safe server-side
+      // Fallback (less ideal, two-step): get + mark used
       const { data: validCode, error: codeErr } = await db.getAccessCode(accessCode);
       if (codeErr || !validCode) {
         secureLog.warn('register.access_code_invalid', { requestId });
         return json(res, 400, { error: 'invalid_or_used_access_code' });
       }
-      // Try to mark as used; if another request won the race, this should fail in your db layer
+
       const { error: markErr, data: markOk } = await db.markAccessCodeAsUsed(validCode.id);
       if (markErr || markOk === false) {
         secureLog.warn('register.access_code_race', { requestId });
         return json(res, 400, { error: 'invalid_or_used_access_code' });
       }
+
       claimedCode = {
         id: validCode.id,
         code: validCode.code,
@@ -142,38 +164,34 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       };
     }
 
-    // --- SUPABASE AUTH: ensure email not already registered ---
-    let authUser:
-        | { id: string; email: string | undefined }
-        | null = null;
+    // --- USER CREATION: Environment-specific logic ---
+    let authUser: { id: string; email: string } | null = null;
 
-    if (serviceKey) {
+    if (config.useSupabase && config.serviceKey) {
+      // Supabase Auth flow
       const { createClient } = await import('@supabase/supabase-js');
-      const supabaseAdmin = createClient(supabaseUrl, serviceKey);
+      const supabaseAdmin = createClient(config.supabaseUrl!, config.serviceKey);
 
-      // Get all users and manually filter by email (no server-side filter available)
+      // Check if email already exists
       const { data: usersList, error: listErr } = await supabaseAdmin.auth.admin.listUsers();
-
       if (listErr) {
         secureLog.error('register.auth_list_failed', { requestId, err: listErr });
         return json(res, 500, { error: 'auth_lookup_failed' });
       }
 
-      // Check if email already exists by filtering the user list
       const existingUser = usersList?.users?.find(user => user.email === email);
-
       if (existingUser) {
         secureLog.warn('register.email_exists', { requestId, email: redactEmail(email) });
         return json(res, 400, { error: 'email_already_registered' });
       }
 
-      // Create user (auto-confirm)
+      // Create user in Supabase Auth
       const { data: authData, error: createErr } = await supabaseAdmin.auth.admin.createUser({
         email,
         email_confirm: true,
         user_metadata: {
-          communityPoolId: claimedCode!.community_pools.id,
-          communityPoolName: claimedCode!.community_pools.name,
+          communityPoolId: claimedCode.community_pools.id,
+          communityPoolName: claimedCode.community_pools.name,
           inviteCode: accessCode,
         },
       });
@@ -184,15 +202,44 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }
 
       authUser = { id: authData.user.id, email: authData.user.email ?? email };
+
     } else {
-      // Dev fallback only (no service key)
-      authUser = { id: `dev_${randomUUID()}`, email };
-      secureLog.warn('register.dev_fallback_user', { requestId });
+      // SQLite/Local development flow
+      // Check if user already exists in local database
+      const { data: existingUser } = await db.getUserByEmail(email);
+      if (existingUser) {
+        secureLog.warn('register.email_exists', { requestId, email: redactEmail(email) });
+        return json(res, 400, { error: 'email_already_registered' });
+      }
+
+      // Create user in local database
+      const userId = config.useSQLite ? `local_${Date.now()}_${randomUUID().slice(0, 8)}` : `dev_${randomUUID()}`;
+      const { data: newUser, error: createErr } = await db.createUser(email, claimedCode.community_pools.id);
+
+      if (createErr || !newUser) {
+        secureLog.error('register.local_user_create_failed', { requestId, err: createErr });
+        return json(res, 500, { error: 'user_create_failed' });
+      }
+
+      authUser = { id: newUser.id.toString(), email };
+      secureLog.info('register.local_user_created', {
+        requestId,
+        userId: authUser.id,
+        database: 'sqlite'
+      });
     }
 
     // --- Issue JWTs ---
-    const accessToken = jwt.sign({ userId: authUser.id, type: 'access' }, jwtSecret, { expiresIn: ACCESS_TOKEN_TTL });
-    const refreshToken = jwt.sign({ userId: authUser.id, type: 'refresh' }, jwtSecret, { expiresIn: REFRESH_TOKEN_TTL });
+    const accessToken = jwt.sign(
+      { userId: authUser.id, type: 'access' },
+      config.jwtSecret!,
+      { expiresIn: ACCESS_TOKEN_TTL }
+    );
+    const refreshToken = jwt.sign(
+      { userId: authUser.id, type: 'refresh' },
+      config.jwtSecret!,
+      { expiresIn: REFRESH_TOKEN_TTL }
+    );
 
     // --- Cookies (httpOnly, secure, cross-site friendly in prod) ---
     const isProd = process.env.NODE_ENV === 'production';
@@ -214,7 +261,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       requestId,
       userId: authUser.id,
       email: redactEmail(email),
-      communityPool: claimedCode!.community_pools.name,
+      communityPool: claimedCode.community_pools.name,
+      database: config.useSupabase ? 'supabase' : 'sqlite',
       durationMs: nowMs() - started,
     });
 
@@ -224,13 +272,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       user: { id: authUser.id, email: authUser.email },
       requestId,
     });
+
   } catch (err: any) {
     secureLog.error('register.unexpected', {
       requestId,
       err: { message: err?.message, code: err?.code, stack: err?.stack },
       durationMs: nowMs() - started,
     });
-    // Don’t leak internal errors to the client
     return json(res, 500, { error: 'internal_server_error', requestId });
   }
 }
