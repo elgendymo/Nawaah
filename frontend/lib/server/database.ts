@@ -21,25 +21,6 @@ interface SQLiteUserResult {
   community_pool_id: number;
 }
 
-interface SupabaseAccessCodeResult {
-  id: string;
-  code: string;
-  isUsed: boolean;
-  communityPoolId?: string;
-  community_pools?: {
-    id: string;
-    name: string;
-    location: string;
-    description: string;
-  };
-}
-
-interface SupabaseUserResult {
-  id: string;
-  email: string;
-  communityPoolId?: string;
-}
-
 interface DatabaseResult<T> {
   data: T | null;
   error: { message: string } | null;
@@ -92,6 +73,22 @@ const getSQLiteConnection = (): Database.Database => {
       last_name TEXT,
       age INTEGER,
       gender TEXT,
+      city TEXT,
+      bio TEXT,
+      willing_to_relocate TEXT,
+      prayer_frequency TEXT,
+      hijab_view TEXT,
+      education_level TEXT,
+      smoking_view TEXT,
+      has_children BOOLEAN,
+      wants_children BOOLEAN,
+      deen_rank INTEGER,
+      family_rank INTEGER,
+      career_rank INTEGER,
+      financial_stability_rank INTEGER,
+      lifestyle_rank INTEGER,
+      is_complete BOOLEAN DEFAULT 0,
+      completed_at DATETIME,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (user_id) REFERENCES users (id)
@@ -225,15 +222,36 @@ export class DatabaseClient {
     return { data, error: null };
   }
 
-  // Helper method to convert SQLite boolean (0/1) to JavaScript boolean
-  private convertSQLiteBooleans<T extends Record<string, any>>(obj: T): T {
-    const converted = { ...obj };
-    for (const [key, value] of Object.entries(converted)) {
-      if (key.includes('is_') && typeof value === 'number') {
-        (converted as any)[key] = Boolean(value);
-      }
-    }
-    return converted;
+  // Map DB row to API Profile shape (partial support if columns missing)
+  private mapProfileRow(row: any): any {
+    if (!row) return null;
+    const get = (a: any, b: any) => (a !== undefined ? a : b);
+    return {
+      id: String(get(row.id, row.id)),
+      userId: String(get(row.user_id, row.userId)),
+      firstName: get(row.first_name, row.firstName) ?? '',
+      lastName: get(row.last_name, row.lastName) ?? '',
+      age: get(row.age, row.age) ?? null,
+      gender: get(row.gender, row.gender) ?? null,
+      city: get(row.city, row.city) ?? '',
+      bio: get(row.bio, row.bio) ?? '',
+      willingToRelocate: get(row.willing_to_relocate, row.willingToRelocate) ?? null,
+      prayerFrequency: get(row.prayer_frequency, row.prayerFrequency) ?? null,
+      hijabView: get(row.hijab_view, row.hijabView) ?? null,
+      educationLevel: get(row.education_level, row.educationLevel) ?? null,
+      smokingView: get(row.smoking_view, row.smokingView) ?? null,
+      hasChildren: get(row.has_children, row.hasChildren) ?? null,
+      wantsChildren: get(row.wants_children, row.wantsChildren) ?? null,
+      deenRank: get(row.deen_rank, row.deenRank) ?? null,
+      familyRank: get(row.family_rank, row.familyRank) ?? null,
+      careerRank: get(row.career_rank, row.careerRank) ?? null,
+      financialStabilityRank: get(row.financial_stability_rank, row.financialStabilityRank) ?? null,
+      lifestyleRank: get(row.lifestyle_rank, row.lifestyleRank) ?? null,
+      isComplete: Boolean(get(row.is_complete, row.isComplete) ?? false),
+      completedAt: get(row.completed_at, row.completedAt) ?? null,
+      createdAt: get(row.created_at, row.createdAt) ?? null,
+      updatedAt: get(row.updated_at, row.updatedAt) ?? null,
+    };
   }
 
   // Access codes operations
@@ -654,6 +672,191 @@ export class DatabaseClient {
       this.sqliteDb.close();
     }
     // Supabase client doesn't need explicit closing
+  }
+
+  // Profile operations
+  async getProfileByUserId(userId: string | number): Promise<DatabaseResult<any>> {
+    if (this.useSQLite && this.sqliteDb) {
+      try {
+        const row = this.sqliteDb.prepare(`SELECT * FROM profiles WHERE user_id = ?`).get(userId);
+        return this.formatSQLiteResult(row ? this.mapProfileRow(row) : null);
+      } catch (error) {
+        console.error('SQLite getProfileByUserId error:', error);
+        return this.formatSQLiteResult(null, error as Error);
+      }
+    }
+
+    if (!this.supabaseClient) {
+      return this.formatSQLiteResult(null, new Error('No database client available'));
+    }
+
+    try {
+      const { data, error } = await this.supabaseClient
+        .from('profiles')
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (error) return { data: null, error: { message: error.message } };
+      return { data: data ? this.mapProfileRow(data) : null, error: null };
+    } catch (error) {
+      console.error('Supabase getProfileByUserId error:', error);
+      return this.formatSQLiteResult(null, error as Error);
+    }
+  }
+
+  async upsertProfilePhase1(userId: string | number, payload: any): Promise<DatabaseResult<any>> {
+    if (this.useSQLite && this.sqliteDb) {
+      try {
+        const exists = this.sqliteDb.prepare('SELECT id FROM profiles WHERE user_id = ?').get(userId) as any;
+        if (!exists) {
+          this.sqliteDb.prepare(`
+            INSERT INTO profiles (user_id, first_name, last_name, age, gender, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+          `).run(userId, payload.firstName ?? null, payload.lastName ?? null, payload.age ?? null, payload.gender ?? null);
+        }
+        this.sqliteDb.prepare(`
+          UPDATE profiles SET
+            first_name = COALESCE(?, first_name),
+            last_name = COALESCE(?, last_name),
+            age = COALESCE(?, age),
+            gender = COALESCE(?, gender),
+            city = COALESCE(?, city),
+            bio = COALESCE(?, bio),
+            willing_to_relocate = COALESCE(?, willing_to_relocate),
+            prayer_frequency = COALESCE(?, prayer_frequency),
+            hijab_view = COALESCE(?, hijab_view),
+            education_level = COALESCE(?, education_level),
+            smoking_view = COALESCE(?, smoking_view),
+            has_children = COALESCE(?, has_children),
+            wants_children = COALESCE(?, wants_children),
+            updated_at = datetime('now')
+          WHERE user_id = ?
+        `).run(
+          payload.firstName ?? null,
+          payload.lastName ?? null,
+          payload.age ?? null,
+          payload.gender ?? null,
+          payload.city ?? null,
+          payload.bio ?? null,
+          payload.willingToRelocate ?? null,
+          payload.prayerFrequency ?? null,
+          payload.hijabView ?? null,
+          payload.educationLevel ?? null,
+          payload.smokingView ?? null,
+          payload.hasChildren ?? null,
+          payload.wantsChildren ?? null,
+          userId
+        );
+        const row = this.sqliteDb.prepare('SELECT * FROM profiles WHERE user_id = ?').get(userId);
+        return this.formatSQLiteResult(this.mapProfileRow(row));
+      } catch (error) {
+        console.error('SQLite upsertProfilePhase1 error:', error);
+        return this.formatSQLiteResult(null, error as Error);
+      }
+    }
+
+    if (!this.supabaseClient) {
+      return this.formatSQLiteResult(null, new Error('No database client available'));
+    }
+
+    try {
+      const insertPayload = {
+        user_id: userId,
+        first_name: payload.firstName ?? null,
+        last_name: payload.lastName ?? null,
+        age: payload.age ?? null,
+        gender: payload.gender ?? null,
+        city: payload.city ?? null,
+        bio: payload.bio ?? null,
+        willing_to_relocate: payload.willingToRelocate ?? null,
+        prayer_frequency: payload.prayerFrequency ?? null,
+        hijab_view: payload.hijabView ?? null,
+        education_level: payload.educationLevel ?? null,
+        smoking_view: payload.smokingView ?? null,
+        has_children: payload.hasChildren ?? null,
+        wants_children: payload.wantsChildren ?? null,
+        updated_at: new Date().toISOString(),
+      };
+
+      const { data, error } = await this.supabaseClient
+        .from('profiles')
+        .upsert(insertPayload, { onConflict: 'user_id' })
+        .select('*')
+        .maybeSingle();
+
+      if (error) return { data: null, error: { message: error.message } };
+      return { data: data ? this.mapProfileRow(data) : null, error: null };
+    } catch (error) {
+      console.error('Supabase upsertProfilePhase1 error:', error);
+      return this.formatSQLiteResult(null, error as Error);
+    }
+  }
+
+  async upsertProfilePhase2(userId: string | number, payload: any): Promise<DatabaseResult<any>> {
+    if (this.useSQLite && this.sqliteDb) {
+      try {
+        const exists = this.sqliteDb.prepare('SELECT id FROM profiles WHERE user_id = ?').get(userId) as any;
+        if (!exists) {
+          this.sqliteDb.prepare(`
+            INSERT INTO profiles (user_id, created_at, updated_at)
+            VALUES (?, datetime('now'), datetime('now'))
+          `).run(userId);
+        }
+        this.sqliteDb.prepare(`
+          UPDATE profiles SET
+            deen_rank = COALESCE(?, deen_rank),
+            family_rank = COALESCE(?, family_rank),
+            career_rank = COALESCE(?, career_rank),
+            financial_stability_rank = COALESCE(?, financial_stability_rank),
+            lifestyle_rank = COALESCE(?, lifestyle_rank),
+            is_complete = 1,
+            completed_at = datetime('now'),
+            updated_at = datetime('now')
+          WHERE user_id = ?
+        `).run(
+          payload.deenRank ?? null,
+          payload.familyRank ?? null,
+          payload.careerRank ?? null,
+          payload.financialStabilityRank ?? null,
+          payload.lifestyleRank ?? null,
+          userId
+        );
+        const row = this.sqliteDb.prepare('SELECT * FROM profiles WHERE user_id = ?').get(userId);
+        return this.formatSQLiteResult(this.mapProfileRow(row));
+      } catch (error) {
+        console.error('SQLite upsertProfilePhase2 error:', error);
+        return this.formatSQLiteResult(null, error as Error);
+      }
+    }
+
+    if (!this.supabaseClient) {
+      return this.formatSQLiteResult(null, new Error('No database client available'));
+    }
+
+    try {
+      const updatePayload = {
+        deen_rank: payload.deenRank ?? null,
+        family_rank: payload.familyRank ?? null,
+        career_rank: payload.careerRank ?? null,
+        financial_stability_rank: payload.financialStabilityRank ?? null,
+        lifestyle_rank: payload.lifestyleRank ?? null,
+        is_complete: true,
+        completed_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+
+      const { data, error } = await this.supabaseClient
+        .from('profiles')
+        .upsert({ user_id: userId, ...updatePayload }, { onConflict: 'user_id' })
+        .select('*')
+        .maybeSingle();
+
+      if (error) return { data: null, error: { message: error.message } };
+      return { data: data ? this.mapProfileRow(data) : null, error: null };
+    } catch (error) {
+      console.error('Supabase upsertProfilePhase2 error:', error);
+      return this.formatSQLiteResult(null, error as Error);
+    }
   }
 }
 

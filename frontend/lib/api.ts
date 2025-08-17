@@ -212,22 +212,22 @@ class ApiClient {
 
   // Profile methods
   async getProfile(): Promise<Profile | null> {
-    const response = await this.client.get('/profile');
+    const response = await this.client.get('/api/profile');
     return response.data.profile;
   }
 
   async getProfileStatus(): Promise<ProfileStatus> {
-    const response = await this.client.get('/profile/status');
+    const response = await this.client.get('/api/profile/status');
     return response.data;
   }
 
   async savePhase1Profile(data: Phase1FormData): Promise<Profile> {
-    const response = await this.client.post('/profile/phase1', data);
+    const response = await this.client.post('/api/profile/phase1', data);
     return response.data.profile;
   }
 
   async savePhase2Profile(data: Phase2FormData): Promise<Profile> {
-    const response = await this.client.post('/profile/phase2', data);
+    const response = await this.client.post('/api/profile/phase2', data);
     return response.data.profile;
   }
 
@@ -254,7 +254,7 @@ class ApiClient {
 
   // Community methods
   async getCommunityPool(): Promise<CommunityPool> {
-    const response = await this.client.get('/community/my-pool');
+    const response = await this.client.get('/api/community/my-pool');
     return response.data.pool;
   }
 

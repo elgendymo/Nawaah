@@ -1,5 +1,5 @@
 import { NextApiResponse } from 'next';
-import { supabase } from '@/lib/server/supabase';
+import { db } from '@/lib/server/database';
 import { corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware, AuthenticatedRequest, authMiddleware } from '@/lib/server/middleware';
 import { secureLog } from '@/lib/server/sanitizeLog';
 
@@ -20,30 +20,14 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
 
   if (req.method === 'GET') {
     try {
-      // Check if Supabase is configured before using it
-      if (!supabase) {
-        console.error('Supabase not configured - cannot fetch profile');
-        return res.status(500).json({ error: 'Database configuration error' });
-      }
-
-      const { data: profile, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('user_id', req.userId)
-        .single();
-
-      if (error && error.code !== 'PGRST116') { // PGRST116 = no rows found
-        secureLog.error('Error fetching profile:', error);
+      const { data, error } = await db.getProfileByUserId(req.userId!);
+      if (error) {
+        secureLog.error('profile.get_failed', error);
         return res.status(500).json({ error: 'Failed to fetch profile' });
       }
-
-      return res.status(200).json({
-        success: true,
-        profile: profile || null
-      });
-
+      return res.status(200).json({ success: true, profile: data || null });
     } catch (error) {
-      secureLog.error('Error in profile fetch:', error);
+      secureLog.error('profile.get_exception', error);
       return res.status(500).json({ error: 'Internal server error' });
     }
   }

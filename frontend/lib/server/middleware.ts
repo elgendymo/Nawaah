@@ -1,7 +1,8 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import jwt from 'jsonwebtoken';
-import { supabase } from './supabase';
+import { db } from './database';
 import { secureLog } from './sanitizeLog';
+import { envConfig } from './envConfig';
 
 export interface AuthenticatedRequest extends NextApiRequest {
   userId?: string;
@@ -25,9 +26,10 @@ export const authMiddleware = async (
       return true; // Authentication failed
     }
 
+    const cfg = envConfig();
     // Verify JWT token
-    const decoded = jwt.verify(token, process.env.JWT_SECRET!) as { 
-      userId: string; 
+    const decoded = jwt.verify(token, cfg.jwtSecret!) as {
+      userId: string;
       type: string; 
       iat: number; 
       exp: number 
@@ -38,28 +40,16 @@ export const authMiddleware = async (
       return true; // Authentication failed
     }
 
-    // Check if Supabase is configured before using it
-    if (!supabase) {
-      console.error('Supabase not configured - cannot authenticate user');
-      res.status(500).json({ error: 'Database configuration error' });
-      return true; // Authentication failed
-    }
-
-    // Get user from Supabase
-    const { data: user, error } = await supabase
-      .from('users')
-      .select('id, email')
-      .eq('id', decoded.userId)
-      .single();
-
+    // Lookup user via database client (uses service key in prod)
+    const { data: user, error } = await db.getUserById(decoded.userId);
     if (error || !user) {
-      secureLog.warn('User not found during authentication', { userId: decoded.userId });
+      secureLog.warn('auth.user_not_found', { userId: decoded.userId });
       res.status(401).json({ error: 'User not found' });
       return true; // Authentication failed
     }
 
     req.userId = decoded.userId;
-    req.user = user;
+    req.user = { id: String(user.id), email: (user as any).email };
 
     if (next) {
       next();
