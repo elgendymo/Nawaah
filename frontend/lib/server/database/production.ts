@@ -426,6 +426,15 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
   async upsertProfilePhase2(userId: string | number, payload: any): Promise<DatabaseResult<any>> {
     try {
+      const now = new Date().toISOString();
+
+      // First, try to find existing profile
+      const { data: existingProfile } = await this.supabaseClient
+        .from('profiles')
+        .select('id')
+        .eq('userId', userId)
+        .maybeSingle();
+
       const updatePayload = {
         deenRank: payload.deenRank ?? null,
         familyRank: payload.familyRank ?? null,
@@ -433,17 +442,90 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         financialStabilityRank: payload.financialStabilityRank ?? null,
         lifestyleRank: payload.lifestyleRank ?? null,
         isComplete: true,
-        completedAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        completedAt: now,
+        updatedAt: now,
       };
 
-      const { data, error } = await this.supabaseClient
-        .from('profiles')
-        .upsert({ userId: userId, ...updatePayload }, { onConflict: 'userId' })
-        .select('*')
-        .maybeSingle();
+      let result;
 
-      if (error) return { data: null, error: { message: error.message } };
+      if (existingProfile) {
+        // Update existing profile
+        console.log('🔍 Updating existing profile Phase2 data:', {
+          userId,
+          profileId: existingProfile.id,
+          rankings: updatePayload
+        });
+
+        result = await this.supabaseClient
+          .from('profiles')
+          .update(updatePayload)
+          .eq('userId', userId)
+          .select('*')
+          .single();
+      } else {
+        // Profile doesn't exist, create with Phase2 data and explicit UUID
+        console.log('⚠️ No existing profile found for Phase2, creating new profile with rankings');
+
+        const explicitId = randomUUID();
+        const insertData = {
+          id: explicitId,
+          userId: userId,
+          // Required fields with placeholder values (Phase1 should have been completed first)
+          firstName: 'Unknown',
+          lastName: 'Unknown',
+          age: 25,
+          gender: 'UNKNOWN',
+          city: 'Unknown',
+          bio: null,
+          willingToRelocate: null,
+          prayerFrequency: null,
+          hijabView: null,
+          educationLevel: null,
+          smokingView: null,
+          hasChildren: false,
+          wantsChildren: false,
+          createdAt: now,
+          ...updatePayload
+        };
+
+        console.log('🔍 Creating new profile with Phase2 data and explicit UUID:', {
+          id: explicitId,
+          userId,
+          rankings: {
+            deenRank: insertData.deenRank,
+            familyRank: insertData.familyRank,
+            careerRank: insertData.careerRank,
+            financialStabilityRank: insertData.financialStabilityRank,
+            lifestyleRank: insertData.lifestyleRank
+          }
+        });
+
+        result = await this.supabaseClient
+          .from('profiles')
+          .insert(insertData)
+          .select('*')
+          .single();
+      }
+
+      const { data, error } = result;
+
+      if (error) {
+        console.error('Phase2 database operation failed:', {
+          error: error.message,
+          code: error.code,
+          details: error.details,
+          hint: error.hint,
+          userId
+        });
+        return { data: null, error: { message: error.message } };
+      }
+
+      console.log('✅ Phase2 Profile operation completed successfully:', {
+        userId,
+        profileId: data?.id,
+        isComplete: data?.isComplete
+      });
+
       return { data: data ? this.mapProfileRow(data) : null, error: null };
     } catch (error) {
       console.error('Supabase upsertProfilePhase2 error:', error);
