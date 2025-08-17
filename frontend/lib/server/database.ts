@@ -2,6 +2,7 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import Database from 'better-sqlite3';
 import { join } from 'path';
 import { existsSync, mkdirSync } from 'fs';
+import { envConfig } from './envConfig';
 
 // Enhanced type definitions
 interface SQLiteAccessCodeResult {
@@ -128,25 +129,28 @@ const getSQLiteConnection = (): Database.Database => {
 
 // Supabase configuration
 const getSupabaseConnection = (): SupabaseClient | null => {
-  const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseKey = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  
+  const cfg = envConfig();
+  // Prefer service role key on server to bypass RLS in API routes
+  const supabaseUrl = cfg.supabaseUrl || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseKey = cfg.serviceKey || process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
   // Only log in production or when Supabase is explicitly being used
-  if (process.env.NODE_ENV === 'production' || process.env.FORCE_SUPABASE === 'true') {
+  if (cfg.isProd || cfg.useSupabase) {
     console.log('🔍 Supabase Configuration Check:', {
       hasUrl: !!supabaseUrl,
-      hasKey: !!supabaseKey,
-      urlPrefix: supabaseUrl ? supabaseUrl.substring(0, 20) + '...' : 'missing',
-      keyPrefix: supabaseKey ? supabaseKey.substring(0, 10) + '...' : 'missing'
+      hasServiceKey: !!cfg.serviceKey,
+      usingServiceKey: !!cfg.serviceKey,
+      hasAnonKey: !!(process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
+      urlPrefix: supabaseUrl ? supabaseUrl.substring(0, 20) + '...' : 'missing'
     });
   }
 
-  // Only warn about missing credentials if we're actually trying to use Supabase
   if (!supabaseUrl || !supabaseKey) {
-    if (process.env.NODE_ENV === 'production' || process.env.FORCE_SUPABASE === 'true') {
+    if (cfg.isProd || cfg.useSupabase) {
       console.warn('⚠️ Supabase credentials missing:', {
         SUPABASE_URL: !!supabaseUrl,
-        SUPABASE_ANON_KEY: !!supabaseKey,
+        SERVICE_ROLE_KEY: !!cfg.serviceKey,
+        ANON_KEY: !!(process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
         NODE_ENV: process.env.NODE_ENV
       });
     }
@@ -154,8 +158,8 @@ const getSupabaseConnection = (): SupabaseClient | null => {
   }
   
   try {
-    const client = createClient(supabaseUrl, supabaseKey);
-    console.log('✅ Supabase client created successfully');
+    const client = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } });
+    console.log(`✅ Supabase client created (${cfg.serviceKey ? 'service-role' : 'anon'})`);
     return client;
   } catch (error) {
     console.error('❌ Failed to initialize Supabase client:', error);
@@ -170,46 +174,30 @@ export class DatabaseClient {
   private useSQLite: boolean;
 
   constructor() {
-    // Determine which database to use - Force SQLite in development when configured
-    const isProduction = process.env.NODE_ENV === 'production';
-    const forceSupabase = process.env.FORCE_SUPABASE === 'true';
-    const forceSQLite = process.env.FORCE_SQLITE === 'true';
+    const cfg = envConfig();
 
-    this.useSQLite = (!isProduction && !forceSupabase) && (
-      forceSQLite ||
-      process.env.USE_SQLITE === 'true' ||
-      process.env.DISABLE_SUPABASE === 'true'
-    );
+    // Determine which database to use
+    this.useSQLite = cfg.useSQLite;
 
-    if (isProduction && !forceSupabase) {
-      // In production, always try Supabase first
-      console.log('🚀 Production environment detected - attempting Supabase connection');
+    if (cfg.isProd && cfg.useSupabase) {
+      console.log('🚀 Production environment detected - using Supabase');
       this.supabaseClient = getSupabaseConnection();
-
       if (!this.supabaseClient) {
-        throw new Error('❌ Production requires Supabase configuration. Please set SUPABASE_URL and SUPABASE_ANON_KEY environment variables.');
-      } else {
-        console.log('✅ Using Supabase database for production');
+        throw new Error('❌ Production requires Supabase configuration. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.');
       }
     } else {
-      // Development: Use SQLite when configured
       if (this.useSQLite) {
         try {
           this.sqliteDb = getSQLiteConnection();
           console.log('✅ Using SQLite database for local development');
         } catch (error) {
           console.error('❌ Failed to initialize SQLite:', error);
-          // In development, only try Supabase as fallback if not forcing SQLite
-          if (!forceSQLite) {
-            console.log('🔄 Attempting Supabase fallback in development...');
-            this.supabaseClient = getSupabaseConnection();
-            if (!this.supabaseClient) {
-              throw new Error('Database initialization failed: Both SQLite and Supabase unavailable');
-            }
-            this.useSQLite = false;
-          } else {
-            throw new Error('SQLite database initialization failed and SQLite is forced');
+          // Fallback to Supabase if available
+          this.supabaseClient = getSupabaseConnection();
+          if (!this.supabaseClient) {
+            throw new Error('Database initialization failed: Both SQLite and Supabase unavailable');
           }
+          this.useSQLite = false;
         }
       } else {
         this.supabaseClient = getSupabaseConnection();
@@ -223,7 +211,7 @@ export class DatabaseClient {
             throw new Error('Database initialization failed');
           }
         } else {
-          console.log('✅ Using Supabase database for development');
+          console.log('✅ Using Supabase database');
         }
       }
     }
@@ -280,24 +268,50 @@ export class DatabaseClient {
       }
     }
     
-    // Supabase fallback
     if (!this.supabaseClient) {
       return this.formatSQLiteResult(null, new Error('No database client available'));
     }
 
+    // Try camelCase first, then snake_case
     try {
-      // Use the correct column name: isUsed (not is_used)
-      const result = await this.supabaseClient
+      let result = await this.supabaseClient
         .from('access_codes')
         .select(`
           id, code, isUsed,
           community_pools (id, name, location, description)
         `)
-        .eq('code', code)
+        .ilike('code', code)
         .eq('isUsed', false)
-        .single();
+        .maybeSingle();
 
-      return result;
+      if ((result as any).error || !result.data) {
+        // Fallback to snake_case
+        result = await this.supabaseClient
+          .from('access_codes')
+          .select(`
+            id, code, is_used,
+            community_pools (id, name, location, description)
+          `)
+          .ilike('code', code)
+          .eq('is_used', false)
+          .maybeSingle();
+
+        if ((result as any).error || !result.data) return result as any;
+
+        // Normalize shape
+        const data = result.data as any;
+        return {
+          data: {
+            id: data.id,
+            code: data.code,
+            isUsed: data.is_used,
+            community_pools: data.community_pools,
+          },
+          error: null,
+        };
+      }
+
+      return result as any;
     } catch (error) {
       console.error('Supabase getAccessCode error:', error);
       return this.formatSQLiteResult(null, error as Error);
@@ -333,11 +347,31 @@ export class DatabaseClient {
     }
 
     try {
-      return await this.supabaseClient
+      // Try camelCase first
+      let result = await this.supabaseClient
         .from('users')
         .insert({ email, communityPoolId })
         .select('id, email, communityPoolId')
-        .single();
+        .maybeSingle();
+
+      if ((result as any).error || !result.data) {
+        // Fallback to snake_case
+        result = await this.supabaseClient
+          .from('users')
+          .insert({ email, community_pool_id: communityPoolId })
+          .select('id, email, community_pool_id')
+          .maybeSingle();
+
+        if ((result as any).error || !result.data) return result as any;
+
+        const data = result.data as any;
+        return {
+          data: { id: data.id, email: data.email, communityPoolId: data.community_pool_id },
+          error: null,
+        };
+      }
+
+      return result as any;
     } catch (error) {
       console.error('Supabase createUser error:', error);
       return this.formatSQLiteResult(null, error as Error);
@@ -364,11 +398,12 @@ export class DatabaseClient {
     }
 
     try {
+      // Only select id/email to avoid schema mismatch
       return await this.supabaseClient
         .from('users')
-        .select('id, email, communityPoolId')
+        .select('id, email')
         .eq('email', email)
-        .single();
+        .maybeSingle();
     } catch (error) {
       console.error('Supabase getUserByEmail error:', error);
       return this.formatSQLiteResult(null, error as Error);
@@ -430,11 +465,23 @@ export class DatabaseClient {
     }
 
     try {
-      return await this.supabaseClient
+      // Try camelCase first
+      let result = await this.supabaseClient
         .from('access_codes')
         .update({ isUsed: true, usedAt: new Date().toISOString() })
         .eq('id', codeId)
-        .eq('isUsed', false); // Only update if still unused
+        .eq('isUsed', false);
+
+      if ((result as any).error || (result as any).count === 0) {
+        // Fallback to snake_case
+        result = await this.supabaseClient
+          .from('access_codes')
+          .update({ is_used: true, used_at: new Date().toISOString() })
+          .eq('id', codeId)
+          .eq('is_used', false);
+      }
+
+      return result as any;
     } catch (error) {
       console.error('Supabase markAccessCodeAsUsed error:', error);
       return this.formatSQLiteResult(null, error as Error);
@@ -494,25 +541,48 @@ export class DatabaseClient {
     }
 
     try {
-      // For Supabase, use update with condition and return the updated row
-      const { data, error } = await this.supabaseClient
+      // Try camelCase first
+      let result = await this.supabaseClient
         .from('access_codes')
         .update({ isUsed: true, usedAt: new Date().toISOString() })
-        .eq('code', code)
+        .ilike('code', code)
         .eq('isUsed', false)
         .select(`
           id, code, isUsed,
           community_pools (id, name, location, description)
         `)
-        .single();
+        .maybeSingle();
 
-      if (error) {
-        return { data: null, error };
+      if ((result as any).error || !result.data) {
+        // Fallback to snake_case
+        result = await this.supabaseClient
+          .from('access_codes')
+          .update({ is_used: true, used_at: new Date().toISOString() })
+          .ilike('code', code)
+          .eq('is_used', false)
+          .select(`
+            id, code, is_used,
+            community_pools (id, name, location, description)
+          `)
+          .maybeSingle();
+
+        if ((result as any).error || !result.data) return result as any;
+
+        const data = result.data as any;
+        return {
+          data: {
+            id: data.id,
+            code: data.code,
+            isUsed: data.is_used,
+            community_pools: data.community_pools,
+          },
+          error: null,
+        };
       }
 
-      return { data, error: null };
+      return result as any;
     } catch (error) {
-      console.error('Supabase claimAccessCode error:', error);
+      console.error('Supabase claimAccessCode exception:', error);
       return this.formatSQLiteResult(null, error as Error);
     }
   }

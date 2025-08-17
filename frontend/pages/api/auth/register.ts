@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
-import { createHash, randomUUID } from 'crypto';
+import { randomUUID } from 'crypto';
 import { serialize as serializeCookie } from 'cookie';
 import { db, isDatabaseConfigured } from '@/lib/server/database';
 import { corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware } from '@/lib/server/middleware';
@@ -213,7 +213,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }
 
       // Create user in local database
-      const userId = config.useSQLite ? `local_${Date.now()}_${randomUUID().slice(0, 8)}` : `dev_${randomUUID()}`;
       const { data: newUser, error: createErr } = await db.createUser(email, claimedCode.community_pools.id);
 
       if (createErr || !newUser) {
