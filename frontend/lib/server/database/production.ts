@@ -381,14 +381,43 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
             age: insertData.age,
             gender: insertData.gender,
             city: insertData.city
-          }
+          },
+          insertDataKeys: Object.keys(insertData)
         });
 
-        result = await this.supabaseClient
-          .from('profiles')
-          .insert(insertData)
-          .select('*')
-          .single();
+        // Try insert operation with better error handling
+        try {
+          result = await this.supabaseClient
+            .from('profiles')
+            .insert(insertData)
+            .select('*')
+            .single();
+
+          console.log('✅ Insert operation completed:', {
+            success: !result.error,
+            hasData: !!result.data,
+            error: result.error?.message
+          });
+        } catch (insertError) {
+          console.error('❌ Insert operation threw exception:', insertError);
+
+          // If insert fails, try with explicit ID generation using crypto.randomUUID()
+          console.log('🔄 Retrying with explicit UUID generation...');
+          const explicitId = crypto.randomUUID();
+
+          const insertDataWithId = {
+            id: explicitId,
+            ...insertData
+          };
+
+          console.log('🔍 Retrying insert with explicit UUID:', { id: explicitId });
+
+          result = await this.supabaseClient
+            .from('profiles')
+            .insert(insertDataWithId)
+            .select('*')
+            .single();
+        }
       }
 
       const { data, error } = result;
