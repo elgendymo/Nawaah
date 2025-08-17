@@ -1,311 +1,310 @@
-import axios, { AxiosInstance } from 'axios';
-import { 
-  AuthResponse, 
-  Profile, 
-  ProfileStatus, 
-  Phase1FormData, 
+import axios, { AxiosError, AxiosInstance, AxiosRequestConfig } from 'axios';
+import {
+  AuthResponse,
+  Profile,
+  ProfileStatus,
+  Phase1FormData,
   Phase2FormData,
   Match,
   MatchDecision,
   CooldownStatus,
-  CommunityPool
+  CommunityPool,
 } from '@/types';
 
-// Simple API URL configuration for Vercel deployment
-const getApiBaseUrl = () => {
-  // For client-side requests, always use relative URLs when possible
-  if (typeof window !== 'undefined') {
-    // Browser environment - use relative URLs for same-origin requests
-    return '';
-  }
+const isBrowser = typeof window !== 'undefined';
 
-  // Server-side rendering environment
+/**
+ * Prefer relative URLs in the browser (same-origin).
+ * On the server (SSR), fall back to explicit envs:
+ * - NEXT_PUBLIC_API_BASE_URL (best)
+ * - VERCEL_URL / NEXT_PUBLIC_FRONTEND_URL (as absolute https://host)
+ * - localhost:3000 for dev
+ */
+function getApiBaseUrl(): string {
+  if (isBrowser) return ''; // relative
+
   const nodeEnv = process.env.NODE_ENV || 'development';
-  
-  // Production: Use Vercel URL
+  const explicit = process.env.NEXT_PUBLIC_API_BASE_URL;
+  if (explicit) return explicit.replace(/\/+$/, '');
+
   if (nodeEnv === 'production') {
-    return process.env.NEXT_PUBLIC_VERCEL_URL 
-      ? `https://${process.env.NEXT_PUBLIC_VERCEL_URL}` 
-      : process.env.NEXT_PUBLIC_FRONTEND_URL || 'https://nawaah.vercel.app';
+    const vercel = process.env.NEXT_PUBLIC_VERCEL_URL || process.env.VERCEL_URL;
+    if (vercel) return `https://${vercel.replace(/^https?:\/\//, '').replace(/\/+$/, '')}`;
+    const fe = process.env.NEXT_PUBLIC_FRONTEND_URL;
+    if (fe) return fe.replace(/\/+$/, '');
+    return 'https://nawaah.vercel.app';
   }
 
-  // Development: Use localhost
   return 'http://localhost:3000';
-};
+}
 
 const API_BASE_URL = getApiBaseUrl();
 
-class ApiClient {
+type Json = Record<string, unknown>;
+type RetryableConfig = AxiosRequestConfig & { _retry?: boolean };
+
+export class ApiClient {
   private client: AxiosInstance;
   private csrfToken: string | null = null;
-  private csrfFetchAttempts: number = 0;
-  private maxCSRFAttempts: number = 3;
+  private csrfAttempts = 0;
+  private readonly maxCSRFAttempts = 3;
+  private csrfPromise?: Promise<void>; // de-dupe CSRF fetches
+
+  private refreshPromise?: Promise<void>; // queue refresh requests
 
   constructor() {
     this.client = axios.create({
       baseURL: API_BASE_URL,
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      timeout: 10000,
-      withCredentials: true, // Enable cookies for authentication
+      headers: { 'Content-Type': 'application/json' },
+      timeout: 10_000,
+      withCredentials: true,
     });
 
-    // Add request logging for debugging
+    // Request logging (dev only)
     this.client.interceptors.request.use((config) => {
       if (process.env.NODE_ENV === 'development') {
-        console.log(`API Request: ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`);
+        // Use baseURL?url to keep output readable
+        const method = (config.method || 'get').toUpperCase();
+        const base = (config.baseURL || '') + (config.url || '');
+        // eslint-disable-next-line no-console
+        console.log(`→ ${method} ${base}`);
       }
       return config;
     });
 
-    // Add response/error logging for debugging
-    this.client.interceptors.response.use(
-      (response) => {
-        if (process.env.NODE_ENV === 'development') {
-          console.log(`API Response: ${response.status} ${response.config.method?.toUpperCase()} ${response.config.url}`);
-        }
-        return response;
-      },
-      (error) => {
-        if (process.env.NODE_ENV === 'development') {
-          console.error(`API Error: ${error.message}`, {
-            url: error.config?.url,
-            method: error.config?.method,
-            status: error.response?.status,
-            baseURL: error.config?.baseURL,
-          });
-        }
-        return Promise.reject(error);
-      }
-    );
-
-    // Add CSRF token to requests
+    // Add CSRF token when needed
     this.client.interceptors.request.use(async (config) => {
-      // Skip CSRF for GET requests, auth check endpoint, and health endpoint
-      const skipCSRFUrls = ['/api/auth/check', '/api/health', '/api/csrf-token'];
-      const shouldSkipCSRF = config.method?.toUpperCase() === 'GET' || 
-                            skipCSRFUrls.some(url => config.url?.includes(url));
+      const cfg = config;
+      const method = (cfg.method || 'get').toUpperCase();
+      const skipUrls = ['/api/auth/check', '/api/health', '/api/csrf-token'];
+      const url = cfg.url || '';
 
-      if (!shouldSkipCSRF) {
-        try {
-          // Only try to fetch CSRF token once per request
-          if (!this.csrfToken) {
-            await this.fetchCSRFToken();
-          }
-          
-          if (this.csrfToken) {
-            config.headers['X-CSRF-Token'] = this.csrfToken;
-          } else {
-            // If we can't get a CSRF token, proceed without it but log in development
-            if (process.env.NODE_ENV === 'development') {
-              console.warn(`Proceeding without CSRF token for ${config.url} - this may cause issues with state-changing operations`);
-            }
-          }
-        } catch (error) {
-          // Don't block the request if CSRF token fetch fails
-          if (process.env.NODE_ENV === 'development') {
-            console.warn(`CSRF token fetch failed for ${config.url}, proceeding without token`);
-          }
+      const shouldSkip =
+          method === 'GET' || skipUrls.some((u) => url.includes(u));
+
+      if (!shouldSkip) {
+        if (!this.csrfToken) {
+          await this.fetchCSRFTokenDeduped();
+        }
+        if (this.csrfToken) {
+          // ensure headers object
+          cfg.headers = cfg.headers ?? {};
+          (cfg.headers as Record<string, string>)['X-CSRF-Token'] = this.csrfToken;
+        } else if (process.env.NODE_ENV === 'development') {
+          // eslint-disable-next-line no-console
+          console.warn(`Proceeding without CSRF for ${url}`);
         }
       }
-      return config;
+      return cfg;
     });
 
-    // Handle auth errors with automatic token refresh
+    // Single response interceptor: dev logging + 401 handling + retry
     this.client.interceptors.response.use(
-      (response) => response,
-      async (error) => {
-        const originalRequest = error.config;
-        
-        if (error.response?.status === 401 && !originalRequest._retry) {
-          originalRequest._retry = true;
-          
-          try {
-            // Attempt to refresh token
-            await this.refreshToken();
-            // Retry the original request
-            return this.client(originalRequest);
-          } catch (refreshError) {
-            // Refresh failed, redirect to login
-            if (typeof window !== 'undefined') {
-              window.location.href = '/';
+        (response) => {
+          if (process.env.NODE_ENV === 'development') {
+            const method = (response.config.method || 'get').toUpperCase();
+            // eslint-disable-next-line no-console
+            console.log(`← ${response.status} ${method} ${response.config.url}`);
+          }
+          return response;
+        },
+        async (error: AxiosError) => {
+          const cfg = (error.config || {}) as RetryableConfig;
+
+          if (process.env.NODE_ENV === 'development') {
+            // eslint-disable-next-line no-console
+            console.error('API Error:', {
+              message: error.message,
+              url: cfg.url,
+              method: cfg.method,
+              status: error.response?.status,
+              baseURL: cfg.baseURL,
+            });
+          }
+
+          // Handle 401 with refresh queue (prevents stampede)
+          if (error.response?.status === 401 && !cfg._retry) {
+            cfg._retry = true;
+
+            try {
+              await this.queueRefresh();
+              return this.client(cfg);
+            } catch {
+              if (isBrowser) {
+                window.location.href = '/';
+              }
             }
           }
+
+          return Promise.reject(error);
         }
-        return Promise.reject(error);
-      }
     );
   }
 
-  // Fetch CSRF token from server
+  // ===== Internal helpers =====
+
+  private async fetchCSRFTokenDeduped(): Promise<void> {
+    if (this.csrfToken) return;
+
+    if (!this.csrfPromise) {
+      this.csrfPromise = this.fetchCSRFToken().finally(() => {
+        this.csrfPromise = undefined;
+      });
+    }
+    return this.csrfPromise;
+  }
+
   private async fetchCSRFToken(): Promise<void> {
-    // Prevent infinite retry attempts
-    if (this.csrfFetchAttempts >= this.maxCSRFAttempts) {
+    if (this.csrfAttempts >= this.maxCSRFAttempts) {
       if (process.env.NODE_ENV === 'development') {
-        console.warn(`Max CSRF fetch attempts (${this.maxCSRFAttempts}) reached, disabling CSRF for this session`);
+        // eslint-disable-next-line no-console
+        console.warn(`Max CSRF attempts (${this.maxCSRFAttempts}) reached`);
       }
       this.csrfToken = null;
       return;
     }
 
-    this.csrfFetchAttempts++;
+    this.csrfAttempts += 1;
 
     try {
-      // Create a temporary axios instance to avoid circular dependency with interceptors
-      const tempClient = axios.create({
+      const temp = axios.create({
         baseURL: API_BASE_URL,
         withCredentials: true,
-        timeout: 10000, // Increased timeout
-        headers: {
-          'Accept': 'application/json',
-          'Content-Type': 'application/json',
-        }
+        timeout: 10_000,
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       });
-      
-      const response = await tempClient.get('/api/csrf-token');
-      
-      if (response.data && typeof response.data.csrfToken === 'string') {
-        this.csrfToken = response.data.csrfToken;
-        this.csrfFetchAttempts = 0; // Reset attempts on success
+
+      const res = await temp.get('/api/csrf-token');
+      const token = (res.data as Json)?.csrfToken;
+      if (typeof token === 'string' && token.length > 0) {
+        this.csrfToken = token;
+        this.csrfAttempts = 0;
         if (process.env.NODE_ENV === 'development') {
-          console.log('CSRF token fetched successfully');
+          // eslint-disable-next-line no-console
+          console.log('CSRF token fetched');
         }
-      } else {
-        throw new Error('Invalid CSRF token response format');
+        return;
       }
-    } catch (error) {
-      // Enhanced error logging for debugging
       if (process.env.NODE_ENV === 'development') {
-        if (error instanceof Error) {
-          console.warn(`CSRF token fetch attempt ${this.csrfFetchAttempts}/${this.maxCSRFAttempts} failed:`, {
-            message: error.message,
-            name: error.name,
-          });
-        } else {
-          console.warn(`CSRF token fetch attempt ${this.csrfFetchAttempts}/${this.maxCSRFAttempts} failed: Unknown error type`);
-        }
+        console.warn('Invalid CSRF response format');
       }
-      
-      // Set token to null but don't break the application
+    } catch (e) {
+      if (process.env.NODE_ENV === 'development') {
+        // eslint-disable-next-line no-console
+        console.warn(
+            `CSRF fetch attempt ${this.csrfAttempts}/${this.maxCSRFAttempts} failed:`,
+            e instanceof Error ? e.message : 'Unknown error'
+        );
+      }
       this.csrfToken = null;
     }
   }
 
-  // Auth methods - simple and direct
-  async verifyAccessCode(accessCode: string) {
-    const response = await this.client.post('/api/auth/verify-code', { accessCode });
-    return response.data;
+  private async queueRefresh(): Promise<void> {
+    if (!this.refreshPromise) {
+      this.refreshPromise = this.refreshToken().finally(() => {
+        this.refreshPromise = undefined;
+      });
+    }
+    return this.refreshPromise;
+  }
+
+  private async refreshToken(): Promise<void> {
+    const temp = axios.create({
+      baseURL: API_BASE_URL,
+      withCredentials: true,
+      timeout: 5_000,
+    });
+
+    const res = await temp.post('/api/auth/refresh', {});
+    if (!(res.data && (res.data as Json).success)) {
+      throw new Error('Token refresh failed');
+    }
+  }
+
+  // ===== Auth =====
+
+  async verifyAccessCode(accessCode: string): Promise<Json> {
+    const { data } = await this.client.post('/api/auth/verify-code', { accessCode });
+    return data as Json;
   }
 
   async register(accessCode: string, email: string): Promise<AuthResponse> {
-    const response = await this.client.post('/api/auth/register', { accessCode, email });
-    // Token is now set as httpOnly cookie by the server
-    return response.data;
+    const { data } = await this.client.post('/api/auth/register', { accessCode, email });
+    return data as AuthResponse;
   }
 
   async login(email: string): Promise<AuthResponse> {
-    const response = await this.client.post('/api/auth/login', { email });
-    // Token is now set as httpOnly cookie by the server
-    return response.data;
+    const { data } = await this.client.post('/api/auth/login', { email });
+    return data as AuthResponse;
   }
 
-  // Profile methods
-  async getProfile(): Promise<Profile | null> {
-    const response = await this.client.get('/api/profile');
-    return response.data.profile;
-  }
-
-  async getProfileStatus(): Promise<ProfileStatus> {
-    const response = await this.client.get('/api/profile/status');
-    return response.data;
-  }
-
-  async savePhase1Profile(data: Phase1FormData): Promise<Profile> {
-    const response = await this.client.post('/api/profile/phase1', data);
-    return response.data.profile;
-  }
-
-  async savePhase2Profile(data: Phase2FormData): Promise<Profile> {
-    const response = await this.client.post('/api/profile/phase2', data);
-    return response.data.profile;
-  }
-
-  // Match methods
-  async getMatches(): Promise<Match[]> {
-    const response = await this.client.get('/matches');
-    return response.data.matches;
-  }
-
-  async makeMatchDecision(matchId: string, decision: MatchDecision) {
-    const response = await this.client.post(`/matches/${matchId}/decision`, decision);
-    return response.data;
-  }
-
-  async getMatchHistory() {
-    const response = await this.client.get('/matches/history');
-    return response.data.history;
-  }
-
-  async getCooldownStatus(): Promise<CooldownStatus> {
-    const response = await this.client.get('/matches/cooldown');
-    return response.data;
-  }
-
-  // Community methods
-  async getCommunityPool(): Promise<CommunityPool> {
-    const response = await this.client.get('/api/community/my-pool');
-    return response.data.pool;
-  }
-
-  // Authentication state management via server-side session
   async isAuthenticated(): Promise<boolean> {
     try {
-      // Use dedicated auth check endpoint that doesn't cause side effects
-      const response = await this.client.get('/api/auth/check');
-      return response.data.authenticated === true;
-    } catch (error) {
+      const { data } = await this.client.get('/api/auth/check');
+      return Boolean((data as Json).authenticated);
+    } catch {
       return false;
     }
   }
 
-  // Refresh authentication token
-  private async refreshToken(): Promise<void> {
+  async logout(): Promise<void> {
     try {
-      // Create a temporary axios instance to avoid circular dependency with interceptors
-      const tempClient = axios.create({
-        baseURL: API_BASE_URL,
-        withCredentials: true,
-        timeout: 5000,
-      });
-      
-      const response = await tempClient.post('/api/auth/refresh', {});
-      
-      if (response.data && response.data.success) {
-        // Token is refreshed via httpOnly cookie, no need to store anything
-        return;
-      } else {
-        throw new Error('Token refresh failed');
+      await this.client.post('/api/auth/logout');
+    } finally {
+      if (isBrowser) {
+        window.location.href = '/';
       }
-    } catch (error) {
-      // Log error without exposing sensitive information
-      if (process.env.NODE_ENV === 'development') {
-        console.error('Token refresh failed:', error instanceof Error ? error.message : 'Unknown error');
-      }
-      throw error; // Re-throw for retry logic
     }
   }
 
-  async logout() {
-    try {
-      // Call logout endpoint to clear server-side cookie
-      await this.client.post('/api/auth/logout');
-    } catch (error) {
-      // Even if logout fails, redirect to clear any client state
-    }
-    if (typeof window !== 'undefined') {
-      window.location.href = '/';
-    }
+  // ===== Profile =====
+
+  async getProfile(): Promise<Profile | null> {
+    const { data } = await this.client.get('/api/profile');
+    return (data as { profile: Profile | null }).profile;
+  }
+
+  async getProfileStatus(): Promise<ProfileStatus> {
+    const { data } = await this.client.get('/api/profile/status');
+    return data as ProfileStatus;
+  }
+
+  async savePhase1Profile(payload: Phase1FormData): Promise<Profile> {
+    const { data } = await this.client.post('/api/profile/phase1', payload);
+    return (data as { profile: Profile }).profile;
+  }
+
+  async savePhase2Profile(payload: Phase2FormData): Promise<Profile> {
+    const { data } = await this.client.post('/api/profile/phase2', payload);
+    return (data as { profile: Profile }).profile;
+  }
+
+  // ===== Matches =====
+  async getMatches(): Promise<Match[]> {
+    const { data } = await this.client.get('/api/matches');
+    return (data as { matches: Match[] }).matches;
+  }
+
+  async makeMatchDecision(matchId: string, decision: MatchDecision): Promise<Json> {
+    const { data } = await this.client.post(`/api/matches/${matchId}/decision`, decision);
+    return data as Json;
+  }
+
+  async getMatchHistory(): Promise<Match[]> {
+    const { data } = await this.client.get('/api/matches/history');
+    return (data as { history: Match[] }).history;
+  }
+
+  async getCooldownStatus(): Promise<CooldownStatus> {
+    const { data } = await this.client.get('/api/matches/cooldown');
+    return data as CooldownStatus;
+  }
+
+  // ===== Community =====
+  async getCommunityPool(): Promise<CommunityPool> {
+    const { data } = await this.client.get('/api/community/my-pool');
+    return (data as { pool: CommunityPool }).pool;
   }
 }
 
