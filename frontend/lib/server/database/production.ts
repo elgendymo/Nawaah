@@ -297,8 +297,15 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
   async upsertProfilePhase1(userId: string | number, payload: any): Promise<DatabaseResult<any>> {
     try {
       const now = new Date().toISOString();
-      const insertPayload = {
-        userId: userId,
+
+      // First, try to find existing profile
+      const { data: existingProfile } = await this.supabaseClient
+        .from('profiles')
+        .select('id')
+        .eq('userId', userId)
+        .maybeSingle();
+
+      const profileData = {
         firstName: payload.firstName ?? null,
         lastName: payload.lastName ?? null,
         age: payload.age ?? null,
@@ -312,15 +319,42 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         smokingView: payload.smokingView ?? null,
         hasChildren: payload.hasChildren ?? null,
         wantsChildren: payload.wantsChildren ?? null,
-        createdAt: now,
         updatedAt: now,
       };
 
-      const { data, error } = await this.supabaseClient
-        .from('profiles')
-        .upsert(insertPayload, { onConflict: 'userId' })
-        .select('*')
-        .maybeSingle();
+      let result;
+
+      if (existingProfile) {
+        // Update existing profile
+        result = await this.supabaseClient
+          .from('profiles')
+          .update(profileData)
+          .eq('userId', userId)
+          .select('*')
+          .single();
+      } else {
+        // Insert new profile (let Supabase generate the UUID for id)
+        const insertData = {
+          userId: userId,
+          ...profileData,
+          createdAt: now,
+          // Set default rankings for new profiles
+          deenRank: 1,
+          familyRank: 2,
+          careerRank: 3,
+          financialStabilityRank: 4,
+          lifestyleRank: 5,
+          isComplete: false
+        };
+
+        result = await this.supabaseClient
+          .from('profiles')
+          .insert(insertData)
+          .select('*')
+          .single();
+      }
+
+      const { data, error } = result;
 
       if (error) return { data: null, error: { message: error.message } };
       return { data: data ? this.mapProfileRow(data) : null, error: null };
