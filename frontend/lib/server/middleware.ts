@@ -113,7 +113,7 @@ const requestCounts = new Map<string, { count: number; resetTime: number }>();
 export const rateLimitMiddleware = (
     req: NextApiRequest,
     res: NextApiResponse,
-    options: { windowMs: number; max: number; key: string }
+    options: { windowMs: number; max: number }
 ) => {
   const clientId = req.headers['x-forwarded-for'] || req.connection.remoteAddress || 'unknown';
   const key = `${clientId}-${req.url}`;

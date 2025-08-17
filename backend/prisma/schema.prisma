@@ -18,12 +18,16 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // Profile data
-  profile Profile?
-
   // Community Pool relationship
   communityPoolId String?
   communityPool   CommunityPool? @relation(fields: [communityPoolId], references: [id])
+
+  // Access code relationship
+  accessCodeId String?
+  accessCode   AccessCode? @relation(fields: [accessCodeId], references: [id])
+
+  // Profile data
+  profile Profile?
 
   // Matches where this user is the seeker
   matchesAsSeeker Match[] @relation("SeekerMatches")
@@ -33,10 +37,6 @@ model User {
 
   // Match decisions made by this user
   matchDecisions MatchDecision[]
-
-  // Access codes used by this user
-  accessCodeUsed AccessCode? @relation(fields: [accessCodeId], references: [id])
-  accessCodeId   String?
 
   @@map("users")
 }
@@ -55,24 +55,24 @@ model Profile {
   bio       String?
 
   // Phase 1: Core Filtering (CSP) answers
-  willingToRelocate    String // RelocatePreference enum values: YES, NO, WITHIN_CITY, WITHIN_COUNTRY
-  prayerFrequency      String // PrayerFrequency enum values: FIVE_TIMES_DAILY, REGULARLY, SOMETIMES, RARELY
-  hijabView            String // HijabView enum values: OBLIGATORY, RECOMMENDED, PERSONAL_CHOICE, UNIMPORTANT
-  educationLevel       String // EducationLevel enum values: HIGH_SCHOOL, BACHELORS, MASTERS, PHD, VOCATIONAL, OTHER
-  smokingView          String // SmokingView enum values: NEVER, SOCIALLY, REGULARLY, NO_PREFERENCE
-  hasChildren          Boolean
-  wantsChildren        Boolean
+  willingToRelocate String // RelocatePreference enum values: YES, NO, WITHIN_CITY, WITHIN_COUNTRY
+  prayerFrequency   String // PrayerFrequency enum values: FIVE_TIMES_DAILY, REGULARLY, SOMETIMES, RARELY
+  hijabView         String // HijabView enum values: OBLIGATORY, RECOMMENDED, PERSONAL_CHOICE, UNIMPORTANT
+  educationLevel    String // EducationLevel enum values: HIGH_SCHOOL, BACHELORS, MASTERS, PHD, VOCATIONAL, OTHER
+  smokingView       String // SmokingView enum values: NEVER, SOCIALLY, REGULARLY, NO_PREFERENCE
+  hasChildren       Boolean
+  wantsChildren     Boolean
 
   // Phase 2: Value rankings (MCDM)
-  deenRank             Int // 1-5 ranking
-  familyRank           Int
-  careerRank           Int
+  deenRank               Int // 1-5 ranking
+  familyRank             Int
+  careerRank             Int
   financialStabilityRank Int
-  lifestyleRank        Int
+  lifestyleRank          Int
 
   // Profile completion status
-  isComplete   Boolean  @default(false)
-  completedAt  DateTime?
+  isComplete  Boolean   @default(false)
+  completedAt DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -81,7 +81,7 @@ model Profile {
 }
 
 model CommunityPool {
-  id          String @id @default(uuid())
+  id          String  @id @default(uuid())
   name        String
   description String?
   location    String
@@ -107,8 +107,8 @@ model CommunityPool {
 }
 
 model Match {
-  id       String      @id @default(uuid())
-  status   String @default("PENDING_REVIEW") // MatchStatus enum values: PENDING_REVIEW, INTEREST_SHOWN, MUTUAL_INTEREST, DECLINED, EXPIRED
+  id     String @id @default(uuid())
+  status String @default("PENDING_REVIEW") // MatchStatus enum values: PENDING_REVIEW, INTEREST_SHOWN, MUTUAL_INTEREST, DECLINED, EXPIRED
 
   // The female seeker receiving matches
   seekerId String
@@ -156,14 +156,18 @@ model MatchDecision {
 }
 
 model AccessCode {
-  id           String @id @default(uuid())
-  code         String @unique
-  isUsed       Boolean @default(false)
-  usedBy       User[]
+  id     String  @id @default(uuid())
+  code   String  @unique
+  isUsed Boolean @default(false)
+
+  // Users who have used this access code
+  users User[]
+
+  // Community pool this code belongs to
   communityPoolId String?
   communityPool   CommunityPool? @relation(fields: [communityPoolId], references: [id])
 
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
   usedAt    DateTime?
 
   @@map("access_codes")

@@ -296,7 +296,7 @@ export class DatabaseClient {
   }
 
   // User operations
-  async createUser(email: string, communityPoolId: number): Promise<DatabaseResult<any>> {
+  async createUser(email: string, communityPoolId: number | string): Promise<DatabaseResult<any>> {
     if (this.useSQLite && this.sqliteDb) {
       try {
         const stmt = this.sqliteDb.prepare(`
