@@ -2,6 +2,7 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { BaseDatabaseClient } from './base';
 import { DatabaseResult } from './types';
 import { envConfig } from '../envConfig';
+import { randomUUID } from 'crypto';
 
 export class ProductionDatabaseClient extends BaseDatabaseClient {
   private supabaseClient: SupabaseClient;
@@ -360,7 +361,11 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
           .single();
       } else {
         // Insert new profile with all required fields
+        // Always generate explicit UUID to avoid Supabase auto-generation issues
+        const explicitId = randomUUID();
+
         const insertData = {
+          id: explicitId, // Always provide explicit UUID
           userId: userId,
           ...processedPayload,
           createdAt: now,
@@ -373,7 +378,8 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
           isComplete: false
         };
 
-        console.log('🔍 Inserting profile data:', {
+        console.log('🔍 Inserting profile data with explicit UUID:', {
+          id: explicitId,
           userId,
           requiredFields: {
             firstName: insertData.firstName,
@@ -385,39 +391,18 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
           insertDataKeys: Object.keys(insertData)
         });
 
-        // Try insert operation with better error handling
-        try {
-          result = await this.supabaseClient
-            .from('profiles')
-            .insert(insertData)
-            .select('*')
-            .single();
+        result = await this.supabaseClient
+          .from('profiles')
+          .insert(insertData)
+          .select('*')
+          .single();
 
-          console.log('✅ Insert operation completed:', {
-            success: !result.error,
-            hasData: !!result.data,
-            error: result.error?.message
-          });
-        } catch (insertError) {
-          console.error('❌ Insert operation threw exception:', insertError);
-
-          // If insert fails, try with explicit ID generation using crypto.randomUUID()
-          console.log('🔄 Retrying with explicit UUID generation...');
-          const explicitId = crypto.randomUUID();
-
-          const insertDataWithId = {
-            id: explicitId,
-            ...insertData
-          };
-
-          console.log('🔍 Retrying insert with explicit UUID:', { id: explicitId });
-
-          result = await this.supabaseClient
-            .from('profiles')
-            .insert(insertDataWithId)
-            .select('*')
-            .single();
-        }
+        console.log('✅ Insert operation completed:', {
+          success: !result.error,
+          hasData: !!result.data,
+          error: result.error?.message,
+          providedId: explicitId
+        });
       }
 
       const { data, error } = result;
