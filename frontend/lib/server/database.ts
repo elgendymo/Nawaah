@@ -302,8 +302,38 @@ export class DatabaseClient {
         .eq('isUsed', false)
         .maybeSingle();
 
-      if ((result as any).error || !result.data) {
-        // Fallback to snake_case
+      if ((result as any).error) {
+        // If isUsed column doesn't exist, try is_used
+        if ((result as any).error.message?.includes('column') && (result as any).error.message?.includes('isUsed')) {
+          result = await this.supabaseClient
+            .from('access_codes')
+            .select(`
+              id, code, is_used,
+              community_pools (id, name, location, description)
+            `)
+            .ilike('code', code)
+            .eq('is_used', false)
+            .maybeSingle();
+
+          if ((result as any).error || !result.data) return result as any;
+
+          // Normalize shape
+          const data = result.data as any;
+          return {
+            data: {
+              id: data.id,
+              code: data.code,
+              isUsed: data.is_used,
+              community_pools: data.community_pools,
+            },
+            error: null,
+          };
+        }
+        return result as any;
+      }
+
+      if (!result.data) {
+        // No error but no data - try snake_case as fallback
         result = await this.supabaseClient
           .from('access_codes')
           .select(`
@@ -372,8 +402,28 @@ export class DatabaseClient {
         .select('id, email, communityPoolId')
         .maybeSingle();
 
-      if ((result as any).error || !result.data) {
-        // Fallback to snake_case
+      if ((result as any).error) {
+        // If error mentions column not existing, try snake_case
+        if ((result as any).error.message?.includes('column') && (result as any).error.message?.includes('communityPoolId')) {
+          result = await this.supabaseClient
+            .from('users')
+            .insert({ email, community_pool_id: communityPoolId })
+            .select('id, email, community_pool_id')
+            .maybeSingle();
+
+          if ((result as any).error || !result.data) return result as any;
+
+          const data = result.data as any;
+          return {
+            data: { id: data.id, email: data.email, communityPoolId: data.community_pool_id },
+            error: null,
+          };
+        }
+        return result as any;
+      }
+
+      if (!result.data) {
+        // No error but no data - try snake_case as fallback
         result = await this.supabaseClient
           .from('users')
           .insert({ email, community_pool_id: communityPoolId })
@@ -490,13 +540,16 @@ export class DatabaseClient {
         .eq('id', codeId)
         .eq('isUsed', false);
 
-      if ((result as any).error || (result as any).count === 0) {
-        // Fallback to snake_case
-        result = await this.supabaseClient
-          .from('access_codes')
-          .update({ is_used: true, used_at: new Date().toISOString() })
-          .eq('id', codeId)
-          .eq('is_used', false);
+      if ((result as any).error) {
+        // If error mentions column not existing, try snake_case
+        if ((result as any).error.message?.includes('column') && 
+            ((result as any).error.message?.includes('isUsed') || (result as any).error.message?.includes('usedAt'))) {
+          result = await this.supabaseClient
+            .from('access_codes')
+            .update({ is_used: true, used_at: new Date().toISOString() })
+            .eq('id', codeId)
+            .eq('is_used', false);
+        }
       }
 
       return result as any;
@@ -571,8 +624,39 @@ export class DatabaseClient {
         `)
         .maybeSingle();
 
-      if ((result as any).error || !result.data) {
-        // Fallback to snake_case
+      if ((result as any).error) {
+        // If error mentions column not existing, try snake_case
+        if ((result as any).error.message?.includes('column') && 
+            ((result as any).error.message?.includes('isUsed') || (result as any).error.message?.includes('usedAt'))) {
+          result = await this.supabaseClient
+            .from('access_codes')
+            .update({ is_used: true, used_at: new Date().toISOString() })
+            .ilike('code', code)
+            .eq('is_used', false)
+            .select(`
+              id, code, is_used,
+              community_pools (id, name, location, description)
+            `)
+            .maybeSingle();
+
+          if ((result as any).error || !result.data) return result as any;
+
+          const data = result.data as any;
+          return {
+            data: {
+              id: data.id,
+              code: data.code,
+              isUsed: data.is_used,
+              community_pools: data.community_pools,
+            },
+            error: null,
+          };
+        }
+        return result as any;
+      }
+
+      if (!result.data) {
+        // No error but no data - try snake_case as fallback
         result = await this.supabaseClient
           .from('access_codes')
           .update({ is_used: true, used_at: new Date().toISOString() })
