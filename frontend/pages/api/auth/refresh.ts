@@ -22,10 +22,28 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
+  // Helper to clear auth cookies (match prod cookie attributes)
+  const clearAuthCookies = () => {
+    const isProd = process.env.NODE_ENV === 'production';
+    const common = {
+      httpOnly: true,
+      secure: isProd,
+      sameSite: (isProd ? 'none' : 'lax') as 'lax' | 'strict' | 'none',
+      path: '/',
+      maxAge: 0,
+    };
+    res.setHeader('Set-Cookie', [
+      serializeCookie('auth_token', '', common),
+      serializeCookie('refresh_token', '', common),
+    ]);
+  };
+
   try {
     const refreshToken = req.cookies.refresh_token;
 
     if (!refreshToken) {
+      // No refresh token -> clear any stale cookies and return 401
+      clearAuthCookies();
       return res.status(401).json({ error: 'Refresh token required' });
     }
 
@@ -46,6 +64,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     };
 
     if (decoded.type !== 'refresh') {
+      clearAuthCookies();
       return res.status(401).json({ error: 'Invalid token type' });
     }
 
@@ -57,17 +76,48 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       });
     }
 
-    // Verify user still exists
+    // Verify user still exists in DB, or fall back to Supabase Auth in Supabase mode
+    let userIdForToken = decoded.userId;
+    let emailForToken: string | undefined;
+
     const { data: user, error } = await db.getUserById(decoded.userId);
 
     if (error || !user) {
-      secureLog.warn('Token refresh failed - user not found');
-      return res.status(401).json({ error: 'User not found' });
+      if (cfg.useSupabase && cfg.serviceKey && cfg.supabaseUrl) {
+        try {
+          const { createClient } = await import('@supabase/supabase-js');
+          const supabaseAdmin = createClient(cfg.supabaseUrl, cfg.serviceKey);
+          const { data: authUser, error: authErr } = await supabaseAdmin.auth.admin.getUserById(decoded.userId);
+          if (authErr || !authUser?.user) {
+            secureLog.warn('Token refresh failed - user not found', { userId: decoded.userId });
+            clearAuthCookies();
+            return res.status(401).json({ error: 'User not found' });
+          }
+          emailForToken = authUser.user.email || undefined;
+          // Best effort: create/link DB user, but do not fail if it errors (table may not exist)
+          const poolId = (authUser.user.user_metadata as any)?.communityPoolId ?? 1;
+          const link = await db.createUserWithId(decoded.userId, authUser.user.email || '', poolId);
+          if (link.error) {
+            secureLog.warn('refresh.link_db_user_failed', { userId: decoded.userId, err: link.error });
+          }
+        } catch (e) {
+          secureLog.warn('refresh.supabase_lookup_failed', { userId: decoded.userId, err: (e as any)?.message });
+          // On lookup failure, fail closed and clear cookies to avoid loops
+          clearAuthCookies();
+          return res.status(401).json({ error: 'User not found' });
+        }
+      } else {
+        secureLog.warn('Token refresh failed - user not found', { userId: decoded.userId });
+        clearAuthCookies();
+        return res.status(401).json({ error: 'User not found' });
+      }
+    } else {
+      emailForToken = (user as any).email;
     }
 
     // Generate new access token
     const newAccessToken = jwt.sign(
-      { userId: user.id, type: 'access' },
+      { userId: userIdForToken, type: 'access' },
       jwtSecret,
       { expiresIn: '1h' }
     );
@@ -95,6 +145,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   } catch (error) {
     secureLog.error('Error in token refresh:', error);
+    // On any verification error, clear cookies to prevent refresh loops
+    try { clearAuthCookies(); } catch {}
     return res.status(401).json({ error: 'Invalid or expired refresh token' });
   }
 }

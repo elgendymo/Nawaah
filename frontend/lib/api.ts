@@ -52,6 +52,7 @@ export class ApiClient {
   private csrfPromise?: Promise<void>; // de-dupe CSRF fetches
 
   private refreshPromise?: Promise<void>; // queue refresh requests
+  private refreshDisabled = false; // stop trying after a hard failure
 
   constructor() {
     this.client = axios.create({
@@ -125,12 +126,22 @@ export class ApiClient {
 
           // Handle 401 with refresh queue (prevents stampede)
           if (error.response?.status === 401 && !cfg._retry) {
+            // If we already know refresh is impossible, bail fast
+            if (this.refreshDisabled) {
+              if (isBrowser) {
+                window.location.href = '/';
+              }
+              return Promise.reject(error);
+            }
+
             cfg._retry = true;
 
             try {
               await this.queueRefresh();
               return this.client(cfg);
             } catch {
+              // Mark refresh disabled to avoid further attempts in this session
+              this.refreshDisabled = true;
               if (isBrowser) {
                 window.location.href = '/';
               }
@@ -202,6 +213,9 @@ export class ApiClient {
   }
 
   private async queueRefresh(): Promise<void> {
+    if (this.refreshDisabled) {
+      return Promise.reject(new Error('Refresh disabled'));
+    }
     if (!this.refreshPromise) {
       this.refreshPromise = this.refreshToken().finally(() => {
         this.refreshPromise = undefined;
@@ -217,9 +231,15 @@ export class ApiClient {
       timeout: 5_000,
     });
 
-    const res = await temp.post('/api/auth/refresh', {});
-    if (!(res.data && (res.data as Json).success)) {
-      throw new Error('Token refresh failed');
+    try {
+      const res = await temp.post('/api/auth/refresh', {});
+      if (!(res.data && (res.data as Json).success)) {
+        throw new Error('Token refresh failed');
+      }
+    } catch (e) {
+      // Ensure we stop further attempts in this session
+      this.refreshDisabled = true;
+      throw e;
     }
   }
 
@@ -312,3 +332,4 @@ export class ApiClient {
 }
 
 export const apiClient = new ApiClient();
+
