@@ -1,8 +1,10 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import jwt from 'jsonwebtoken';
+import { serialize as serializeCookie } from 'cookie';
 import { db, isDatabaseConfigured } from '@/lib/server/database';
 import { corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware } from '@/lib/server/middleware';
 import { secureLog } from '@/lib/server/sanitizeLog';
+import { envConfig } from '@/lib/server/envConfig';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   // Apply security middleware
@@ -27,10 +29,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(401).json({ error: 'Refresh token required' });
     }
 
-    // Check if JWT_SECRET is available
-    const jwtSecret = process.env.JWT_SECRET;
+    // Resolve JWT secret
+    const cfg = envConfig();
+    const jwtSecret = cfg.jwtSecret;
     if (!jwtSecret) {
-      console.error('JWT_SECRET environment variable is not set');
+      console.error('JWT secret not configured');
       return res.status(500).json({ error: 'Server configuration error' });
     }
 
@@ -69,19 +72,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       { expiresIn: '1h' }
     );
 
-    // Set new access token cookie
+    // Set new access token cookie using cookie serializer
+    const isProd = process.env.NODE_ENV === 'production';
     const cookieOptions = {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict' as const,
+      secure: isProd,
+      sameSite: (isProd ? 'none' : 'lax') as 'lax' | 'strict' | 'none',
       path: '/',
-      maxAge: 3600 // 1 hour
+      maxAge: 60 * 60 // 1 hour
     };
 
     res.setHeader('Set-Cookie', 
-      `auth_token=${newAccessToken}; ${Object.entries(cookieOptions)
-        .map(([k, v]) => k === 'maxAge' ? `Max-Age=${v}` : `${k}=${v}`)
-        .join('; ')}`
+      serializeCookie('auth_token', newAccessToken, cookieOptions)
     );
 
     secureLog.info('Token refreshed successfully');

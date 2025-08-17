@@ -43,6 +43,27 @@ export const authMiddleware = async (
     // Lookup user via database client (uses service key in prod)
     const { data: user, error } = await db.getUserById(decoded.userId);
     if (error || !user) {
+      // Self-heal in Supabase mode: create DB user if missing
+      if (cfg.useSupabase && cfg.serviceKey && cfg.supabaseUrl) {
+        try {
+          const { createClient } = await import('@supabase/supabase-js');
+          const supabaseAdmin = createClient(cfg.supabaseUrl, cfg.serviceKey);
+          const { data: authUser, error: authErr } = await supabaseAdmin.auth.admin.getUserById(decoded.userId);
+          if (!authErr && authUser?.user) {
+            const email = authUser.user.email || '';
+            const poolId = (authUser.user.user_metadata as any)?.communityPoolId ?? 1;
+            const link = await db.createUserWithId(decoded.userId, email, poolId);
+            if (!link.error && link.data) {
+              req.userId = decoded.userId;
+              req.user = { id: String(link.data.id), email: (link.data as any).email };
+              if (next) next();
+              return false;
+            }
+          }
+        } catch (e) {
+          secureLog.warn('auth.self_heal_failed', { userId: decoded.userId, err: (e as any)?.message });
+        }
+      }
       secureLog.warn('auth.user_not_found', { userId: decoded.userId });
       res.status(401).json({ error: 'User not found' });
       return true; // Authentication failed

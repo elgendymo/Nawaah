@@ -1,8 +1,10 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import jwt from 'jsonwebtoken';
+import { serialize as serializeCookie } from 'cookie';
 import { db, isDatabaseConfigured } from '@/lib/server/database';
 import { corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware } from '@/lib/server/middleware';
 import { secureLog } from '@/lib/server/sanitizeLog';
+import { envConfig } from '@/lib/server/envConfig';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   // Apply security middleware
@@ -51,10 +53,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
-    // Check if JWT_SECRET is available
-    const jwtSecret = process.env.JWT_SECRET;
+    // Resolve JWT secret
+    const cfg = envConfig();
+    const jwtSecret = cfg.jwtSecret;
     if (!jwtSecret) {
-      console.error('JWT_SECRET environment variable is not set');
+      console.error('JWT secret not configured');
       return res.status(500).json({ error: 'Server configuration error' });
     }
 
@@ -71,23 +74,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       { expiresIn: '7d' }
     );
 
-    // Set httpOnly cookies
-    const cookieOptions = {
+    // Set httpOnly cookies using cookie serializer (SameSite=None in prod)
+    const isProd = process.env.NODE_ENV === 'production';
+    const cookieCommon = {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict' as const,
-      path: '/'
+      secure: isProd,
+      sameSite: (isProd ? 'none' : 'lax') as 'lax' | 'strict' | 'none',
+      path: '/',
     };
 
     res.setHeader('Set-Cookie', [
-      `auth_token=${accessToken}; ${Object.entries({
-        ...cookieOptions,
-        maxAge: 3600 // 1 hour
-      }).map(([k, v]) => k === 'maxAge' ? `Max-Age=${v}` : `${k}=${v}`).join('; ')}`,
-      `refresh_token=${refreshToken}; ${Object.entries({
-        ...cookieOptions,
-        maxAge: 604800 // 7 days
-      }).map(([k, v]) => k === 'maxAge' ? `Max-Age=${v}` : `${k}=${v}`).join('; ')}`
+      serializeCookie('auth_token', accessToken, { ...cookieCommon, maxAge: 60 * 60 }),
+      serializeCookie('refresh_token', refreshToken, { ...cookieCommon, maxAge: 7 * 24 * 60 * 60 }),
     ]);
 
     secureLog.info('User logged in successfully');

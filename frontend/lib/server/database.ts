@@ -420,6 +420,62 @@ export class DatabaseClient {
     }
   }
 
+  // Create a user with explicit ID (used to align Supabase Auth user ID with DB users.id)
+  async createUserWithId(id: string | number, email: string, communityPoolId: number | string): Promise<DatabaseResult<any>> {
+    // If using SQLite, fall back to createUser (SQLite ids are autoincrement integers)
+    if (this.useSQLite && this.sqliteDb) {
+      return this.createUser(email, communityPoolId);
+    }
+
+    if (!this.supabaseClient) {
+      return this.formatSQLiteResult(null, new Error('No database client available'));
+    }
+
+    try {
+      // Try camelCase first
+      let result = await this.supabaseClient
+        .from('users')
+        .insert({ id, email, communityPoolId })
+        .select('id, email, communityPoolId')
+        .maybeSingle();
+
+      if ((result as any).error) {
+        // If error mentions column not existing, try snake_case
+        const message: string = (result as any).error.message || '';
+        if (message.includes('column') && message.includes('communityPoolId')) {
+          result = await this.supabaseClient
+            .from('users')
+            .insert({ id, email, community_pool_id: communityPoolId })
+            .select('id, email, community_pool_id')
+            .maybeSingle();
+
+          if ((result as any).error || !result.data) return result as any;
+
+          const data = result.data as any;
+          return {
+            data: { id: data.id, email: data.email, communityPoolId: data.community_pool_id },
+            error: null,
+          };
+        }
+        // If duplicate key on id/email, treat as success by fetching existing
+        if (/duplicate|unique/i.test(message)) {
+          const existing = await this.supabaseClient
+            .from('users')
+            .select('id, email')
+            .eq('id', id)
+            .maybeSingle();
+          return existing as any;
+        }
+        return result as any;
+      }
+
+      return result as any;
+    } catch (error) {
+      console.error('Supabase createUserWithId error:', error);
+      return this.formatSQLiteResult(null, error as Error);
+    }
+  }
+
   async getUserByEmail(email: string): Promise<DatabaseResult<any>> {
     if (this.useSQLite && this.sqliteDb) {
       try {

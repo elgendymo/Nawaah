@@ -108,9 +108,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         secureLog.error('register.env_missing', { requestId, var: 'SUPABASE_URL' });
         return json(res, 500, { error: 'server_configuration_error' });
       }
+      // Service role key is optional; without it we will fall back to DB-based creation
       if (!config.serviceKey && config.isProduction) {
-        secureLog.error('register.env_missing', { requestId, var: 'SUPABASE_SERVICE_ROLE_KEY' });
-        return json(res, 500, { error: 'server_configuration_error' });
+        secureLog.warn('register.service_key_missing_fallback', { requestId });
       }
     }
 
@@ -203,16 +203,22 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
       authUser = { id: authData.user.id, email: authData.user.email ?? email };
 
+      // Ensure a corresponding DB user exists (for API routes that query the users table)
+      const { error: linkErr } = await db.createUserWithId(authUser.id, authUser.email, claimedCode.community_pools.id);
+      if (linkErr) {
+        secureLog.warn('register.link_db_user_failed', { requestId, userId: authUser.id, err: linkErr });
+      }
+
     } else {
-      // SQLite/Local development flow
-      // Check if user already exists in local database
+      // DB-based flow (works with Supabase anon + RLS or SQLite)
+      // Check if user already exists in database
       const { data: existingUser } = await db.getUserByEmail(email);
       if (existingUser) {
         secureLog.warn('register.email_exists', { requestId, email: redactEmail(email) });
         return json(res, 400, { error: 'email_already_registered' });
       }
 
-      // Create user in local database
+      // Create user in database
       const { data: newUser, error: createErr } = await db.createUser(email, claimedCode.community_pools.id);
 
       if (createErr || !newUser) {
@@ -224,7 +230,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       secureLog.info('register.local_user_created', {
         requestId,
         userId: authUser.id,
-        database: 'sqlite'
+        database: 'db-client',
       });
     }
 

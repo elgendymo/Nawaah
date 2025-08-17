@@ -1,6 +1,7 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import jwt from 'jsonwebtoken';
 import { corsMiddleware, securityHeadersMiddleware } from '@/lib/server/middleware';
+import { envConfig } from '@/lib/server/envConfig';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   // Apply security middleware
@@ -20,10 +21,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(200).json({ authenticated: false });
     }
 
-    // Check if JWT_SECRET is available
-    const jwtSecret = process.env.JWT_SECRET;
+    // Resolve JWT secret via envConfig (supports SUPABASE_JWT_SECRET and local fallbacks)
+    const cfg = envConfig();
+    const jwtSecret = cfg.jwtSecret;
     if (!jwtSecret) {
-      console.error('JWT_SECRET environment variable is not set');
+      console.error('JWT secret not configured');
       return res.status(200).json({ authenticated: false });
     }
 
