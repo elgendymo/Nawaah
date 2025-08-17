@@ -290,7 +290,7 @@ export class DatabaseClient {
       return this.formatSQLiteResult(null, new Error('No database client available'));
     }
 
-    // Try camelCase first, then snake_case
+    // Try camelCase first, then snake_case only on explicit column errors
     try {
       let result = await this.supabaseClient
         .from('access_codes')
@@ -332,33 +332,7 @@ export class DatabaseClient {
         return result as any;
       }
 
-      if (!result.data) {
-        // No error but no data - try snake_case as fallback
-        result = await this.supabaseClient
-          .from('access_codes')
-          .select(`
-            id, code, is_used,
-            community_pools (id, name, location, description)
-          `)
-          .ilike('code', code)
-          .eq('is_used', false)
-          .maybeSingle();
-
-        if ((result as any).error || !result.data) return result as any;
-
-        // Normalize shape
-        const data = result.data as any;
-        return {
-          data: {
-            id: data.id,
-            code: data.code,
-            isUsed: data.is_used,
-            community_pools: data.community_pools,
-          },
-          error: null,
-        };
-      }
-
+      // Do not attempt snake_case fallback on no-data; simply return the result
       return result as any;
     } catch (error) {
       console.error('Supabase getAccessCode error:', error);
@@ -655,33 +629,7 @@ export class DatabaseClient {
         return result as any;
       }
 
-      if (!result.data) {
-        // No error but no data - try snake_case as fallback
-        result = await this.supabaseClient
-          .from('access_codes')
-          .update({ is_used: true, used_at: new Date().toISOString() })
-          .ilike('code', code)
-          .eq('is_used', false)
-          .select(`
-            id, code, is_used,
-            community_pools (id, name, location, description)
-          `)
-          .maybeSingle();
-
-        if ((result as any).error || !result.data) return result as any;
-
-        const data = result.data as any;
-        return {
-          data: {
-            id: data.id,
-            code: data.code,
-            isUsed: data.is_used,
-            community_pools: data.community_pools,
-          },
-          error: null,
-        };
-      }
-
+      // Do not attempt snake_case fallback on no-data; simply return the result
       return result as any;
     } catch (error) {
       console.error('Supabase claimAccessCode exception:', error);
