@@ -1,6 +1,6 @@
 # Development Guide 💻
 
-> **Complete guide for setting up and contributing to Nawaah Platform**
+> **Complete guide for setting up and contributing to Nawaah Platform with Enhanced Modular Database Architecture**
 
 ## 🚀 **Quick Setup**
 
@@ -21,296 +21,412 @@ chmod +x scripts/setup-dev.sh
 This automated script will:
 - Install all dependencies
 - Set up environment files
-- Initialize SQLite database
-- Start development servers
+- Initialize SQLite database with auto-seeding
+- Start development servers with hot reload
 
-## 📁 **Project Architecture**
+## 🏗️ **Enhanced Project Architecture**
 
-### **Frontend (Next.js 15)**
+### **Frontend (Next.js 15) with Modular Database**
 ```
 frontend/
 ├── app/                    # App Router (Next.js 13+)
 │   ├── layout.tsx         # Root layout with Vercel Analytics
-│   ├── page.tsx           # Home page
-│   └── (routes)/          # Route groups
+│   ├── page.tsx           # Enhanced homepage with auth logic
+���   ├── dashboard/         # Protected dashboard area
+│   └── profile/           # Profile management
+│       ├── setup/         # Initial profile creation
+│       └── complete/      # Profile completion
 ├── components/            # Reusable React components
-│   ├── AuthForm.tsx       # Authentication forms
+│   ├── AuthForm.tsx       # Enhanced authentication forms
 │   ├── Header.tsx         # Navigation header
-│   └── MatchCard.tsx      # Profile cards
-├── lib/                   # Utilities and clients
-│   ├── api.ts            # API client with error handling
-│   ├── server/           # Server-side utilities
-│   └── supabase.ts       # Database client
-├── pages/api/            # API routes (Vercel Functions)
+│   └── Hero.tsx           # Landing page hero
+├── lib/                   # Utilities and services
+│   ├── api.ts            # API client with auto-refresh
+│   └── server/           # Server-side utilities
+│       ├── database/     # 🆕 Modular database layer
+│       │   ├── index.ts          # Clean API exports
+│       │   ├── types.ts          # TypeScript interfaces
+│       │   ├── base.ts           # Shared functionality
+│       │   ├── development.ts    # SQLite implementation
+│       │   ├── production.ts     # Supabase implementation
+│       │   └── factory.ts        # Environment detection
+│       ├── middleware.ts # Security middleware
+│       └── envConfig.ts  # Environment configuration
+├── pages/api/            # Enhanced API routes
 │   ├── auth/             # Authentication endpoints
-│   └── profile/          # Profile management
+│   │   ├── verify-code.ts    # 🆕 Enhanced with resumption
+│   │   ├── register.ts       # 🆕 Supports incomplete profiles
+│   │   ├── refresh.ts        # 🆕 Includes profile status
+│   │   └── login.ts          # Simple email-based login
+│   ├── profile/          # Profile management
+│   └── community/        # Community operations
 └── types/                # TypeScript definitions
 ```
 
-### **Database Layer**
-- **Development**: SQLite (`data/identifier.sqlite`)
-- **Production**: Supabase PostgreSQL
-- **Abstraction**: Unified database client in `lib/server/database.ts`
+### **🗄️ Enhanced Database Layer**
+
+The new modular database architecture automatically adapts to your environment:
+
+#### **Development Environment**
+- **Database**: SQLite with better-sqlite3
+- **Location**: `./data/identifier.sqlite`
+- **Benefits**: Zero configuration, instant setup, fast queries
+- **Auto-seeding**: Test data automatically created
+
+#### **Production Environment**
+- **Database**: PostgreSQL via Supabase
+- **Features**: Real-time, authentication, automatic backups
+- **Benefits**: Scalable, managed, global distribution
+
+#### **Unified Interface**
+```typescript
+// Same code works in both environments
+import { db } from '@/lib/server/database';
+
+const { data: user, error } = await db.getUserByEmail(email);
+const { data: profile, error } = await db.getProfileByUserId(userId);
+```
 
 ## 🛠️ **Development Workflow**
 
-### **Starting Development**
+### **1. Database Development**
+
+#### **Automatic Environment Detection**
 ```bash
-# Start all services
+# Development (uses SQLite automatically)
 npm run dev
 
-# Individual services
-npm run dev:frontend    # Next.js dev server (port 3000)
-npm run dev:backend     # Express server (port 3001)
+# Force Supabase in development
+FORCE_SUPABASE=true npm run dev
 
-# Database operations
-npm run db:reset        # Reset local database
-npm run db:seed         # Seed with test data
+# Force SQLite in production
+FORCE_SQLITE=true npm run build
 ```
 
-### **Code Quality**
-```bash
-# Type checking
-npm run type-check      # Check TypeScript errors
-npm run lint           # ESLint + Prettier
-npm run lint:fix       # Auto-fix linting issues
+#### **Database Operations**
+```typescript
+// All operations use the same interface
+import { db } from '@/lib/server/database';
 
-# Testing
-npm run test           # Run all tests
-npm run test:watch     # Watch mode
-npm run test:coverage  # Coverage report
+// Create new user
+const { data: user, error } = await db.createUser(email, communityPoolId);
 
-# Security
-npm run security:scan  # Security audit
-npm audit             # npm vulnerability check
+// Get profile with completion status
+const { data: profile, error } = await db.getProfileByUserId(userId);
+
+// Enhanced access code verification with resumption
+const { data: code, error } = await db.getAccessCode(accessCode);
+if (code?.isUsed) {
+  const { data: users } = await db.getUsersByAccessCode(accessCode);
+  // Check for incomplete profiles...
+}
 ```
 
-## 🗄️ **Database Development**
+### **2. Enhanced Authentication Development**
 
-### **SQLite (Local Development)**
-- **Location**: `data/identifier.sqlite`
-- **GUI Tools**: DB Browser for SQLite, TablePlus
-- **CLI Access**: `sqlite3 data/identifier.sqlite`
+#### **Access Code Resumption Logic**
+The system now supports users resuming incomplete profiles:
 
-### **Test Data**
-```javascript
-// Pre-seeded access codes
-const testCodes = [
-  'DEV123',     // General development
-  'TEST456',    // Testing purposes
-  'LOCAL789',   // Local testing
-  'WELCOME001', // Welcome series
-  'LIS2024'     // London Islamic Society
-];
+```typescript
+// In verify-code.ts
+if (accessCode.isUsed) {
+  const users = await db.getUsersByAccessCode(accessCode);
+  const incompleteUser = users.find(user => {
+    const profile = await db.getProfileByUserId(user.id);
+    return !profile || !isProfileComplete(profile);
+  });
+  
+  if (incompleteUser) {
+    return { valid: true, resumeIncomplete: true };
+  }
+}
 ```
 
-### **Database Schema**
-```sql
--- Main tables
-users                 -- User accounts
-access_codes         -- Community invitation codes
-community_pools      -- Location-based groups
-profiles            -- Extended user information
-
--- Relationships
-users.community_pool_id → community_pools.id
-profiles.user_id → users.id
-access_codes.community_pool_id → community_pools.id
+#### **Token Refresh with Profile Status**
+```typescript
+// Enhanced refresh endpoint includes profile status
+{
+  success: true,
+  message: 'Token refreshed successfully',
+  profileStatus: {
+    hasProfile: boolean,
+    isComplete: boolean
+  }
+}
 ```
 
-## 🧪 **Testing Strategy**
+### **3. Frontend Development**
 
-### **Test Types**
-- **Unit Tests**: Individual functions and components
-- **Integration Tests**: API endpoints and database operations
-- **Security Tests**: Authentication and authorization
-- **E2E Tests**: Complete user workflows
+#### **Enhanced Authentication Flow**
+```typescript
+// Homepage with improved error handling
+useEffect(() => {
+  const checkAuth = async () => {
+    try {
+      const isAuth = await apiClient.isAuthenticated();
+      if (isAuth) {
+        const profileStatus = await apiClient.getProfileStatus();
+        // Enhanced routing logic
+        if (!profileStatus.hasProfile) {
+          router.push('/profile/setup');
+        } else if (!profileStatus.isComplete) {
+          router.push('/profile/complete');
+        } else {
+          router.push('/dashboard');
+        }
+      }
+    } catch (error) {
+      // Enhanced error handling for edge cases
+      if (error.message.includes('profile') || error.message.includes('incomplete')) {
+        const isAuth = await apiClient.isAuthenticated();
+        if (isAuth) {
+          router.push('/profile/setup');
+          return;
+        }
+      }
+      
+      await apiClient.logout();
+      setAuthError('Authentication session expired. Please sign in again.');
+    }
+  };
 
-### **Test Access Codes**
-```bash
-# Use these codes for testing registration
-echo "DEV123" | pbcopy    # Copy to clipboard
-echo "TEST456" | pbcopy   # Alternative test code
+  checkAuth();
+}, [router]);
 ```
 
-### **Testing Commands**
-```bash
-# Frontend tests
-cd frontend && npm test
+## 🧪 **Testing with New Architecture**
 
-# Backend tests  
-cd backend && npm test
+### **Database Testing**
+```typescript
+// Tests automatically use SQLite
+describe('Database Operations', () => {
+  beforeEach(() => {
+    // Each test gets a fresh SQLite instance
+    const testDb = createTestDatabaseClient();
+  });
 
-# Security tests
-npm run test:security
-
-# API testing
-cd tests && npm run test:api
-```
-
-## 🔐 **Authentication Development**
-
-### **JWT Token Flow**
-1. User enters access code → `/api/auth/verify-code`
-2. Registration/Login → JWT tokens in httpOnly cookies
-3. Protected routes → Middleware validates tokens
-4. Token refresh → Automatic renewal system
-
-### **Local Authentication**
-```javascript
-// Test authentication locally
-const response = await fetch('/api/auth/verify-code', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ accessCode: 'DEV123' })
+  it('supports incomplete profile resumption', async () => {
+    const { data: code } = await db.getAccessCode('TEST123');
+    expect(code.isUsed).toBe(true);
+    
+    const { data: users } = await db.getUsersByAccessCode('TEST123');
+    expect(users).toHaveLength(1);
+    
+    const { data: profile } = await db.getProfileByUserId(users[0].id);
+    expect(profile.isComplete).toBe(false);
+  });
 });
 ```
 
-## 🎨 **Frontend Development**
-
-### **Component Development**
-```bash
-# Component structure
-components/
-├── AuthForm.tsx        # Form validation with react-hook-form
-├── Header.tsx          # Navigation with authentication state
-├── MatchCard.tsx       # Profile display with Framer Motion
-└── shared/             # Reusable UI components
+### **Enhanced API Testing**
+```typescript
+// Updated test mocks for new database structure
+jest.mock('@/lib/server/database', () => ({
+  db: {
+    getAccessCode: jest.fn(),
+    getUsersByAccessCode: jest.fn(),
+    getProfileByUserId: jest.fn(),
+    claimAccessCode: jest.fn(),
+    createUser: jest.fn(),
+    // ... other methods
+  },
+  isDatabaseConfigured: jest.fn(() => true),
+}));
 ```
 
-### **Styling Guidelines**
-- **Framework**: Tailwind CSS
-- **Icons**: Lucide React
-- **Animations**: Framer Motion
-- **Responsive**: Mobile-first design
+## 🔧 **Environment Configuration**
 
-### **State Management**
-- **Local State**: React hooks (useState, useReducer)
-- **Server State**: Custom API client with caching
-- **Authentication**: Context-based auth provider
+### **Development Environment Variables**
+```bash
+# .env.local (auto-created by setup script)
+NODE_ENV=development
+JWT_SECRET=your-dev-jwt-secret
 
-## ⚡ **API Development**
+# Optional: Force specific database
+FORCE_SQLITE=true          # Force SQLite even in production
+FORCE_SUPABASE=true        # Force Supabase even in development
+DATABASE_PATH=./data/app.sqlite  # Custom SQLite path
+```
 
-### **Next.js API Routes**
+### **Production Environment Variables**
+```bash
+# Production (.env.production)
+NODE_ENV=production
+SUPABASE_URL=your-supabase-url
+SUPABASE_SERVICE_ROLE_KEY=your-service-key
+SUPABASE_JWT_SECRET=your-jwt-secret
+
+# Optional overrides
+FORCE_SQLITE=true          # Use SQLite in production (not recommended)
+```
+
+## 🚀 **Running the Application**
+
+### **Development Server**
+```bash
+# Start with automatic database selection
+npm run dev
+
+# Start with specific database
+FORCE_SQLITE=true npm run dev
+FORCE_SUPABASE=true npm run dev
+
+# Start with custom SQLite path
+DATABASE_PATH=./custom/db.sqlite npm run dev
+```
+
+### **Production Build**
+```bash
+# Build for production
+npm run build
+
+# Start production server
+npm start
+```
+
+## 📊 **Database Management**
+
+### **SQLite Development**
+```bash
+# View database contents
+sqlite3 ./data/identifier.sqlite ".tables"
+sqlite3 ./data/identifier.sqlite "SELECT * FROM users;"
+
+# Reset database
+rm ./data/identifier.sqlite
+npm run dev  # Auto-recreates with test data
+```
+
+### **Supabase Production**
+```bash
+# Check connection
+npm run test:supabase
+
+# View logs
+npx supabase logs
+```
+
+## 🔍 **Debugging**
+
+### **Database Debugging**
 ```typescript
-// pages/api/auth/verify-code.ts
-export default async function handler(
-  req: NextApiRequest,
-  res: NextApiResponse
-) {
-  // Security middleware
-  securityHeadersMiddleware(req, res);
-  corsMiddleware(req, res);
-  rateLimitMiddleware(req, res);
-  
-  // Business logic
-  const { accessCode } = req.body;
-  const result = await db.verifyAccessCode(accessCode);
-  
-  res.status(200).json(result);
-}
+// Enable database logging
+const { data, error } = await db.healthCheck();
+console.log('Database status:', data);
+
+// Check which database is being used
+import { DatabaseFactory } from '@/lib/server/database';
+const client = DatabaseFactory.createClient();
+console.log('Using:', client.constructor.name);
+```
+
+### **Authentication Debugging**
+```bash
+# Check JWT tokens in browser DevTools
+# Application > Cookies > auth_token, refresh_token
+
+# Check API responses
+# Network tab > /api/auth/* requests
+```
+
+## 🎯 **Common Development Tasks**
+
+### **Adding New Database Methods**
+1. Add to `IDatabaseClient` interface in `types.ts`
+2. Implement in `BaseDatabaseClient` (if shared)
+3. Add SQLite implementation in `development.ts`
+4. Add Supabase implementation in `production.ts`
+5. Update tests
+
+### **Adding New API Endpoints**
+1. Create endpoint in `pages/api/`
+2. Apply security middleware pattern
+3. Use `db` from centralized import
+4. Add tests with mocked database
+5. Update documentation
+
+### **Handling Database Schema Changes**
+1. Update table creation in `development.ts`
+2. Update Supabase schema manually or via migrations
+3. Update TypeScript interfaces in `types.ts`
+4. Test with both databases
+
+## 📝 **Code Style & Standards**
+
+### **Database Operations**
+```typescript
+// ✅ Good: Use centralized database import
+import { db } from '@/lib/server/database';
+const { data, error } = await db.getUserByEmail(email);
+
+// ❌ Bad: Direct database client usage
+import { createClient } from '@supabase/supabase-js';
+const supabase = createClient(url, key);
 ```
 
 ### **Error Handling**
 ```typescript
-// Standardized error responses
-{
-  error: "Error message",
-  code: "ERROR_CODE",
-  timestamp: "2025-01-15T10:00:00Z"
+// ✅ Good: Consistent error handling
+const { data: user, error } = await db.getUserByEmail(email);
+if (error) {
+  return res.status(500).json({ error: 'Database error' });
+}
+
+// ❌ Bad: Inconsistent error handling
+try {
+  const user = await someOperation();
+} catch (e) {
+  // Inconsistent error format
 }
 ```
 
-## 🔒 **Security Development**
-
-### **Security Headers**
+### **API Response Format**
 ```typescript
-// Auto-applied to all API routes
-res.setHeader('X-Content-Type-Options', 'nosniff');
-res.setHeader('X-Frame-Options', 'DENY');
-res.setHeader('X-XSS-Protection', '1; mode=block');
+// ✅ Good: Consistent response structure
+return res.status(200).json({
+  success: true,
+  data: result,
+  message: 'Operation successful'
+});
+
+// ✅ Good: Consistent error structure
+return res.status(400).json({
+  error: 'validation_error',
+  message: 'Invalid input data',
+  details: validationErrors
+});
 ```
 
-### **Rate Limiting**
-```typescript
-// Different limits per endpoint
-authRateLimit: 10 requests/15min
-profileRateLimit: 100 requests/15min
-generalRateLimit: 1000 requests/15min
-```
+## 🔄 **Migration Guide**
 
-## 📱 **Mobile Development**
+### **From Old Database Architecture**
+The new modular architecture is **fully backward compatible**. All existing API endpoints work unchanged:
 
-### **Responsive Design**
-```css
-/* Tailwind breakpoints */
-sm: '640px'   /* Small devices */
-md: '768px'   /* Tablets */
-lg: '1024px'  /* Laptops */
-xl: '1280px'  /* Desktops */
-```
+1. **No breaking changes**: All database operations use the same interface
+2. **Automatic migration**: Import paths updated automatically
+3. **Enhanced features**: Access code resumption works immediately
+4. **Better testing**: Tests now use consistent SQLite instances
 
-### **Touch Interactions**
-- Optimized button sizes (minimum 44px)
-- Gesture-friendly navigation
-- iOS/Android specific considerations
+### **Key Improvements**
+- ✅ **Environment flexibility**: Automatic database selection
+- ✅ **Better developer experience**: Zero-config SQLite for development
+- ✅ **Enhanced authentication**: Incomplete profile resumption
+- ✅ **Improved error handling**: Graceful fallbacks and recovery
+- ✅ **Type safety**: Unified TypeScript interfaces
+- ✅ **Easier testing**: Consistent test database setup
 
-## 🐛 **Debugging**
+## 🛡️ **Security Considerations**
 
-### **Development Tools**
-```bash
-# Enable debug mode
-DEBUG=nawaah:* npm run dev
+### **Development Security**
+- SQLite files are git-ignored
+- Test data contains no real PII
+- JWT secrets are environment-specific
+- Rate limiting active in all environments
 
-# Database debugging
-node scripts/examine-sqlite-db.js
+### **Production Security**
+- Supabase RLS policies enforced
+- Service role key required for admin operations
+- HTTPS-only cookies in production
+- Comprehensive security headers
 
-# API debugging
-curl -X POST http://localhost:3000/api/auth/verify-code \
-  -H "Content-Type: application/json" \
-  -d '{"accessCode":"DEV123"}'
-```
-
-### **Common Issues**
-1. **Hydration Errors**: Check `suppressHydrationWarning` props
-2. **Database Connection**: Verify SQLite file permissions
-3. **API Errors**: Check Next.js API route logs
-4. **Authentication**: Verify JWT_SECRET in environment
-
-## 📋 **Code Style Guidelines**
-
-### **TypeScript**
-- Strict mode enabled
-- Explicit return types for functions
-- Interface over type aliases
-- Proper error handling with typed errors
-
-### **React**
-- Function components with hooks
-- Props interfaces for all components
-- Proper key props for lists
-- Error boundaries for error handling
-
-### **File Naming**
-- Components: `PascalCase.tsx`
-- Utilities: `camelCase.ts`
-- Constants: `UPPER_SNAKE_CASE.ts`
-- Tests: `component.test.tsx`
-
-## 🚀 **Performance Optimization**
-
-### **Next.js Optimizations**
-- Image optimization with `next/image`
-- Font optimization with `next/font`
-- Bundle analysis with `@next/bundle-analyzer`
-- Code splitting with dynamic imports
-
-### **Database Optimizations**
-- Connection pooling
-- Query optimization
-- Index usage
-- Prepared statements
-
----
-
-**Ready to contribute?** Check our [Contributing Guidelines](../CONTRIBUTING.md) and [Code of Conduct](../CODE_OF_CONDUCT.md).
+The enhanced modular architecture maintains all security features while providing better flexibility and developer experience.

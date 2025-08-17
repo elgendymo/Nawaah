@@ -572,3 +572,149 @@ FROM matches;
 2. **Connection Usage**: Track connection pool utilization
 3. **Storage Growth**: Monitor database size and plan scaling
 4. **Index Usage**: Ensure indexes are being utilized effectively
+
+# 🗄️ Database Architecture Documentation
+
+## Overview
+
+The Nawaah database architecture is designed with Islamic principles in mind, emphasizing privacy, community structure, and meaningful relationships. The system uses a **modular database architecture** that automatically adapts to different environments for optimal development and production workflows.
+
+## Database Architecture
+
+### 🏗️ Modular Database Structure
+
+The database layer follows a **factory pattern** with environment-specific implementations:
+
+```
+frontend/lib/server/database/
+├── index.ts          # Main exports and clean API
+├── types.ts          # TypeScript interfaces and types
+├── base.ts           # Shared base class with common functionality
+├── development.ts    # SQLite client for local development
+├── production.ts     # Supabase client for production
+└── factory.ts        # Smart factory to choose the right client
+```
+
+### 🔄 Environment-Specific Database Clients
+
+#### Development Database (SQLite)
+- **Technology**: SQLite with better-sqlite3
+- **Location**: Local file storage (`./data/identifier.sqlite`)
+- **Benefits**: Zero configuration, fast local development, automatic schema creation
+- **Use Case**: Local development, testing, CI/CD
+
+#### Production Database (Supabase)
+- **Technology**: PostgreSQL via Supabase
+- **Features**: Real-time capabilities, built-in authentication, automatic backups
+- **Benefits**: Scalable, managed, secure, global CDN
+- **Use Case**: Production deployments, staging environments
+
+### 🤖 Automatic Environment Detection
+
+The database factory automatically selects the appropriate client:
+
+```typescript
+// Automatic selection logic
+if (isProd && useSupabase) {
+  return new ProductionDatabaseClient(); // Supabase
+} else {
+  return new DevelopmentDatabaseClient(); // SQLite
+}
+```
+
+**Environment Variables:**
+- `NODE_ENV=production` → Supabase (if configured)
+- `FORCE_SQLITE=true` → Force SQLite even in production
+- `FORCE_SUPABASE=true` → Force Supabase even in development
+
+## Database Technology Stack
+
+### Development Stack
+- **Database**: SQLite 3.x
+- **Driver**: better-sqlite3 (fastest Node.js SQLite driver)
+- **Schema**: Auto-generated tables with foreign key constraints
+- **Data**: Automatic test data seeding for development
+
+### Production Stack
+- **Database**: PostgreSQL 14+ (via Supabase)
+- **Authentication**: Supabase Auth with JWT tokens
+- **API**: Supabase REST API with Row Level Security (RLS)
+- **Real-time**: WebSocket subscriptions for live updates
+- **Storage**: Supabase Storage for future file uploads
+
+## Core Database Interface
+
+All database operations use a unified interface regardless of the underlying technology:
+
+```typescript
+interface IDatabaseClient {
+  // Access code operations
+  getAccessCode(code: string): Promise<DatabaseResult<AccessCodeData>>;
+  claimAccessCode(code: string): Promise<DatabaseResult<AccessCodeData>>;
+  markAccessCodeAsUsed(codeId: number): Promise<DatabaseResult<any>>;
+
+  // User operations
+  createUser(email: string, communityPoolId: number | string): Promise<DatabaseResult<UserData>>;
+  createUserWithId(id: string | number, email: string, communityPoolId: number | string): Promise<DatabaseResult<UserData>>;
+  getUserByEmail(email: string): Promise<DatabaseResult<UserData>>;
+  getUserById(id: string | number): Promise<DatabaseResult<UserData>>;
+  getUsersByCommunityPool(poolId: number | string): Promise<DatabaseResult<UserData[]>>;
+  getUsersByAccessCode(accessCode: string): Promise<DatabaseResult<UserData[]>>;
+
+  // Profile operations
+  getProfileByUserId(userId: string | number): Promise<DatabaseResult<ProfileData>>;
+  upsertProfilePhase1(userId: string | number, payload: any): Promise<DatabaseResult<ProfileData>>;
+  upsertProfilePhase2(userId: string | number, payload: any): Promise<DatabaseResult<ProfileData>>;
+
+  // Community operations
+  getCommunityPoolById(poolId: number | string): Promise<DatabaseResult<any>>;
+
+  // Utility operations
+  healthCheck(): Promise<{ status: 'ok' | 'error', database: 'sqlite' | 'supabase', message?: string }>;
+  close(): Promise<void>;
+}
+```
+
+## Enhanced Authentication Flow
+
+### 🔐 Access Code Resumption Logic
+
+The new architecture supports **incomplete profile resumption**, allowing users to continue their registration even if their access code was previously used:
+
+```typescript
+// Access code verification with resumption support
+const verifyAccessCode = async (accessCode: string) => {
+  const code = await db.getAccessCode(accessCode);
+  
+  if (code.isUsed) {
+    // Check if there are incomplete profiles associated with this code
+    const users = await db.getUsersByAccessCode(accessCode);
+    const incompleteUser = users.find(user => {
+      const profile = await db.getProfileByUserId(user.id);
+      return !profile || !isProfileComplete(profile);
+    });
+    
+    if (incompleteUser) {
+      return { valid: true, resumeIncomplete: true };
+    }
+  }
+  
+  return { valid: !code.isUsed };
+};
+```
+
+### 🔄 Token Refresh with Profile Status
+
+The refresh endpoint now includes profile completion status to help with client-side routing:
+
+```typescript
+// Enhanced refresh response
+{
+  success: true,
+  message: 'Token refreshed successfully',
+  profileStatus: {
+    hasProfile: boolean,
+    isComplete: boolean
+  }
+}
+```

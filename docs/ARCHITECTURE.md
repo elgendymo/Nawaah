@@ -1,590 +1,528 @@
-# 🏗️ Architecture Guide
-
-## System Overview
-
-Shajrah Match follows a modern full-stack architecture with clear separation of concerns, designed for scalability and maintainability while adhering to Islamic principles.
-
-## High-Level Architecture
-
-```mermaid
-graph TB
-    subgraph "Client Layer"
-        UI[Next.js Frontend]
-        Mobile[Mobile Browser]
+The modular database architecture we've implemented provides a solid foundation for this future evolution, as each service can easily adopt its own specialized database while maintaining the same interface patterns.
+        PWA[Progressive Web App]
     end
     
     subgraph "API Layer"
-        Gateway[Express.js API Gateway]
+        NextAPI[Next.js API Routes]
         Auth[Authentication Middleware]
-        Routes[API Routes]
+        Security[Security Middleware]
+        RateLimit[Rate Limiting]
+    end
+    
+    subgraph "Database Layer"
+        Factory[Database Factory]
+        Dev[SQLite Client]
+        Prod[Supabase Client]
+        Types[Unified Types]
     end
     
     subgraph "Business Logic Layer"
-        MatchEngine[Matching Engine]
+        AuthService[Authentication Service]
         ProfileService[Profile Service]
+        AccessCodeService[Access Code Service]
         CommunityService[Community Service]
     end
     
-    subgraph "Data Layer"
-        DB[(SQLite Database)]
-        Prisma[Prisma ORM]
+    subgraph "Data Storage"
+        SQLite[(SQLite Database)]
+        Supabase[(Supabase PostgreSQL)]
     end
     
     subgraph "External Services"
-        Cron[Cron Scheduler]
-        Logger[Winston Logger]
+        JWT[JWT Token Service]
+        Logger[Secure Logging]
+        Analytics[Vercel Analytics]
     end
     
-    UI --> Gateway
-    Mobile --> Gateway
-    Gateway --> Auth
-    Auth --> Routes
-    Routes --> MatchEngine
-    Routes --> ProfileService
-    Routes --> CommunityService
-    MatchEngine --> Prisma
-    ProfileService --> Prisma
-    CommunityService --> Prisma
-    Prisma --> DB
-    Cron --> MatchEngine
-    Routes --> Logger
+    UI --> NextAPI
+    Mobile --> NextAPI
+    PWA --> NextAPI
+    NextAPI --> Auth
+    Auth --> Security
+    Security --> RateLimit
+    RateLimit --> AuthService
+    RateLimit --> ProfileService
+    RateLimit --> AccessCodeService
+    RateLimit --> CommunityService
+    
+    AuthService --> Factory
+    ProfileService --> Factory
+    AccessCodeService --> Factory
+    CommunityService --> Factory
+    
+    Factory --> Dev
+    Factory --> Prod
+    Dev --> Types
+    Prod --> Types
+    
+    Dev --> SQLite
+    Prod --> Supabase
+    
+    Auth --> JWT
+    NextAPI --> Logger
+    UI --> Analytics
 ```
 
-## Component Architecture
+## Enhanced Database Architecture
 
-### Frontend Architecture (Next.js)
+### 🏗️ Modular Database System
+
+The new architecture implements a **factory pattern** for database operations:
+
+```typescript
+// Auto-selecting database implementation
+frontend/lib/server/database/
+├── index.ts          # Clean API exports
+├── types.ts          # Unified TypeScript interfaces
+├── base.ts           # Shared functionality
+├── development.ts    # SQLite implementation
+├── production.ts     # Supabase implementation
+└── factory.ts        # Environment detection & selection
+```
+
+### 🔄 Environment-Based Database Selection
 
 ```mermaid
-graph TB
-    subgraph "App Directory (Next.js 14)"
-        Layout[Root Layout]
-        HomePage[Home Page]
-        Dashboard[Dashboard Pages]
-        Profile[Profile Pages]
-    end
+graph LR
+    Request[API Request] --> Factory[Database Factory]
+    Factory --> EnvCheck{Environment Check}
     
-    subgraph "Components Layer"
-        UI[UI Components]
-        Forms[Form Components]
-        Layout_Components[Layout Components]
-    end
+    EnvCheck -->|Development| SQLite[SQLite Client]
+    EnvCheck -->|Production| Supabase[Supabase Client]
+    EnvCheck -->|FORCE_SQLITE=true| SQLite
+    EnvCheck -->|FORCE_SUPABASE=true| Supabase
     
-    subgraph "Business Logic"
-        API_Client[API Client]
-        Hooks[Custom Hooks]
-        Utils[Utilities]
-    end
-    
-    subgraph "State Management"
-        LocalState[Component State]
-        FormState[Form State]
-    end
-    
-    Layout --> HomePage
-    Layout --> Dashboard
-    Layout --> Profile
-    Dashboard --> UI
-    Profile --> Forms
-    HomePage --> Layout_Components
-    Forms --> API_Client
-    UI --> Hooks
-    API_Client --> Utils
-    Forms --> FormState
-    UI --> LocalState
+    SQLite --> Interface[Unified Interface]
+    Supabase --> Interface
+    Interface --> Response[Consistent Response]
 ```
 
-### Backend Architecture (Express.js)
+### 🎯 Unified Database Interface
 
-```mermaid
-graph TB
-    subgraph "Express Server"
-        Server[Express App]
-        Middleware[Middleware Stack]
-        Router[Route Handlers]
-    end
-    
-    subgraph "Business Services"
-        MatchingEngine[Matching Engine]
-        AuthService[Auth Service]
-        ProfileService[Profile Service]
-        CommunityService[Community Service]
-    end
-    
-    subgraph "Data Access Layer"
-        PrismaClient[Prisma Client]
-        Models[Database Models]
-        Migrations[Schema Migrations]
-    end
-    
-    subgraph "Utilities"
-        Logger[Winston Logger]
-        Validator[Input Validation]
-        Security[Security Utils]
-    end
-    
-    Server --> Middleware
-    Middleware --> Router
-    Router --> MatchingEngine
-    Router --> AuthService
-    Router --> ProfileService
-    Router --> CommunityService
-    MatchingEngine --> PrismaClient
-    AuthService --> PrismaClient
-    ProfileService --> PrismaClient
-    CommunityService --> PrismaClient
-    PrismaClient --> Models
-    Models --> Migrations
-    Router --> Logger
-    Router --> Validator
-    Middleware --> Security
+All database operations use a consistent interface regardless of the underlying technology:
+
+```typescript
+interface IDatabaseClient {
+  // Authentication operations
+  getAccessCode(code: string): Promise<DatabaseResult<AccessCodeData>>;
+  claimAccessCode(code: string): Promise<DatabaseResult<AccessCodeData>>;
+  getUserByEmail(email: string): Promise<DatabaseResult<UserData>>;
+  createUser(email: string, poolId: number): Promise<DatabaseResult<UserData>>;
+  
+  // Profile operations
+  getProfileByUserId(userId: string): Promise<DatabaseResult<ProfileData>>;
+  upsertProfilePhase1(userId: string, data: any): Promise<DatabaseResult<ProfileData>>;
+  upsertProfilePhase2(userId: string, data: any): Promise<DatabaseResult<ProfileData>>;
+  
+  // Enhanced operations for incomplete profile resumption
+  getUsersByAccessCode(code: string): Promise<DatabaseResult<UserData[]>>;
+  getUsersByCommunityPool(poolId: number): Promise<DatabaseResult<UserData[]>>;
+}
 ```
 
-## Core Workflows
+## Enhanced Authentication Architecture
 
-### 1. User Registration Flow
+### 🔐 Multi-Layer Authentication System
 
 ```mermaid
 sequenceDiagram
-    participant U as User
-    participant F as Frontend
-    participant A as API
+    participant C as Client
+    participant M as Middleware
+    participant A as Auth Service
     participant DB as Database
+    participant J as JWT Service
     
-    U->>F: Enter access code
-    F->>A: POST /auth/verify-code
-    A->>DB: Check access code validity
-    DB-->>A: Code status & community pool
-    A-->>F: Validation result
+    C->>M: API Request
+    M->>M: Security Headers
+    M->>M: CORS Check
+    M->>M: Rate Limiting
+    M->>A: Authenticate
+    A->>J: Verify JWT
+    J-->>A: Token Valid/Invalid
     
-    alt Code is valid
-        F->>U: Show email form
-        U->>F: Enter email
-        F->>A: POST /auth/register
-        A->>DB: Create user & mark code used
-        DB-->>A: User created
-        A-->>F: JWT token & user data
-        F->>F: Store token & redirect to profile setup
-    else Code is invalid
-        F->>U: Show error message
+    alt Token Valid
+        A->>DB: Get User Data
+        DB-->>A: User Info
+        A-->>M: Authenticated
+        M->>C: Process Request
+    else Token Invalid/Expired
+        A->>J: Check Refresh Token
+        alt Refresh Valid
+            J->>J: Generate New Access Token
+            J-->>A: New Token
+            A-->>M: Authenticated + New Token
+            M->>C: Process Request + Set Cookie
+        else Refresh Invalid
+            A-->>M: Unauthorized
+            M->>C: 401 + Clear Cookies
+        end
     end
 ```
 
-### 2. Profile Creation Flow
+### 🔄 Enhanced Access Code Flow
 
-```mermaid
-sequenceDiagram
-    participant U as User
-    participant F as Frontend
-    participant A as API
-    participant DB as Database
-    
-    Note over U,DB: Phase 1: Basic Information
-    U->>F: Fill basic info & core values
-    F->>A: POST /profile/phase1
-    A->>DB: Save profile data
-    DB-->>A: Profile saved
-    A-->>F: Success response
-    F->>F: Redirect to Phase 2
-    
-    Note over U,DB: Phase 2: Value Rankings
-    U->>F: Rank 5 core values (drag & drop)
-    F->>A: POST /profile/phase2
-    A->>DB: Save rankings & mark complete
-    DB-->>A: Profile completed
-    A-->>F: Success response
-    F->>F: Redirect to dashboard
-```
-
-### 3. Weekly Matching Algorithm Flow
+The system now supports **incomplete profile resumption**:
 
 ```mermaid
 flowchart TD
-    Start([Weekly Cron Job]) --> GetPools[Get Active Community Pools]
-    GetPools --> GetFemales[Get Female Seekers in Pool]
-    GetFemales --> CheckCooldown{In Cooldown?}
+    Start[User Enters Access Code] --> Verify[Verify Access Code]
+    Verify --> Used{Code Used?}
     
-    CheckCooldown -->|Yes| Skip[Skip User]
-    CheckCooldown -->|No| GetCandidates[Get Male Candidates]
+    Used -->|No| Valid[Return Valid]
+    Used -->|Yes| CheckUsers[Get Users by Access Code]
     
-    GetCandidates --> CSPFilter[Apply CSP Filtering]
-    CSPFilter --> CSPRules{Pass CSP Rules?}
+    CheckUsers --> CheckProfiles[Check Profile Completion]
+    CheckProfiles --> HasIncomplete{Has Incomplete Profile?}
     
-    CSPRules -->|No| NoMatches[No Matches Generated]
-    CSPRules -->|Yes| MCDMScore[Calculate MCDM Scores]
+    HasIncomplete -->|Yes| Resume[Allow Resumption]
+    HasIncomplete -->|No| Error[Return Error]
     
-    MCDMScore --> SortCandidates[Sort by Compatibility]
-    SortCandidates --> SelectTop[Select Top 3-4 Matches]
-    SelectTop --> CreateMatches[Create Match Records]
+    Valid --> Register[Register New User]
+    Resume --> ExistingUser[Use Existing User]
     
-    CreateMatches --> NextUser[Next User]
-    Skip --> NextUser
-    NoMatches --> NextUser
-    NextUser --> MoreUsers{More Users?}
+    Register --> SetTokens[Set JWT Tokens]
+    ExistingUser --> SetTokens
     
-    MoreUsers -->|Yes| CheckCooldown
-    MoreUsers -->|No| NextPool[Next Pool]
-    NextPool --> MorePools{More Pools?}
-    
-    MorePools -->|Yes| GetFemales
-    MorePools -->|No| End([End])
+    SetTokens --> ProfileSetup[Redirect to Profile Setup]
 ```
 
-### 4. Match Decision Flow
+## Frontend Architecture
 
-```mermaid
-sequenceDiagram
-    participant U as User (Female)
-    participant F as Frontend
-    participant A as API
-    participant DB as Database
-    participant O as Organizer
-    
-    U->>F: View pending matches
-    F->>A: GET /matches
-    A->>DB: Fetch user's pending matches
-    DB-->>A: Match data
-    A-->>F: Formatted matches
-    F->>U: Display match cards
-    
-    U->>F: Express interest/decline
-    F->>A: POST /matches/:id/decision
-    A->>DB: Save decision & update match status
-    
-    alt Interest shown
-        DB-->>A: Match updated to INTEREST_SHOWN
-        A->>O: Notify organizer (future feature)
-        A-->>F: Success response
-        F->>U: Show confirmation
-    else Declined
-        DB-->>A: Match updated to DECLINED
-        A-->>F: Success response
-        F->>U: Remove from list
-    end
+### 🎨 Next.js App Router Structure
+
+```
+frontend/
+├── app/                    # App Router (Next.js 13+)
+│   ├── layout.tsx         # Root layout with header
+│   ├── page.tsx           # Homepage with auth logic
+│   ├── dashboard/         # Protected dashboard
+│   └── profile/           # Profile management
+│       ├── setup/         # Initial profile creation
+│       └── complete/      # Profile completion
+├── components/            # Reusable UI components
+│   ├── Header.tsx         # Navigation header
+│   ├── AuthForm.tsx       # Authentication form
+│   └── Hero.tsx           # Landing page hero
+├── lib/                   # Utilities and services
+│   ├── api.ts            # API client with auto-refresh
+│   └── server/           # Server-side utilities
+│       ├── database/     # Modular database layer
+│       ├── middleware.ts # Security middleware
+│       └── envConfig.ts  # Environment configuration
+└── pages/api/            # API routes
+    ├── auth/             # Authentication endpoints
+    ├── profile/          # Profile management
+    └── community/        # Community operations
+```
+
+### 🔄 Client-Side State Management
+
+```typescript
+// Enhanced homepage authentication logic
+const HomePage = () => {
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const checkAuth = async () => {
+      try {
+        const isAuth = await apiClient.isAuthenticated();
+        if (isAuth) {
+          const profileStatus = await apiClient.getProfileStatus();
+          
+          // Enhanced routing based on profile status
+          if (!profileStatus.hasProfile) {
+            router.push('/profile/setup');
+          } else if (!profileStatus.isComplete) {
+            router.push('/profile/complete');
+          } else {
+            router.push('/dashboard');
+          }
+        }
+      } catch (error) {
+        // Enhanced error handling for edge cases
+        if (error.message.includes('profile') || error.message.includes('incomplete')) {
+          const isAuth = await apiClient.isAuthenticated();
+          if (isAuth) {
+            router.push('/profile/setup');
+            return;
+          }
+        }
+        
+        await apiClient.logout();
+        setAuthError('Authentication session expired. Please sign in again.');
+      }
+    };
+
+    checkAuth();
+  }, [router]);
+};
+```
+
+## API Architecture
+
+### 🛡️ Security-First API Design
+
+Every API endpoint follows a consistent security pattern:
+
+```typescript
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  // 1. Security headers
+  securityHeadersMiddleware(req, res);
+  
+  // 2. CORS validation
+  if (corsMiddleware(req, res)) return;
+  
+  // 3. Rate limiting
+  if (rateLimitMiddleware(req, res, {windowMs: 15 * 60 * 1000, max: 20})) {
+    return;
+  }
+  
+  // 4. Method validation
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', ['POST']);
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+  
+  // 5. Authentication (if required)
+  const authResult = await authMiddleware(req, res);
+  if (authResult) return;
+  
+  // 6. Business logic with database operations
+  const { data, error } = await db.operation();
+  
+  // 7. Consistent response format
+  return res.status(200).json({ success: true, data });
+}
+```
+
+### 📊 API Endpoint Organization
+
+```
+pages/api/
+├── auth/                  # Authentication endpoints
+│   ├── verify-code.ts    # Enhanced access code verification
+│   ├── register.ts       # Registration with resumption
+│   ├── login.ts          # Simple email-based login
+│   ├── refresh.ts        # Token refresh with profile status
+│   └── logout.ts         # Session termination
+├── profile/              # Profile management
+│   ├── index.ts         # Get user profile
+│   ├── status.ts        # Profile completion status
+│   ├── phase1.ts        # Basic profile information
+│   └── phase2.ts        # Value rankings and completion
+└── community/            # Community operations
+    └── my-pool.ts       # Get user's community pool info
 ```
 
 ## Data Flow Architecture
 
-### Authentication Data Flow
+### 🔄 Request/Response Lifecycle
 
 ```mermaid
-graph LR
-    subgraph "Frontend"
-        LoginForm[Login Form]
-        LocalStorage[Local Storage]
-        AuthState[Auth State]
-    end
+sequenceDiagram
+    participant Client
+    participant NextJS
+    participant Middleware
+    participant Handler
+    participant Database
+    participant Response
     
-    subgraph "API Layer"
-        AuthMiddleware[Auth Middleware]
-        JWTVerify[JWT Verification]
-        Routes[Protected Routes]
-    end
-    
-    subgraph "Database"
-        Users[Users Table]
-        AccessCodes[Access Codes Table]
-    end
-    
-    LoginForm --> AuthMiddleware
-    AuthMiddleware --> AccessCodes
-    AccessCodes --> Users
-    Users --> JWTVerify
-    JWTVerify --> LocalStorage
-    LocalStorage --> AuthState
-    AuthState --> Routes
+    Client->>NextJS: HTTP Request
+    NextJS->>Middleware: Security Check
+    Middleware->>Middleware: Headers + CORS + Rate Limit
+    Middleware->>Handler: Validated Request
+    Handler->>Database: Database Operation
+    Database->>Handler: Database Result
+    Handler->>Response: Format Response
+    Response->>Client: JSON Response + Cookies
 ```
 
-### Matching Data Flow
+### 🗄️ Database Operation Flow
 
 ```mermaid
-graph TD
-    subgraph "Input Data"
-        Profiles[User Profiles]
-        Preferences[User Preferences]
-        History[Match History]
-    end
+flowchart LR
+    API[API Handler] --> Factory[Database Factory]
+    Factory --> Detect{Environment Detection}
     
-    subgraph "Processing Engine"
-        CSP[Constraint Satisfaction]
-        MCDM[Multi-Criteria Decision Making]
-        Scoring[Compatibility Scoring]
-    end
+    Detect -->|Development| SQLite[SQLite Client]
+    Detect -->|Production| Supabase[Supabase Client]
     
-    subgraph "Output Data"
-        Matches[Generated Matches]
-        Decisions[User Decisions]
-        Analytics[Match Analytics]
-    end
+    SQLite --> Base[Base Client Methods]
+    Supabase --> Base
     
-    Profiles --> CSP
-    Preferences --> CSP
-    History --> CSP
-    CSP --> MCDM
-    MCDM --> Scoring
-    Scoring --> Matches
-    Matches --> Decisions
-    Decisions --> Analytics
+    Base --> Result[Standardized Result]
+    Result --> API
 ```
 
 ## Security Architecture
 
-### Authentication & Authorization
+### 🛡️ Multi-Layer Security Model
 
 ```mermaid
-graph TB
-    subgraph "Security Layers"
-        RateLimit[Rate Limiting]
-        CORS[CORS Policy]
-        Helmet[Security Headers]
-        JWT[JWT Validation]
-    end
-    
-    subgraph "Access Control"
-        Public[Public Routes]
-        Protected[Protected Routes]
-        RoleBasedAccessControl[Role-Based Access]
-    end
-    
-    subgraph "Data Protection"
-        InputValidation[Input Validation]
-        SQLInjectionPrevention[SQL Injection Prevention]
-        XSSProtection[XSS Protection]
-    end
-    
-    Request[HTTP Request] --> RateLimit
-    RateLimit --> CORS
-    CORS --> Helmet
-    Helmet --> JWT
-    JWT --> Protected
-    Protected --> RoleBasedAccessControl
-    RoleBasedAccessControl --> InputValidation
-    InputValidation --> SQLInjectionPrevention
-    SQLInjectionPrevention --> XSSProtection
+graph TD
+    Request[Incoming Request] --> Headers[Security Headers]
+    Headers --> CORS[CORS Validation]
+    CORS --> RateLimit[Rate Limiting]
+    RateLimit --> Method[Method Validation]
+    Method --> Auth[JWT Authentication]
+    Auth --> Input[Input Validation]
+    Input --> Business[Business Logic]
+    Business --> Output[Response Sanitization]
+    Output --> Response[Secure Response]
 ```
 
-## Database Architecture
+### 🔐 Token Security System
 
-### Entity Relationship Model
-
-```mermaid
-erDiagram
-    User ||--o| Profile : has
-    User }|--|| CommunityPool : belongs_to
-    User ||--o{ Match : "seeker (female)"
-    User ||--o{ Match : "candidate (male)"
-    User ||--o{ MatchDecision : makes
-    CommunityPool ||--o{ AccessCode : generates
-    Match ||--o{ MatchDecision : receives
-    AccessCode ||--o{ User : "used_by"
-    
-    User {
-        string id PK
-        string email UK
-        string role
-        boolean isActive
-        string communityPoolId FK
-        string accessCodeId FK
-        datetime createdAt
-        datetime updatedAt
-    }
-    
-    Profile {
-        string id PK
-        string userId FK
-        string firstName
-        string lastName
-        int age
-        string gender
-        string city
-        string bio
-        string willingToRelocate
-        string prayerFrequency
-        string hijabView
-        string educationLevel
-        string smokingView
-        boolean hasChildren
-        boolean wantsChildren
-        int deenRank
-        int familyRank
-        int careerRank
-        int financialStabilityRank
-        int lifestyleRank
-        boolean isComplete
-        datetime completedAt
-        datetime createdAt
-        datetime updatedAt
-    }
-    
-    CommunityPool {
-        string id PK
-        string name
-        string description
-        string location
-        boolean isActive
-        string organizerName
-        string organizerEmail
-        datetime createdAt
-        datetime updatedAt
-    }
-    
-    Match {
-        string id PK
-        string seekerId FK
-        string candidateId FK
-        string communityPoolId FK
-        string status
-        float compatibilityScore
-        int matchRound
-        datetime createdAt
-        datetime updatedAt
-    }
-    
-    MatchDecision {
-        string id PK
-        string matchId FK
-        string userId FK
-        string decision
-        string notes
-        datetime createdAt
-    }
-    
-    AccessCode {
-        string id PK
-        string code UK
-        boolean isUsed
-        string communityPoolId FK
-        datetime createdAt
-        datetime usedAt
-    }
+```typescript
+// Dual token system for enhanced security
+const securityModel = {
+  accessToken: {
+    purpose: 'API requests',
+    lifetime: '1 hour',
+    storage: 'httpOnly cookie',
+    autoRefresh: true
+  },
+  refreshToken: {
+    purpose: 'Token renewal',
+    lifetime: '7 days',
+    storage: 'httpOnly cookie',
+    rotation: 'on use'
+  },
+  csrfToken: {
+    purpose: 'State-changing operations',
+    lifetime: 'session',
+    storage: 'memory',
+    validation: 'per request'
+  }
+};
 ```
 
 ## Deployment Architecture
 
-### Development Environment
+### 🚀 Multi-Environment Strategy
 
 ```mermaid
 graph TB
-    subgraph "Local Development"
-        DevFrontend[Next.js Dev Server:3000]
-        DevBackend[Express Dev Server:3001]
-        DevDB[(SQLite Database)]
+    subgraph "Development"
+        DevNext[Next.js Dev Server]
+        DevDB[SQLite Database]
+        DevNext --> DevDB
     end
     
-    subgraph "Development Tools"
-        HotReload[Hot Reloading]
-        TypeScript[TypeScript Compiler]
-        Prisma[Prisma Studio]
-        Logs[Local Logs]
+    subgraph "Production"
+        Vercel[Vercel Edge Functions]
+        Supabase[Supabase PostgreSQL]
+        CDN[Global CDN]
+        Vercel --> Supabase
+        CDN --> Vercel
     end
     
-    DevFrontend <--> DevBackend
-    DevBackend <--> DevDB
-    DevFrontend --> HotReload
-    DevBackend --> TypeScript
-    DevDB --> Prisma
-    DevBackend --> Logs
+    subgraph "Testing"
+        Jest[Jest Test Suite]
+        TestDB[In-Memory SQLite]
+        Jest --> TestDB
+    end
 ```
 
-### Production Architecture (Recommended)
+### 🌐 Environment Configuration
+
+```typescript
+// Automatic environment detection
+const envConfig = {
+  development: {
+    database: 'SQLite',
+    auth: 'Local JWT',
+    logging: 'Console',
+    storage: 'Local files'
+  },
+  production: {
+    database: 'Supabase PostgreSQL',
+    auth: 'Supabase Auth + JWT',
+    logging: 'Vercel Analytics',
+    storage: 'Supabase Storage'
+  },
+  testing: {
+    database: 'In-Memory SQLite',
+    auth: 'Mock JWT',
+    logging: 'Test output',
+    storage: 'Mock storage'
+  }
+};
+```
+
+## Performance Architecture
+
+### ⚡ Optimization Strategies
+
+1. **Database Layer**
+   - SQLite for fast local development
+   - Supabase with connection pooling for production
+   - Automatic query optimization
+   - Index-based lookups
+
+2. **Frontend Layer**
+   - Next.js automatic code splitting
+   - Component-level lazy loading
+   - API response caching
+   - Progressive Web App capabilities
+
+3. **API Layer**
+   - Rate limiting to prevent abuse
+   - Response compression
+   - Automatic token refresh queuing
+   - Request deduplication
+
+### 📊 Monitoring & Analytics
+
+```typescript
+// Built-in monitoring points
+const monitoringPoints = {
+  database: {
+    queryPerformance: 'automatic',
+    connectionHealth: 'continuous',
+    errorTracking: 'comprehensive'
+  },
+  authentication: {
+    loginAttempts: 'tracked',
+    tokenRefresh: 'monitored',
+    securityEvents: 'logged'
+  },
+  api: {
+    responseTime: 'measured',
+    errorRates: 'tracked',
+    rateLimiting: 'enforced'
+  }
+};
+```
+
+## Scalability Considerations
+
+### 📈 Horizontal Scaling Support
+
+1. **Stateless Design**: All authentication via JWT tokens
+2. **Database Abstraction**: Easy migration between database systems
+3. **Microservice Ready**: Modular architecture supports service extraction
+4. **CDN Integration**: Static assets and API responses cacheable
+5. **Environment Flexibility**: Seamless dev-to-prod scaling
+
+### 🔄 Future Architecture Evolution
 
 ```mermaid
-graph TB
-    subgraph "CDN Layer"
-        CloudFlare[CloudFlare CDN]
-    end
+graph LR
+    Current[Current Monolith] --> Services[Microservices]
+    Services --> Auth[Auth Service]
+    Services --> Profile[Profile Service]
+    Services --> Matching[Matching Service]
+    Services --> Community[Community Service]
     
-    subgraph "Load Balancer"
-        ALB[Application Load Balancer]
-    end
-    
-    subgraph "Application Layer"
-        Frontend[Next.js App]
-        Backend[Express API]
-    end
-    
-    subgraph "Database Layer"
-        PostgreSQL[(PostgreSQL)]
-        Redis[(Redis Cache)]
-    end
-    
-    subgraph "Monitoring"
-        Logging[Centralized Logging]
-        Metrics[Application Metrics]
-    end
-    
-    Users --> CloudFlare
-    CloudFlare --> ALB
-    ALB --> Frontend
-    ALB --> Backend
-    Backend --> PostgreSQL
-    Backend --> Redis
-    Backend --> Logging
-    Frontend --> Metrics
+    Auth --> AuthDB[(Auth Database)]
+    Profile --> ProfileDB[(Profile Database)]
+    Matching --> MatchDB[(Match Database)]
+    Community --> CommunityDB[(Community Database)]
 ```
 
-## Performance Considerations
-
-### Optimization Strategies
-
-1. **Database Optimization**
-   - Proper indexing on frequently queried fields
-   - Query optimization for matching algorithm
-   - Connection pooling for concurrent requests
-
-2. **API Performance**
-   - Response caching for static data
-   - Pagination for large result sets
-   - Compression for API responses
-
-3. **Frontend Optimization**
-   - Code splitting and lazy loading
-   - Image optimization and WebP format
-   - Service worker for offline functionality
-
-### Scalability Patterns
-
-1. **Horizontal Scaling**
-   - Stateless API design
-   - Load balancer configuration
-   - Database read replicas
-
-2. **Caching Strategy**
-   - Redis for session management
-   - CDN for static assets
-   - Application-level caching
-
-3. **Monitoring & Observability**
-   - Application performance monitoring
-   - Error tracking and alerting
-   - User behavior analytics
-
-## Technology Decisions
-
-### Why Next.js?
-- Server-side rendering for better SEO
-- Built-in optimization features
-- TypeScript support out of the box
-- Active community and ecosystem
-
-### Why Express.js?
-- Lightweight and flexible
-- Extensive middleware ecosystem
-- Easy to test and maintain
-- Great TypeScript support
-
-### Why SQLite (Development)?
-- Zero configuration setup
-- Perfect for development and testing
-- Easy database file management
-- Prisma ORM compatibility
-
-### Why Prisma ORM?
-- Type-safe database queries
-- Excellent TypeScript integration
-- Migration management
-- Database introspection
-
-## Future Architecture Improvements
 
 ### Phase 2 Enhancements
 - Microservices architecture
