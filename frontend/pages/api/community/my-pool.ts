@@ -1,9 +1,10 @@
 import { NextApiRequest, NextApiResponse } from 'next';
-import { z } from 'zod';
+import { randomUUID } from 'crypto';
 import { db, isDatabaseConfigured } from '@/lib/server/database';
 import { corsMiddleware, securityHeadersMiddleware } from '@/lib/server/middleware';
 import { secureLog } from '@/lib/server/sanitizeLog';
 import { envConfig } from '@/lib/server/envConfig';
+import jwt from 'jsonwebtoken';
 
 function json(res: NextApiResponse, status: number, body: unknown) {
   res.status(status).json(body);
