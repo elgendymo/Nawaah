@@ -86,7 +86,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         // Find the user associated with this access code
         const { data: users } = await db.getUsersByAccessCode ?
           await db.getUsersByAccessCode(accessCode) :
-          await db.getUsersByCommunityPool(validCode.community_pools?.id || validCode.community_pool_id);
+          await db.getUsersByCommunityPool(validCode.community_pools?.id || validCode.communityPools?.id || 1);
 
         let incompleteUser = null;
 
@@ -95,14 +95,24 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           for (const user of users) {
             const { data: profile } = await db.getProfileByUserId(user.id);
             const isComplete = profile ? (
-              profile.name &&
+              profile.firstName &&
+              profile.lastName &&
               profile.age &&
-              profile.location &&
-              profile.bio &&
-              profile.interests &&
-              profile.education_level &&
-              profile.prayer_frequency &&
-              profile.relocate_preference
+              profile.gender &&
+              profile.city &&
+              profile.willingToRelocate &&
+              profile.prayerFrequency &&
+              profile.hijabView &&
+              profile.educationLevel &&
+              profile.smokingView &&
+              (profile.hasChildren !== null) &&
+              (profile.wantsChildren !== null) &&
+              profile.deenRank &&
+              profile.familyRank &&
+              profile.careerRank &&
+              profile.financialStabilityRank &&
+              profile.lifestyleRank &&
+              profile.isComplete
             ) : false;
 
             if (!profile || !isComplete) {
@@ -125,7 +135,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             valid: true,
             resumeIncomplete: true,
             communityPool: {
-              id: validCode.community_pools?.id || validCode.community_pool_id,
+              id: validCode.community_pools?.id || validCode.communityPools?.id || 1,
               name: validCode.community_pools?.name,
               location: validCode.community_pools?.location,
               description: validCode.community_pools?.description,
@@ -166,7 +176,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return json(res, 200, {
       valid: true,
       communityPool: {
-        id: validCode.community_pools?.id || validCode.community_pool_id,
+        id: validCode.community_pools?.id || validCode.communityPools?.id || 1,
         name: validCode.community_pools?.name,
         location: validCode.community_pools?.location,
         description: validCode.community_pools?.description,

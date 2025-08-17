@@ -143,7 +143,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           // Check if there's an incomplete profile associated with this code
           const { data: users } = await db.getUsersByAccessCode ?
             await db.getUsersByAccessCode(accessCode) :
-            await db.getUsersByCommunityPool(existingCode.community_pools?.id || existingCode.community_pool_id);
+            await db.getUsersByCommunityPool(existingCode.community_pools?.id || existingCode.communityPools?.id || 1);
 
           let incompleteUser = null;
           if (users && users.length > 0) {
@@ -151,14 +151,24 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
               if (user.email === email) {
                 const { data: profile } = await db.getProfileByUserId(user.id);
                 const isComplete = profile ? (
-                  profile.name &&
+                  profile.firstName &&
+                  profile.lastName &&
                   profile.age &&
-                  profile.location &&
-                  profile.bio &&
-                  profile.interests &&
-                  profile.education_level &&
-                  profile.prayer_frequency &&
-                  profile.relocate_preference
+                  profile.gender &&
+                  profile.city &&
+                  profile.willingToRelocate &&
+                  profile.prayerFrequency &&
+                  profile.hijabView &&
+                  profile.educationLevel &&
+                  profile.smokingView &&
+                  (profile.hasChildren !== null) &&
+                  (profile.wantsChildren !== null) &&
+                  profile.deenRank &&
+                  profile.familyRank &&
+                  profile.careerRank &&
+                  profile.financialStabilityRank &&
+                  profile.lifestyleRank &&
+                  profile.isComplete
                 ) : false;
 
                 if (!profile || !isComplete) {
@@ -175,7 +185,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
               id: existingCode.id,
               code: existingCode.code,
               community_pools: {
-                id: existingCode.community_pools?.id || existingCode.community_pool_id,
+                id: existingCode.community_pools?.id || existingCode.communityPools?.id || 1,
                 name: existingCode.community_pools?.name,
               },
             };
@@ -207,7 +217,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (validCode.is_used || validCode.isUsed) {
         const { data: users } = await db.getUsersByAccessCode ?
           await db.getUsersByAccessCode(accessCode) :
-          await db.getUsersByCommunityPool(validCode.community_pools?.id || validCode.community_pool_id);
+          await db.getUsersByCommunityPool(validCode.community_pools?.id || validCode.communityPools?.id || 1);
 
         let incompleteUser = null;
         if (users && users.length > 0) {
@@ -215,14 +225,24 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             if (user.email === email) {
               const { data: profile } = await db.getProfileByUserId(user.id);
               const isComplete = profile ? (
-                profile.name &&
+                profile.firstName &&
+                profile.lastName &&
                 profile.age &&
-                profile.location &&
-                profile.bio &&
-                profile.interests &&
-                profile.education_level &&
-                profile.prayer_frequency &&
-                profile.relocate_preference
+                profile.gender &&
+                profile.city &&
+                profile.willingToRelocate &&
+                profile.prayerFrequency &&
+                profile.hijabView &&
+                profile.educationLevel &&
+                profile.smokingView &&
+                (profile.hasChildren !== null) &&
+                (profile.wantsChildren !== null) &&
+                profile.deenRank &&
+                profile.familyRank &&
+                profile.careerRank &&
+                profile.financialStabilityRank &&
+                profile.lifestyleRank &&
+                profile.isComplete
               ) : false;
 
               if (!profile || !isComplete) {
@@ -243,7 +263,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           id: validCode.id,
           code: validCode.code,
           community_pools: {
-            id: validCode.community_pools?.id || validCode.community_pool_id,
+            id: validCode.community_pools?.id || validCode.communityPools?.id || 1,
             name: validCode.community_pools?.name,
           },
         };
@@ -259,8 +279,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           id: validCode.id,
           code: validCode.code,
           community_pools: {
-            id: validCode.community_pools.id,
-            name: validCode.community_pools.name,
+            id: validCode.community_pools?.id || validCode.communityPools?.id || 1,
+            name: validCode.community_pools?.name || validCode.communityPools?.name,
           },
         };
       }

@@ -174,18 +174,20 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
   async createUser(email: string, communityPoolId: number | string): Promise<DatabaseResult<any>> {
     try {
+      const now = new Date().toISOString();
       let result = await this.supabaseClient
         .from('users')
-        .insert({ email, communityPoolId })
+        .insert({ email, communityPoolId, createdAt: now, updatedAt: now })
         .select('id, email, communityPoolId')
         .maybeSingle();
 
       if ((result as any).error) {
         // If error mentions column not existing, try snake_case
-        if ((result as any).error.message?.includes('column') && (result as any).error.message?.includes('communityPoolId')) {
+        const message = (result as any).error.message || '';
+        if (message.includes('column') && (message.includes('communityPoolId') || message.includes('createdAt') || message.includes('updatedAt'))) {
           result = await this.supabaseClient
             .from('users')
-            .insert({ email, community_pool_id: communityPoolId })
+            .insert({ email, community_pool_id: communityPoolId, created_at: now, updated_at: now })
             .select('id, email, community_pool_id')
             .maybeSingle();
 
@@ -204,7 +206,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         // No error but no data - try snake_case as fallback
         result = await this.supabaseClient
           .from('users')
-          .insert({ email, community_pool_id: communityPoolId })
+          .insert({ email, community_pool_id: communityPoolId, created_at: now, updated_at: now })
           .select('id, email, community_pool_id')
           .maybeSingle();
 
@@ -226,19 +228,20 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
   async createUserWithId(id: string | number, email: string, communityPoolId: number | string): Promise<DatabaseResult<any>> {
     try {
+      const now = new Date().toISOString();
       let result = await this.supabaseClient
         .from('users')
-        .insert({ id, email, communityPoolId })
+        .insert({ id, email, communityPoolId, createdAt: now, updatedAt: now })
         .select('id, email, communityPoolId')
         .maybeSingle();
 
       if ((result as any).error) {
         // If error mentions column not existing, try snake_case
         const message: string = (result as any).error.message || '';
-        if (message.includes('column') && message.includes('communityPoolId')) {
+        if (message.includes('column') && (message.includes('communityPoolId') || message.includes('createdAt') || message.includes('updatedAt'))) {
           result = await this.supabaseClient
             .from('users')
-            .insert({ id, email, community_pool_id: communityPoolId })
+            .insert({ id, email, community_pool_id: communityPoolId, created_at: now, updated_at: now })
             .select('id, email, community_pool_id')
             .maybeSingle();
 
@@ -360,6 +363,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
   async upsertProfilePhase1(userId: string | number, payload: any): Promise<DatabaseResult<any>> {
     try {
+      const now = new Date().toISOString();
       const insertPayload = {
         user_id: userId,
         first_name: payload.firstName ?? null,
@@ -375,7 +379,8 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         smoking_view: payload.smokingView ?? null,
         has_children: payload.hasChildren ?? null,
         wants_children: payload.wantsChildren ?? null,
-        updated_at: new Date().toISOString(),
+        created_at: now,
+        updated_at: now,
       };
 
       const { data, error } = await this.supabaseClient

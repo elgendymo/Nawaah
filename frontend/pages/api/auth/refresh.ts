@@ -122,14 +122,24 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       profileStatus = {
         hasProfile: !!profile,
         isComplete: profile ? (
-          profile.name &&
+          profile.firstName &&
+          profile.lastName &&
           profile.age &&
-          profile.location &&
-          profile.bio &&
-          profile.interests &&
-          profile.education_level &&
-          profile.prayer_frequency &&
-          profile.relocate_preference
+          profile.gender &&
+          profile.city &&
+          profile.willingToRelocate &&
+          profile.prayerFrequency &&
+          profile.hijabView &&
+          profile.educationLevel &&
+          profile.smokingView &&
+          (profile.hasChildren !== null) &&
+          (profile.wantsChildren !== null) &&
+          profile.deenRank &&
+          profile.familyRank &&
+          profile.careerRank &&
+          profile.financialStabilityRank &&
+          profile.lifestyleRank &&
+          profile.isComplete
         ) : false
       };
     } catch (profileErr) {

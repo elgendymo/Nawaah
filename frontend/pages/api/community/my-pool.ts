@@ -77,7 +77,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }
 
       // Get community pool using the proper database method
-      const { data: pool, error: poolErr } = await db.getCommunityPoolById(user.community_pool_id);
+      const { data: pool, error: poolErr } = await db.getCommunityPoolById(user.communityPoolId || 1);
 
       if (poolErr) {
         secureLog.error('community.pool_query_failed', { requestId, error: poolErr.message });
@@ -96,7 +96,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         // Fallback to default pool if not found
         return json(res, 200, {
           pool: {
-            id: user.community_pool_id?.toString() || '1',
+            id: user.communityPoolId?.toString() || '1',
             name: 'Local Development Pool',
             location: 'Localhost',
             description: 'Development community for testing',
