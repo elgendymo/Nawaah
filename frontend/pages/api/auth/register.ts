@@ -83,7 +83,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
     const supabaseUrl = process.env.SUPABASE_URL;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    const jwtSecret = process.env.JWT_SECRET;
+    const jwtSecret = process.env.SUPABASE_JWT_SECRET || process.env.JWT_SECRET;
 
     if (!supabaseUrl) {
       secureLog.error('register.env_missing', { requestId, var: 'SUPABASE_URL' });
@@ -94,7 +94,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return json(res, 500, { error: 'server_configuration_error' });
     }
     if (!jwtSecret) {
-      secureLog.error('register.env_missing', { requestId, var: 'JWT_SECRET' });
+      secureLog.error('register.env_missing', { requestId, var: 'SUPABASE_JWT_SECRET or JWT_SECRET' });
       return json(res, 500, { error: 'server_configuration_error' });
     }
 
