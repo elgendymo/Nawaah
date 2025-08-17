@@ -1,5 +1,6 @@
-import { NextApiRequest, NextApiResponse } from 'next';
+import type { NextApiRequest, NextApiResponse } from 'next';
 import jwt from 'jsonwebtoken';
+import { z } from 'zod';
 import { serialize as serializeCookie } from 'cookie';
 import { db, isDatabaseConfigured } from '@/lib/server/database';
 import { corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware } from '@/lib/server/middleware';

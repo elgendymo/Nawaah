@@ -1,7 +1,7 @@
-import type { NextApiResponse } from 'next';
-import type { AuthenticatedRequest } from '@/lib/server/middleware';
-import { authMiddleware, corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware } from '@/lib/server/middleware';
+import type { NextApiRequest, NextApiResponse } from 'next';
+import jwt from 'jsonwebtoken';
 import { z } from 'zod';
+import { randomUUID } from 'crypto';
 import { db } from '@/lib/server/database';
 
 const Phase2Schema = z.object({
@@ -12,14 +12,7 @@ const Phase2Schema = z.object({
   lifestyleRank: z.number().int().min(1).max(5),
 });
 
-export default async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
-  securityHeadersMiddleware(req, res);
-  if (corsMiddleware(req, res)) return;
-  if (rateLimitMiddleware(req, res, { windowMs: 15 * 60 * 1000, max: 50 })) return;
-
-  const authFailed = await authMiddleware(req, res);
-  if (authFailed) return;
-
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', ['POST']);
     return res.status(405).json({ error: 'Method not allowed' });
@@ -35,4 +28,3 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
 
   return res.status(200).json({ success: true, profile });
 }
-

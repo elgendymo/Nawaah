@@ -1,7 +1,9 @@
-import type { NextApiResponse } from 'next';
+import type { NextApiRequest, NextApiResponse } from 'next';
+import jwt from 'jsonwebtoken';
+import { z } from 'zod';
+import { db } from '@/lib/server/database';
 import type { AuthenticatedRequest } from '@/lib/server/middleware';
 import { authMiddleware, corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware } from '@/lib/server/middleware';
-import { db } from '@/lib/server/database';
 
 export default async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
   securityHeadersMiddleware(req, res);
@@ -28,4 +30,3 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
 
   return res.status(200).json(status);
 }
-

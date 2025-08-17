@@ -115,6 +115,28 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       emailForToken = (user as any).email;
     }
 
+    // Check profile status for incomplete profile handling
+    let profileStatus = null;
+    try {
+      const { data: profile } = await db.getProfileByUserId(userIdForToken);
+      profileStatus = {
+        hasProfile: !!profile,
+        isComplete: profile ? (
+          profile.name &&
+          profile.age &&
+          profile.location &&
+          profile.bio &&
+          profile.interests &&
+          profile.education_level &&
+          profile.prayer_frequency &&
+          profile.relocate_preference
+        ) : false
+      };
+    } catch (profileErr) {
+      secureLog.warn('refresh.profile_check_failed', { userId: userIdForToken, err: (profileErr as any)?.message });
+      // Continue without profile status - client will handle via separate API call
+    }
+
     // Generate new access token
     const newAccessToken = jwt.sign(
       { userId: userIdForToken, type: 'access' },
@@ -138,10 +160,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     secureLog.info('Token refreshed successfully');
 
-    return res.status(200).json({
+    const response: any = {
       success: true,
       message: 'Token refreshed successfully'
-    });
+    };
+
+    // Include profile status if available to help client routing
+    if (profileStatus) {
+      response.profileStatus = profileStatus;
+    }
+
+    return res.status(200).json(response);
 
   } catch (error) {
     secureLog.error('Error in token refresh:', error);

@@ -1,6 +1,5 @@
-import type { NextApiRequest, NextApiResponse } from 'next';
-import jwt from 'jsonwebtoken';
-import { randomUUID } from 'crypto';
+import { NextApiRequest, NextApiResponse } from 'next';
+import { z } from 'zod';
 import { db, isDatabaseConfigured } from '@/lib/server/database';
 import { corsMiddleware, securityHeadersMiddleware } from '@/lib/server/middleware';
 import { secureLog } from '@/lib/server/sanitizeLog';

@@ -222,6 +222,14 @@ export class DatabaseClient {
     return { data, error: null };
   }
 
+  // Helper method specifically for array results to fix type errors
+  private formatSQLiteArrayResult<T>(data: T[] | null, error?: Error): DatabaseResult<T[]> {
+    if (error) {
+      return { data: [], error: { message: error.message } };
+    }
+    return { data: data || [], error: null };
+  }
+
   // Map DB row to API Profile shape (partial support if columns missing)
   private mapProfileRow(row: any): any {
     if (!row) return null;
@@ -944,6 +952,93 @@ export class DatabaseClient {
     } catch (error) {
       console.error('Supabase upsertProfilePhase2 error:', error);
       return this.formatSQLiteResult(null, error as Error);
+    }
+  }
+
+  // Get users by community pool ID (helper for access code resumption)
+  async getUsersByCommunityPool(poolId: number | string): Promise<DatabaseResult<any[]>> {
+    if (this.useSQLite && this.sqliteDb) {
+      try {
+        const rows = this.sqliteDb.prepare(`
+          SELECT id, email, community_pool_id, created_at, updated_at
+          FROM users 
+          WHERE community_pool_id = ?
+        `).all(poolId);
+        return this.formatSQLiteArrayResult(rows || []);
+      } catch (error) {
+        console.error('SQLite getUsersByCommunityPool error:', error);
+        return this.formatSQLiteArrayResult(null, error as Error);
+      }
+    }
+
+    if (!this.supabaseClient) {
+      return this.formatSQLiteArrayResult(null, new Error('No database client available'));
+    }
+
+    try {
+      const { data, error } = await this.supabaseClient
+        .from('users')
+        .select('id, email, community_pool_id, created_at, updated_at')
+        .eq('community_pool_id', poolId);
+
+      if (error) return { data: [], error: { message: error.message } };
+      return { data: data || [], error: null };
+    } catch (error) {
+      console.error('Supabase getUsersByCommunityPool error:', error);
+      return this.formatSQLiteArrayResult(null, error as Error);
+    }
+  }
+
+  // Get users by access code (for incomplete profile resumption)
+  async getUsersByAccessCode(accessCode: string): Promise<DatabaseResult<any[]>> {
+    if (this.useSQLite && this.sqliteDb) {
+      try {
+        const rows = this.sqliteDb.prepare(`
+          SELECT u.id, u.email, u.community_pool_id, u.created_at, u.updated_at
+          FROM users u
+          JOIN access_codes ac ON u.community_pool_id = ac.community_pool_id
+          WHERE ac.code = ? AND ac.is_used = 1
+        `).all(accessCode);
+        return this.formatSQLiteArrayResult(rows || []);
+      } catch (error) {
+        console.error('SQLite getUsersByAccessCode error:', error);
+        return this.formatSQLiteArrayResult(null, error as Error);
+      }
+    }
+
+    if (!this.supabaseClient) {
+      return this.formatSQLiteArrayResult(null, new Error('No database client available'));
+    }
+
+    try {
+      // First get the access code and its community pool
+      const { data: accessCodeData, error: codeError } = await this.supabaseClient
+        .from('access_codes')
+        .select('community_pool_id, is_used, isUsed')
+        .ilike('code', accessCode)
+        .single();
+
+      if (codeError || !accessCodeData) {
+        return { data: [], error: null };
+      }
+
+      // Check if the code is used (handle both snake_case and camelCase)
+      const isUsed = accessCodeData.is_used || accessCodeData.isUsed;
+      if (!isUsed) {
+        return { data: [], error: null };
+      }
+
+      // Get users from that community pool
+      const { data, error } = await this.supabaseClient
+        .from('users')
+        .select('id, email, community_pool_id, created_at, updated_at')
+        .eq('community_pool_id', accessCodeData.community_pool_id);
+
+      if (error) return { data: [], error: { message: error.message } };
+      return { data: data || [], error: null };
+    } catch (error) {
+      console.error('Supabase getUsersByAccessCode error:', error);
+      return this.formatSQLiteArrayResult(null, error as Error);
     }
   }
 }

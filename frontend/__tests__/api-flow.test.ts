@@ -15,8 +15,14 @@ const mockDb = {
 };
 
 jest.mock('@/lib/server/database', () => ({
-  db: mockDb,
-  isDatabaseConfigured: () => true,
+  db: {
+    claimAccessCode: jest.fn(),
+    getUserByEmail: jest.fn(),
+    createUser: jest.fn(),
+    getProfileByUserId: jest.fn(),
+    upsertProfilePhase1: jest.fn(),
+  },
+  isDatabaseConfigured: jest.fn(() => true),
 }));
 
 // Silence secureLog during tests

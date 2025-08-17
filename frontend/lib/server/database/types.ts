@@ -1,0 +1,108 @@
+// Database type definitions
+export interface SQLiteAccessCodeResult {
+  id: number;
+  code: string;
+  is_used: number; // SQLite uses 0/1 for boolean
+  community_pool_id: number;
+  community_pool_name: string;
+  location: string;
+  description: string;
+}
+
+export interface SQLiteUserResult {
+  id: number;
+  email: string;
+  community_pool_id: number;
+}
+
+export interface DatabaseResult<T> {
+  data: T | null;
+  error: { message: string } | null;
+}
+
+// Profile data types
+export interface ProfileData {
+  id?: string;
+  userId: string;
+  firstName?: string;
+  lastName?: string;
+  age?: number;
+  gender?: string;
+  city?: string;
+  bio?: string;
+  willingToRelocate?: string;
+  prayerFrequency?: string;
+  hijabView?: string;
+  educationLevel?: string;
+  smokingView?: string;
+  hasChildren?: boolean;
+  wantsChildren?: boolean;
+  deenRank?: number;
+  familyRank?: number;
+  careerRank?: number;
+  financialStabilityRank?: number;
+  lifestyleRank?: number;
+  isComplete?: boolean;
+  completedAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+// User data types
+export interface UserData {
+  id: string | number;
+  email: string;
+  communityPoolId?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+// Access code data types
+export interface AccessCodeData {
+  id: number;
+  code: string;
+  isUsed?: boolean;
+  is_used?: boolean;
+  usedAt?: string;
+  used_at?: string;
+  communityPools?: {
+    id: number;
+    name: string;
+    location?: string;
+    description?: string;
+  };
+  community_pools?: {
+    id: number;
+    name: string;
+    location?: string;
+    description?: string;
+  };
+}
+
+// Database interface
+export interface IDatabaseClient {
+  // Access code operations
+  getAccessCode(code: string): Promise<DatabaseResult<AccessCodeData>>;
+  claimAccessCode(code: string): Promise<DatabaseResult<AccessCodeData>>;
+  markAccessCodeAsUsed(codeId: number): Promise<DatabaseResult<any>>;
+
+  // User operations
+  createUser(email: string, communityPoolId: number | string): Promise<DatabaseResult<UserData>>;
+  createUserWithId(id: string | number, email: string, communityPoolId: number | string): Promise<DatabaseResult<UserData>>;
+  getUserByEmail(email: string): Promise<DatabaseResult<UserData>>;
+  getUserById(id: string | number): Promise<DatabaseResult<UserData>>;
+  getUsersByCommunityPool(poolId: number | string): Promise<DatabaseResult<UserData[]>>;
+  getUsersByAccessCode(accessCode: string): Promise<DatabaseResult<UserData[]>>;
+
+  // Profile operations
+  getProfileByUserId(userId: string | number): Promise<DatabaseResult<ProfileData>>;
+  upsertProfilePhase1(userId: string | number, payload: any): Promise<DatabaseResult<ProfileData>>;
+  upsertProfilePhase2(userId: string | number, payload: any): Promise<DatabaseResult<ProfileData>>;
+
+  // Community pool operations
+  getCommunityPoolById(poolId: number | string): Promise<DatabaseResult<any>>;
+
+  // Utility operations
+  healthCheck(): Promise<{ status: 'ok' | 'error', database: 'sqlite' | 'supabase', message?: string }>;
+  close(): Promise<void>;
+}
