@@ -48,22 +48,22 @@ export class MatchingService {
 
       // Transform to UserProfile format
       return (candidates || []).map(item => ({
-        id: item.user_id,
+        id: item.userId || item.user_id,
         age: item.age,
         city: item.city,
         gender: item.gender,
-        prayerFrequency: item.prayer_frequency,
-        educationLevel: item.education_level,
-        smokingView: item.smoking_view,
-        hasChildren: item.has_children,
-        wantsChildren: item.wants_children,
-        willingToRelocate: item.willing_to_relocate,
-        deenRank: item.deen_rank,
-        familyRank: item.family_rank,
-        careerRank: item.career_rank,
-        financialStabilityRank: item.financial_stability_rank,
-        lifestyleRank: item.lifestyle_rank,
-        isComplete: item.is_complete
+        prayerFrequency: item.prayerFrequency || item.prayer_frequency,
+        educationLevel: item.educationLevel || item.education_level,
+        smokingView: item.smokingView || item.smoking_view,
+        hasChildren: item.hasChildren || item.has_children,
+        wantsChildren: item.wantsChildren || item.wants_children,
+        willingToRelocate: item.willingToRelocate || item.willing_to_relocate,
+        deenRank: item.deenRank || item.deen_rank,
+        familyRank: item.familyRank || item.family_rank,
+        careerRank: item.careerRank || item.career_rank,
+        financialStabilityRank: item.financialStabilityRank || item.financial_stability_rank,
+        lifestyleRank: item.lifestyleRank || item.lifestyle_rank,
+        isComplete: item.isComplete || item.is_complete
       }));
     } catch (error) {
       console.error('Error fetching candidates:', error);
@@ -92,22 +92,22 @@ export class MatchingService {
       const preferences = parsePartnerPreferences(prefsRes ? (prefsRes as any).data : null);
 
       const profile: UserProfile = {
-        id: profileData.user_id,
+        id: profileData.userId || profileData.user_id,
         age: profileData.age,
         city: profileData.city,
         gender: profileData.gender,
-        prayerFrequency: profileData.prayer_frequency,
-        educationLevel: profileData.education_level,
-        smokingView: profileData.smoking_view,
-        hasChildren: profileData.has_children,
-        wantsChildren: profileData.wants_children,
-        willingToRelocate: profileData.willing_to_relocate,
-        deenRank: profileData.deen_rank,
-        familyRank: profileData.family_rank,
-        careerRank: profileData.career_rank,
-        financialStabilityRank: profileData.financial_stability_rank,
-        lifestyleRank: profileData.lifestyle_rank,
-        isComplete: profileData.is_complete
+        prayerFrequency: profileData.prayerFrequency || profileData.prayer_frequency,
+        educationLevel: profileData.educationLevel || profileData.education_level,
+        smokingView: profileData.smokingView || profileData.smoking_view,
+        hasChildren: profileData.hasChildren || profileData.has_children,
+        wantsChildren: profileData.wantsChildren || profileData.wants_children,
+        willingToRelocate: profileData.willingToRelocate || profileData.willing_to_relocate,
+        deenRank: profileData.deenRank || profileData.deen_rank,
+        familyRank: profileData.familyRank || profileData.family_rank,
+        careerRank: profileData.careerRank || profileData.career_rank,
+        financialStabilityRank: profileData.financialStabilityRank || profileData.financial_stability_rank,
+        lifestyleRank: profileData.lifestyleRank || profileData.lifestyle_rank,
+        isComplete: profileData.isComplete || profileData.is_complete
       };
 
       return { profile, preferences };
