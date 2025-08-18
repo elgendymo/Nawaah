@@ -30,14 +30,14 @@ ON CONFLICT (seeker_id, candidate_id) DO UPDATE SET
 SELECT
     m.id,
     m.score,
-    s.firstName as seeker_name,
+    s.firstname as seeker_name,
     s.gender as seeker_gender,
-    c.firstName as candidate_name,
+    c.firstname as candidate_name,
     c.gender as candidate_gender,
     m.created_at
 FROM matches m
-JOIN profiles s ON m.seeker_id = s.userId
-JOIN profiles c ON m.candidate_id = c.userId
+JOIN profiles s ON m.seeker_id = s.user_id
+JOIN profiles c ON m.candidate_id = c.user_id
 WHERE m.seeker_id = '1737d99a-b654-4a3e-941f-0d5f2844b9f0'
 ORDER BY m.created_at DESC
 LIMIT 5;
