@@ -9,6 +9,12 @@
       "NEXT_TELEMETRY_DISABLED": "1"
     }
   },
+  "crons": [
+    {
+      "path": "/api/cron/daily-matching",
+      "schedule": "0 2 * * *"
+    }
+  ],
   "headers": [
     {
       "source": "/api/(.*)",

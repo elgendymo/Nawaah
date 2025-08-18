@@ -28,7 +28,7 @@ const mockDatabase = {
   getActiveSeekers: jest.fn(),
 };
 
-jest.mock('../../lib/server/database/factory', () => ({
+jest.mock('@/lib/server/database', () => ({
   DatabaseFactory: {
     createClient: jest.fn(() => mockDatabase)
   }

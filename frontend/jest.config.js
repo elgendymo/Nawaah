@@ -37,7 +37,16 @@ const customJestConfig = {
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/$1',
   },
-  testTimeout: 10000
+  transformIgnorePatterns: [
+    'node_modules/(?!(isows|@supabase/.*)/)'
+  ],
+  testTimeout: 10000,
+  extensionsToTreatAsEsm: ['.ts', '.tsx'],
+  globals: {
+    'ts-jest': {
+      useESM: true
+    }
+  }
 }
 
 module.exports = createJestConfig(customJestConfig)

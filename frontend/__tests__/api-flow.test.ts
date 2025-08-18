@@ -5,21 +5,26 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 */
 
 // Mock DB module before importing handlers
+const mockDatabase = {
+  getAccessCode: jest.fn(),
+  claimAccessCode: jest.fn(),
+  getUserByEmail: jest.fn(),
+  createUser: jest.fn(),
+  getUserById: jest.fn(),
+  getProfileByUserId: jest.fn(),
+  upsertProfilePhase1: jest.fn(),
+  upsertProfilePhase2: jest.fn(),
+  getUsersByAccessCode: jest.fn(),
+  getUsersByCommunityPool: jest.fn(),
+};
 
 jest.mock('@/lib/server/database', () => ({
-  db: {
-    getAccessCode: jest.fn(),
-    claimAccessCode: jest.fn(),
-    getUserByEmail: jest.fn(),
-    createUser: jest.fn(),
-    getUserById: jest.fn(),
-    getProfileByUserId: jest.fn(),
-    upsertProfilePhase1: jest.fn(),
-    upsertProfilePhase2: jest.fn(),
-    getUsersByAccessCode: jest.fn(),
-    getUsersByCommunityPool: jest.fn(),
+  db: mockDatabase,
+  DatabaseFactory: {
+    createClient: jest.fn(() => mockDatabase)
   },
   isDatabaseConfigured: jest.fn(() => true),
+  isSupabaseConfigured: jest.fn(() => false)
 }));
 
 // Silence secureLog during tests

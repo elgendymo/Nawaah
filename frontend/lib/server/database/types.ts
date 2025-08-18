@@ -118,6 +118,10 @@ export interface IDatabaseClient {
   insertMatchExplanation(explanation: any): Promise<DatabaseResult<any>>;
   updateMatchRound(seekerId: string, round: number): Promise<DatabaseResult<any>>;
   getActiveSeekers(): Promise<DatabaseResult<any[]>>;
+  getInactiveSeekers?(daysSinceLastMatch: number): Promise<DatabaseResult<any[]>>;
+  getAllCommunityPools?(): Promise<DatabaseResult<any[]>>;
+  getCurrentMatches?(seekerId: string, matchRound: number): Promise<DatabaseResult<any[]>>;
+  updateMatchScore?(seekerId: string, candidateId: string, newScore: number): Promise<DatabaseResult<any>>;
 
   // Utility operations
   healthCheck(): Promise<{ status: 'ok' | 'error', database: 'sqlite' | 'supabase', message?: string }>;
