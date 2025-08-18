@@ -1,9 +1,9 @@
-'use client';
-
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { apiClient } from '@/lib/api';
 import { Leaf, LogOut, User, Settings } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useState, useEffect } from 'react';
+import { apiClient } from '@/lib/api';
+
+'use client';
 
 export function DashboardHeader() {
   const [communityPool, setCommunityPool] = useState('');

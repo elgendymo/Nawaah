@@ -562,6 +562,360 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     }
   }
 
+  async getPartnerPreferences(userId: string | number): Promise<DatabaseResult<any>> {
+    try {
+      const result = await this.supabaseClient
+        .from('partner_preferences')
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (result.error && result.error.code !== 'PGRST116') {
+        console.error('Supabase getPartnerPreferences error:', result.error);
+        return { data: null, error: { message: result.error.message } };
+      }
+
+      // Parse JSON fields if data exists
+      const preferences = result.data ? {
+        ...result.data,
+        acceptCities: result.data.accept_cities ? JSON.parse(result.data.accept_cities) : null,
+        acceptRelocate: result.data.accept_relocate ? JSON.parse(result.data.accept_relocate) : null,
+        acceptPrayer: result.data.accept_prayer ? JSON.parse(result.data.accept_prayer) : null,
+        acceptEducation: result.data.accept_education ? JSON.parse(result.data.accept_education) : null,
+        acceptSmoking: result.data.accept_smoking ? JSON.parse(result.data.accept_smoking) : null,
+        acceptHasChildren: result.data.accept_has_children ? JSON.parse(result.data.accept_has_children) : null,
+        acceptWantsChildren: result.data.accept_wants_children ? JSON.parse(result.data.accept_wants_children) : null,
+        importanceOverrides: result.data.importance_overrides ? JSON.parse(result.data.importance_overrides) : null,
+        dealBreakers: result.data.deal_breakers ? JSON.parse(result.data.deal_breakers) : null,
+      } : null;
+
+      return { data: preferences, error: null };
+    } catch (error) {
+      console.error('Supabase getPartnerPreferences error:', error);
+      return this.formatSQLiteResult(null, error as Error);
+    }
+  }
+
+  async upsertPartnerPreferences(userId: string | number, payload: any): Promise<DatabaseResult<any>> {
+    try {
+      // Check if preferences already exist
+      const existingResult = await this.supabaseClient
+        .from('partner_preferences')
+        .select('id')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      const preferencesData = {
+        user_id: userId,
+        accept_cities: payload.acceptCities ? JSON.stringify(payload.acceptCities) : null,
+        accept_relocate: payload.acceptRelocate ? JSON.stringify(payload.acceptRelocate) : null,
+        accept_prayer: payload.acceptPrayer ? JSON.stringify(payload.acceptPrayer) : null,
+        accept_education: payload.acceptEducation ? JSON.stringify(payload.acceptEducation) : null,
+        accept_smoking: payload.acceptSmoking ? JSON.stringify(payload.acceptSmoking) : null,
+        accept_has_children: payload.acceptHasChildren ? JSON.stringify(payload.acceptHasChildren) : null,
+        accept_wants_children: payload.acceptWantsChildren ? JSON.stringify(payload.acceptWantsChildren) : null,
+        age_min: payload.ageMin || null,
+        age_max: payload.ageMax || null,
+        importance_overrides: payload.importanceOverrides ? JSON.stringify(payload.importanceOverrides) : null,
+        deal_breakers: payload.dealBreakers ? JSON.stringify(payload.dealBreakers) : null,
+        updated_at: new Date().toISOString(),
+      };
+
+      let result;
+      if (existingResult.data) {
+        // Update existing preferences
+        result = await this.supabaseClient
+          .from('partner_preferences')
+          .update(preferencesData)
+          .eq('user_id', userId)
+          .select('*')
+          .maybeSingle();
+      } else {
+        // Create new preferences with explicit UUID
+        const explicitId = randomUUID();
+        result = await this.supabaseClient
+          .from('partner_preferences')
+          .insert({ 
+            id: explicitId, 
+            ...preferencesData,
+            created_at: new Date().toISOString()
+          })
+          .select('*')
+          .maybeSingle();
+      }
+
+      if (result.error) {
+        console.error('Supabase upsertPartnerPreferences error:', result.error);
+        return { data: null, error: { message: result.error.message } };
+      }
+
+      return { data: result.data, error: null };
+    } catch (error) {
+      console.error('Supabase upsertPartnerPreferences error:', error);
+      return this.formatSQLiteResult(null, error as Error);
+    }
+  }
+
+  async getMatchingCandidates(filters: { communityPoolId: string; seekerId: string; gender: string }): Promise<DatabaseResult<any[]>> {
+    try {
+      const result = await this.supabaseClient
+        .from('profiles')
+        .select(`
+          user_id,
+          age,
+          city,
+          gender,
+          prayer_frequency,
+          education_level,
+          smoking_view,
+          has_children,
+          wants_children,
+          willing_to_relocate,
+          deen_rank,
+          family_rank,
+          career_rank,
+          financial_stability_rank,
+          lifestyle_rank,
+          is_complete,
+          users!inner(
+            id,
+            is_active,
+            community_pool_id
+          )
+        `)
+        .eq('users.community_pool_id', filters.communityPoolId)
+        .eq('users.is_active', true)
+        .eq('is_complete', true)
+        .eq('gender', filters.gender)
+        .neq('user_id', filters.seekerId);
+
+      if (result.error) {
+        console.error('Supabase getMatchingCandidates error:', result.error);
+        return { data: [], error: { message: result.error.message } };
+      }
+
+      return { data: result.data || [], error: null };
+    } catch (error) {
+      console.error('Supabase getMatchingCandidates error:', error);
+      return this.formatSQLiteArrayResult([], error as Error);
+    }
+  }
+
+  async getProfileForMatching(userId: string): Promise<DatabaseResult<any>> {
+    try {
+      const result = await this.supabaseClient
+        .from('profiles')
+        .select('*')
+        .eq('user_id', userId)
+        .single();
+
+      if (result.error) {
+        console.error('Supabase getProfileForMatching error:', result.error);
+        return { data: null, error: { message: result.error.message } };
+      }
+
+      return { data: result.data, error: null };
+    } catch (error) {
+      console.error('Supabase getProfileForMatching error:', error);
+      return this.formatSQLiteResult(null, error as Error);
+    }
+  }
+
+  async getCandidatePreferences(userIds: string[]): Promise<DatabaseResult<any[]>> {
+    try {
+      const result = await this.supabaseClient
+        .from('partner_preferences')
+        .select('*')
+        .in('user_id', userIds);
+
+      if (result.error) {
+        console.error('Supabase getCandidatePreferences error:', result.error);
+        return { data: [], error: { message: result.error.message } };
+      }
+
+      return { data: result.data || [], error: null };
+    } catch (error) {
+      console.error('Supabase getCandidatePreferences error:', error);
+      return this.formatSQLiteArrayResult([], error as Error);
+    }
+  }
+
+  async insertMatchHistory(match: { id: string; seekerId: string; candidateId: string; score: number; reasons: string; timestamp: string }): Promise<DatabaseResult<any>> {
+    try {
+      const result = await this.supabaseClient
+        .from('match_history')
+        .insert({
+          id: match.id,
+          seeker_id: match.seekerId,
+          candidate_id: match.candidateId,
+          compatibility_score: match.score,
+          reasons: match.reasons,
+          created_at: match.timestamp
+        })
+        .select()
+        .single();
+
+      if (result.error) {
+        console.error('Supabase insertMatchHistory error:', result.error);
+        return { data: null, error: { message: result.error.message } };
+      }
+
+      return { data: result.data, error: null };
+    } catch (error) {
+      console.error('Supabase insertMatchHistory error:', error);
+      return this.formatSQLiteResult(null, error as Error);
+    }
+  }
+
+  async getMaxMatchRound(seekerId: string): Promise<DatabaseResult<number>> {
+    try {
+      const result = await this.supabaseClient
+        .from('match_history')
+        .select('match_round')
+        .eq('seeker_id', seekerId)
+        .order('match_round', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (result.error) {
+        console.error('Supabase getMaxMatchRound error:', result.error);
+        return { data: 0, error: { message: result.error.message } };
+      }
+
+      return { data: result.data?.match_round || 0, error: null };
+    } catch (error) {
+      console.error('Supabase getMaxMatchRound error:', error);
+      return { data: 0, error: { message: (error as Error).message } };
+    }
+  }
+
+  async getUserCommunityPool(userId: string): Promise<DatabaseResult<string>> {
+    try {
+      const result = await this.supabaseClient
+        .from('users')
+        .select('community_pool_id')
+        .eq('id', userId)
+        .single();
+
+      if (result.error) {
+        console.error('Supabase getUserCommunityPool error:', result.error);
+        return { data: null, error: { message: result.error.message } };
+      }
+
+      return { data: result.data.community_pool_id, error: null };
+    } catch (error) {
+      console.error('Supabase getUserCommunityPool error:', error);
+      return { data: null, error: { message: (error as Error).message } };
+    }
+  }
+
+  async getCandidatePreferencesSingle(userId: string): Promise<DatabaseResult<any>> {
+    try {
+      const result = await this.supabaseClient
+        .from('partner_preferences')
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (result.error) {
+        console.error('Supabase getCandidatePreferencesSingle error:', result.error);
+        return { data: null, error: { message: result.error.message } };
+      }
+
+      return { data: result.data, error: null };
+    } catch (error) {
+      console.error('Supabase getCandidatePreferencesSingle error:', error);
+      return this.formatSQLiteResult(null, error as Error);
+    }
+  }
+
+  async insertMatchRecord(match: any): Promise<DatabaseResult<any>> {
+    try {
+      const result = await this.supabaseClient
+        .from('matches')
+        .insert(match)
+        .select()
+        .single();
+
+      if (result.error) {
+        console.error('Supabase insertMatchRecord error:', result.error);
+        return { data: null, error: { message: result.error.message } };
+      }
+
+      return { data: result.data, error: null };
+    } catch (error) {
+      console.error('Supabase insertMatchRecord error:', error);
+      return this.formatSQLiteResult(null, error as Error);
+    }
+  }
+
+  async insertMatchExplanation(explanation: any): Promise<DatabaseResult<any>> {
+    try {
+      const result = await this.supabaseClient
+        .from('match_explanations')
+        .insert(explanation)
+        .select()
+        .single();
+
+      if (result.error) {
+        console.error('Supabase insertMatchExplanation error:', result.error);
+        return { data: null, error: { message: result.error.message } };
+      }
+
+      return { data: result.data, error: null };
+    } catch (error) {
+      console.error('Supabase insertMatchExplanation error:', error);
+      return this.formatSQLiteResult(null, error as Error);
+    }
+  }
+
+  async updateMatchRound(seekerId: string, round: number): Promise<DatabaseResult<any>> {
+    try {
+      const result = await this.supabaseClient
+        .from('match_rounds')
+        .upsert({
+          seeker_id: seekerId,
+          match_round: round,
+          updated_at: new Date().toISOString()
+        })
+        .select()
+        .single();
+
+      if (result.error) {
+        console.error('Supabase updateMatchRound error:', result.error);
+        return { data: null, error: { message: result.error.message } };
+      }
+
+      return { data: result.data, error: null };
+    } catch (error) {
+      console.error('Supabase updateMatchRound error:', error);
+      return this.formatSQLiteResult(null, error as Error);
+    }
+  }
+
+  async getActiveSeekers(): Promise<DatabaseResult<any[]>> {
+    try {
+      const result = await this.supabaseClient
+        .from('users')
+        .select(`
+          id,
+          profiles!inner(is_complete)
+        `)
+        .eq('is_active', true)
+        .eq('profiles.is_complete', true);
+
+      if (result.error) {
+        console.error('Supabase getActiveSeekers error:', result.error);
+        return { data: [], error: { message: result.error.message } };
+      }
+
+      return { data: result.data || [], error: null };
+    } catch (error) {
+      console.error('Supabase getActiveSeekers error:', error);
+      return this.formatSQLiteArrayResult([], error as Error);
+    }
+  }
+
   async close(): Promise<void> {
     // Supabase client doesn't need explicit closing
   }

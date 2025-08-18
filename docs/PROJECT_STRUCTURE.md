@@ -15,6 +15,19 @@ nawaah-platform/
 │   ├── frontend/
 │   │   ├── app/                     # Next.js 13+ app directory
 │   │   ├── components/              # Reusable React components
+│   │   │   ├── matches/             # 🆕 Matches dashboard module
+│   │   │   │   ├── index.ts         # Component exports
+│   │   │   │   ├── MatchesDashboard.tsx    # Main orchestrator
+│   │   │   │   ├── MatchesHeader.tsx       # Islamic welcome & guidance
+│   │   │   │   ├── MatchesEmpty.tsx        # Encouraging empty states
+│   │   │   │   └── TopMatchHighlight.tsx   # Premium match display
+│   │   │   ├── MatchCard.tsx        # 🔄 Enhanced with variants
+│   │   │   ├── AuthForm.tsx         # Authentication components
+│   │   │   ├── Header.tsx           # Navigation header
+│   │   │   ├── Hero.tsx             # Landing page hero
+│   │   │   ├── DashboardHeader.tsx  # Dashboard navigation
+│   │   │   ├── EmptyState.tsx       # Generic empty state
+│   │   │   └── CooldownBanner.tsx   # Rate limiting banner
 │   │   ├── lib/                     # Utility functions & clients
 │   │   ├── pages/api/              # API routes (Vercel)
 │   │   ├── public/                 # Static assets
@@ -22,6 +35,8 @@ nawaah-platform/
 │   │   ├── package.json            # Frontend dependencies
 │   │   ├── next.config.js          # Next.js configuration
 │   │   ├── vercel.json             # Vercel deployment config
+│   │   ├── tailwind.config.js      # 🔄 Updated with Islamic colors
+│   │   ├── app/globals.css         # 🔄 Enhanced with design system
 │   │   └── tsconfig.json           # TypeScript config
 │
 ├── ⚡ Backend API (Legacy/Separate)

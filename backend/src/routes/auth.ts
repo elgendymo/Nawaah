@@ -4,6 +4,7 @@ import { PrismaClient } from '@prisma/client';
 import jwt from 'jsonwebtoken';
 import { generateAccessToken, generateRefreshToken } from '../middleware/auth';
 import { logger } from '../utils/logger';
+import { BackendErrorHandler, ErrorResponses } from '../utils/error-handler';
 
 const router = express.Router();
 const prisma = new PrismaClient();
@@ -12,91 +13,85 @@ const prisma = new PrismaClient();
 router.post('/register', [
   body('accessCode').notEmpty().withMessage('Access code is required'),
   body('email').isEmail().withMessage('Valid email is required'),
-], async (req: Request, res: Response) => {
-  try {
-    logger.info('Registration attempt initiated');
+], BackendErrorHandler.asyncHandler(async (req: Request, res: Response) => {
+  logger.info('Registration attempt initiated');
 
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      logger.warn('Validation errors:', errors.array());
-      return res.status(400).json({ errors: errors.array() });
-    }
-
-    const { accessCode, email } = req.body;
-
-    // Verify access code
-    const validCode = await prisma.accessCode.findUnique({
-      where: { code: accessCode, isUsed: false },
-      include: { communityPool: true }
-    });
-
-    if (!validCode) {
-      logger.warn('Invalid access code attempt');
-      return res.status(400).json({ error: 'Invalid or used access code' });
-    }
-
-    // Check if email already exists
-    const existingUser = await prisma.user.findUnique({
-      where: { email }
-    });
-
-    if (existingUser) {
-      logger.warn('Email already registered');
-      return res.status(400).json({ error: 'Email already registered' });
-    }
-
-    // Create user and mark access code as used
-    const user = await prisma.user.create({
-      data: {
-        email,
-        communityPoolId: validCode.communityPoolId,
-        accessCodeId: validCode.id
-      }
-    });
-
-    // Mark access code as used
-    await prisma.accessCode.update({
-      where: { id: validCode.id },
-      data: { isUsed: true, usedAt: new Date() }
-    });
-
-    const token = generateAccessToken(user.id, user.email, user.role);
-    const refreshToken = generateRefreshToken(user.id);
-
-    // Set httpOnly cookies for enhanced security
-    res.cookie('auth_token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 3600000, // 1 hour
-      path: '/'
-    });
-
-    res.cookie('refresh_token', refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 7 * 24 * 3600000, // 7 days
-      path: '/'
-    });
-
-    logger.info('New user registered successfully');
-
-    res.status(201).json({
-      message: 'Registration successful',
-      user: {
-        id: user.id,
-        email: user.email,
-        role: user.role,
-        communityPool: validCode.communityPool?.name
-      }
-    });
-
-  } catch (error) {
-    logger.error('Registration error:', error);
-    res.status(500).json({ error: 'Registration failed', details: process.env.NODE_ENV === 'development' ? error : undefined });
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    logger.warn('Validation errors:', errors.array());
+    return ErrorResponses.validation(res, errors.array());
   }
-});
+
+  const { accessCode, email } = req.body;
+
+  // Verify access code
+  const validCode = await prisma.accessCode.findUnique({
+    where: { code: accessCode, isUsed: false },
+    include: { communityPool: true }
+  });
+
+  if (!validCode) {
+    logger.warn('Invalid access code attempt');
+    throw BackendErrorHandler.accessCodeError('Invalid or used access code');
+  }
+
+  // Check if email already exists
+  const existingUser = await prisma.user.findUnique({
+    where: { email }
+  });
+
+  if (existingUser) {
+    logger.warn('Email already registered');
+    throw BackendErrorHandler.registrationError('Email already registered');
+  }
+
+  // Create user and mark access code as used
+  const user = await prisma.user.create({
+    data: {
+      email,
+      communityPoolId: validCode.communityPoolId,
+      accessCodeId: validCode.id
+    }
+  });
+
+  // Mark access code as used
+  await prisma.accessCode.update({
+    where: { id: validCode.id },
+    data: { isUsed: true, usedAt: new Date() }
+  });
+
+  const token = generateAccessToken(user.id, user.email, user.role);
+  const refreshToken = generateRefreshToken(user.id);
+
+  // Set httpOnly cookies for enhanced security
+  res.cookie('auth_token', token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'strict',
+    maxAge: 3600000, // 1 hour
+    path: '/'
+  });
+
+  res.cookie('refresh_token', refreshToken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'strict',
+    maxAge: 7 * 24 * 3600000, // 7 days
+    path: '/'
+  });
+
+  logger.info('New user registered successfully');
+
+  res.status(201).json({
+    message: 'Registration successful',
+    user: {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      communityPool: validCode.communityPool?.name
+    }
+  });
+}));
 
 // Login with email (for returning users)
 router.post('/login', [

@@ -1,13 +1,12 @@
-// tests/accessibility.test.tsx
-
-import React from 'react';
-import { render } from '@testing-library/react';
-import { axe, toHaveNoViolations } from 'jest-axe';
 import '@testing-library/jest-dom';
+import { axe, toHaveNoViolations } from 'jest-axe';
+import { render } from '@testing-library/react';
 import { AuthForm } from '@/components/AuthForm';
-import { MatchCard } from '@/components/MatchCard';
 import { Header } from '@/components/Header';
+import { MatchCard } from '@/components/MatchCard';
 import {EducationLevel, Match} from '@/types';
+
+// tests/accessibility.test.tsx
 
 expect.extend(toHaveNoViolations);
 
@@ -16,7 +15,7 @@ describe('Accessibility Tests', () => {
     const { container } = render(<AuthForm />);
 
     // Wait for any async operations to complete
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await new Promise(resolve => setTimeout(resolve, 100));
 
     const results = await axe(container);
     expect(results).toHaveNoViolations();
@@ -52,12 +51,14 @@ describe('Accessibility Tests', () => {
             matchNumber={0}
         />
     );
+
     const results = await axe(container);
     expect(results).toHaveNoViolations();
   });
 
   test('Header navigation should be accessible', async () => {
     const { container } = render(<Header />);
+
     const results = await axe(container);
     expect(results).toHaveNoViolations();
   });

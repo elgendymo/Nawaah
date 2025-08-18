@@ -30,6 +30,7 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         email TEXT UNIQUE NOT NULL,
         community_pool_id INTEGER,
+        is_active BOOLEAN DEFAULT 1,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );
@@ -77,6 +78,57 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (user_id) REFERENCES users (id)
+      );
+
+      CREATE TABLE IF NOT EXISTS partner_preferences (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER UNIQUE NOT NULL,
+        accept_cities TEXT,
+        accept_relocate TEXT,
+        accept_prayer TEXT,
+        accept_education TEXT,
+        accept_smoking TEXT,
+        accept_has_children TEXT,
+        accept_wants_children TEXT,
+        age_min INTEGER,
+        age_max INTEGER,
+        importance_overrides TEXT,
+        deal_breakers TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users (id)
+      );
+
+      CREATE TABLE IF NOT EXISTS matches (
+        id TEXT PRIMARY KEY,
+        seeker_id TEXT NOT NULL,
+        candidate_id TEXT NOT NULL,
+        status TEXT DEFAULT 'PENDING_REVIEW',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS match_explanations (
+        id TEXT PRIMARY KEY,
+        match_id TEXT NOT NULL,
+        explanation TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (match_id) REFERENCES matches (id)
+      );
+
+      CREATE TABLE IF NOT EXISTS match_history (
+        id TEXT PRIMARY KEY,
+        seeker_id TEXT NOT NULL,
+        candidate_id TEXT NOT NULL,
+        compatibility_score REAL,
+        match_round INTEGER,
+        reasons TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS match_rounds (
+        seeker_id TEXT PRIMARY KEY,
+        match_round INTEGER,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );
     `);
 
@@ -461,6 +513,275 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
         database: 'sqlite',
         message: error instanceof Error ? error.message : 'Unknown error'
       };
+    }
+  }
+
+  async getPartnerPreferences(userId: string | number): Promise<DatabaseResult<any>> {
+    try {
+      const result = this.sqliteDb.prepare(`
+        SELECT * FROM partner_preferences WHERE user_id = ?
+      `).get(userId) as any;
+
+      if (!result) {
+        return { data: null, error: null };
+      }
+
+      // Parse JSON fields for SQLite
+      const preferences = {
+        ...result,
+        acceptCities: result.accept_cities ? JSON.parse(result.accept_cities) : null,
+        acceptRelocate: result.accept_relocate ? JSON.parse(result.accept_relocate) : null,
+        acceptPrayer: result.accept_prayer ? JSON.parse(result.accept_prayer) : null,
+        acceptEducation: result.accept_education ? JSON.parse(result.accept_education) : null,
+        acceptSmoking: result.accept_smoking ? JSON.parse(result.accept_smoking) : null,
+        acceptHasChildren: result.accept_has_children ? JSON.parse(result.accept_has_children) : null,
+        acceptWantsChildren: result.accept_wants_children ? JSON.parse(result.accept_wants_children) : null,
+        importanceOverrides: result.importance_overrides ? JSON.parse(result.importance_overrides) : null,
+        dealBreakers: result.deal_breakers ? JSON.parse(result.deal_breakers) : null,
+      };
+
+      return this.formatSQLiteResult(preferences);
+    } catch (error) {
+      console.error('SQLite getPartnerPreferences error:', error);
+      return this.formatSQLiteResult(null, error as Error);
+    }
+  }
+
+  async upsertPartnerPreferences(userId: string | number, payload: any): Promise<DatabaseResult<any>> {
+    try {
+      const exists = this.sqliteDb.prepare('SELECT id FROM partner_preferences WHERE user_id = ?').get(userId);
+      
+      if (exists) {
+        // Update existing preferences
+        this.sqliteDb.prepare(`
+          UPDATE partner_preferences SET
+            accept_cities = ?,
+            accept_relocate = ?,
+            accept_prayer = ?,
+            accept_education = ?,
+            accept_smoking = ?,
+            accept_has_children = ?,
+            accept_wants_children = ?,
+            age_min = ?,
+            age_max = ?,
+            importance_overrides = ?,
+            deal_breakers = ?,
+            updated_at = datetime('now')
+          WHERE user_id = ?
+        `).run(
+          payload.acceptCities ? JSON.stringify(payload.acceptCities) : null,
+          payload.acceptRelocate ? JSON.stringify(payload.acceptRelocate) : null,
+          payload.acceptPrayer ? JSON.stringify(payload.acceptPrayer) : null,
+          payload.acceptEducation ? JSON.stringify(payload.acceptEducation) : null,
+          payload.acceptSmoking ? JSON.stringify(payload.acceptSmoking) : null,
+          payload.acceptHasChildren ? JSON.stringify(payload.acceptHasChildren) : null,
+          payload.acceptWantsChildren ? JSON.stringify(payload.acceptWantsChildren) : null,
+          payload.ageMin || null,
+          payload.ageMax || null,
+          payload.importanceOverrides ? JSON.stringify(payload.importanceOverrides) : null,
+          payload.dealBreakers ? JSON.stringify(payload.dealBreakers) : null,
+          userId
+        );
+      } else {
+        // Insert new preferences
+        this.sqliteDb.prepare(`
+          INSERT INTO partner_preferences (
+            user_id, accept_cities, accept_relocate, accept_prayer,
+            accept_education, accept_smoking, accept_has_children,
+            accept_wants_children, age_min, age_max,
+            importance_overrides, deal_breakers,
+            created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+        `).run(
+          userId,
+          payload.acceptCities ? JSON.stringify(payload.acceptCities) : null,
+          payload.acceptRelocate ? JSON.stringify(payload.acceptRelocate) : null,
+          payload.acceptPrayer ? JSON.stringify(payload.acceptPrayer) : null,
+          payload.acceptEducation ? JSON.stringify(payload.acceptEducation) : null,
+          payload.acceptSmoking ? JSON.stringify(payload.acceptSmoking) : null,
+          payload.acceptHasChildren ? JSON.stringify(payload.acceptHasChildren) : null,
+          payload.acceptWantsChildren ? JSON.stringify(payload.acceptWantsChildren) : null,
+          payload.ageMin || null,
+          payload.ageMax || null,
+          payload.importanceOverrides ? JSON.stringify(payload.importanceOverrides) : null,
+          payload.dealBreakers ? JSON.stringify(payload.dealBreakers) : null
+        );
+      }
+
+      const result = this.sqliteDb.prepare('SELECT * FROM partner_preferences WHERE user_id = ?').get(userId);
+      return this.formatSQLiteResult(result);
+    } catch (error) {
+      console.error('SQLite upsertPartnerPreferences error:', error);
+      return this.formatSQLiteResult(null, error as Error);
+    }
+  }
+
+  async getMatchingCandidates(filters: { communityPoolId: string; seekerId: string; gender: string }): Promise<DatabaseResult<any[]>> {
+    try {
+      const stmt = this.sqliteDb.prepare(`
+        SELECT p.*, u.id, u.is_active, u.community_pool_id
+        FROM profiles p
+        INNER JOIN users u ON p.user_id = u.id
+        WHERE u.community_pool_id = ?
+        AND u.is_active = 1
+        AND p.is_complete = 1
+        AND p.gender = ?
+        AND p.user_id != ?
+      `);
+      
+      const results = stmt.all(filters.communityPoolId, filters.gender, filters.seekerId);
+      return this.formatSQLiteArrayResult(results);
+    } catch (error) {
+      console.error('SQLite getMatchingCandidates error:', error);
+      return this.formatSQLiteArrayResult([], error as Error);
+    }
+  }
+
+  async getProfileForMatching(userId: string): Promise<DatabaseResult<any>> {
+    try {
+      const result = this.sqliteDb.prepare('SELECT * FROM profiles WHERE user_id = ?').get(userId);
+      return this.formatSQLiteResult(result);
+    } catch (error) {
+      console.error('SQLite getProfileForMatching error:', error);
+      return this.formatSQLiteResult(null, error as Error);
+    }
+  }
+
+  async getCandidatePreferences(userIds: string[]): Promise<DatabaseResult<any[]>> {
+    try {
+      if (userIds.length === 0) {
+        return { data: [], error: null };
+      }
+      
+      const placeholders = userIds.map(() => '?').join(',');
+      const stmt = this.sqliteDb.prepare(`SELECT * FROM partner_preferences WHERE user_id IN (${placeholders})`);
+      const results = stmt.all(...userIds);
+      return this.formatSQLiteArrayResult(results);
+    } catch (error) {
+      console.error('SQLite getCandidatePreferences error:', error);
+      return this.formatSQLiteArrayResult([], error as Error);
+    }
+  }
+
+  async insertMatchHistory(match: { id: string; seekerId: string; candidateId: string; score: number; reasons: string; timestamp: string }): Promise<DatabaseResult<any>> {
+    try {
+      const stmt = this.sqliteDb.prepare(`
+        INSERT INTO match_history (id, seeker_id, candidate_id, compatibility_score, reasons, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `);
+      
+      const result = stmt.run(
+        match.id,
+        match.seekerId,
+        match.candidateId,
+        match.score,
+        match.reasons,
+        match.timestamp
+      );
+      
+      return this.formatSQLiteResult({ id: match.id, ...result });
+    } catch (error) {
+      console.error('SQLite insertMatchHistory error:', error);
+      return this.formatSQLiteResult(null, error as Error);
+    }
+  }
+
+  async getMaxMatchRound(seekerId: string): Promise<DatabaseResult<number>> {
+    try {
+      const stmt = this.sqliteDb.prepare(`
+        SELECT MAX(match_round) as max_round 
+        FROM match_history 
+        WHERE seeker_id = ?
+      `);
+      const result = stmt.get(seekerId) as any;
+      return { data: result?.max_round || 0, error: null };
+    } catch (error) {
+      console.error('SQLite getMaxMatchRound error:', error);
+      return { data: 0, error: { message: (error as Error).message } };
+    }
+  }
+
+  async getUserCommunityPool(userId: string): Promise<DatabaseResult<string>> {
+    try {
+      const result = this.sqliteDb.prepare('SELECT community_pool_id FROM users WHERE id = ?').get(userId) as any;
+      const communityPoolId = result?.community_pool_id;
+
+      if (communityPoolId === null || communityPoolId === undefined) {
+        return { data: null, error: { message: 'User community pool not found' } };
+      }
+
+      return this.formatSQLiteResult(String(communityPoolId));
+    } catch (error) {
+      console.error('SQLite getUserCommunityPool error:', error);
+      return { data: null, error: { message: (error as Error).message } };
+    }
+  }
+
+  async getCandidatePreferencesSingle(userId: string): Promise<DatabaseResult<any>> {
+    try {
+      const result = this.sqliteDb.prepare('SELECT * FROM partner_preferences WHERE user_id = ?').get(userId);
+      return this.formatSQLiteResult(result);
+    } catch (error) {
+      console.error('SQLite getCandidatePreferencesSingle error:', error);
+      return this.formatSQLiteResult(null, error as Error);
+    }
+  }
+
+  async insertMatchRecord(match: any): Promise<DatabaseResult<any>> {
+    try {
+      const stmt = this.sqliteDb.prepare(`
+        INSERT INTO matches (id, seeker_id, candidate_id, status, created_at)
+        VALUES (?, ?, ?, ?, ?)
+      `);
+      const result = stmt.run(match.id, match.seeker_id, match.candidate_id, match.status, match.created_at);
+      return this.formatSQLiteResult({ id: match.id, ...result });
+    } catch (error) {
+      console.error('SQLite insertMatchRecord error:', error);
+      return this.formatSQLiteResult(null, error as Error);
+    }
+  }
+
+  async insertMatchExplanation(explanation: any): Promise<DatabaseResult<any>> {
+    try {
+      const stmt = this.sqliteDb.prepare(`
+        INSERT INTO match_explanations (id, match_id, explanation, created_at)
+        VALUES (?, ?, ?, ?)
+      `);
+      const result = stmt.run(explanation.id, explanation.match_id, explanation.explanation, explanation.created_at);
+      return this.formatSQLiteResult({ id: explanation.id, ...result });
+    } catch (error) {
+      console.error('SQLite insertMatchExplanation error:', error);
+      return this.formatSQLiteResult(null, error as Error);
+    }
+  }
+
+  async updateMatchRound(seekerId: string, round: number): Promise<DatabaseResult<any>> {
+    try {
+      const stmt = this.sqliteDb.prepare(`
+        INSERT OR REPLACE INTO match_rounds (seeker_id, match_round, updated_at)
+        VALUES (?, ?, datetime('now'))
+      `);
+      const result = stmt.run(seekerId, round);
+      return this.formatSQLiteResult({ seeker_id: seekerId, match_round: round, ...result });
+    } catch (error) {
+      console.error('SQLite updateMatchRound error:', error);
+      return this.formatSQLiteResult(null, error as Error);
+    }
+  }
+
+  async getActiveSeekers(): Promise<DatabaseResult<any[]>> {
+    try {
+      const stmt = this.sqliteDb.prepare(`
+        SELECT u.id
+        FROM users u
+        INNER JOIN profiles p ON u.id = p.user_id
+        WHERE u.is_active = 1 AND p.is_complete = 1
+      `);
+      const results = stmt.all();
+      return this.formatSQLiteArrayResult(results);
+    } catch (error) {
+      console.error('SQLite getActiveSeekers error:', error);
+      return this.formatSQLiteArrayResult([], error as Error);
     }
   }
 

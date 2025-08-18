@@ -34,7 +34,10 @@
     "db:reset": "npm run migrate:reset --skip-seed && npm run seed:local",
     "db:push:prod": "npx prisma db push --schema=prisma/schema.production.prisma",
     "security:scan": "npm run test:security",
-    "security:full": "npm run security:scan && npm run audit"
+    "security:full": "npm run security:scan && npm run audit",
+    "fix-imports": "node ../scripts/fix-imports.js .",
+    "fix-imports:ts": "ts-node ../scripts/fix-imports-ts.ts .",
+    "cleanup": "npm run fix-imports && npm run lint"
   },
   "dependencies": {
     "@prisma/client": "^6.13.0",

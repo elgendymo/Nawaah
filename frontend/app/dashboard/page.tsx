@@ -1,14 +1,14 @@
-'use client';
-
-import { useState, useEffect, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
-import { apiClient } from '@/lib/api';
-import { Match, CooldownStatus, DecisionType } from '@/types';
-import { DashboardHeader } from '@/components/DashboardHeader';
-import { MatchCard } from '@/components/MatchCard';
-import { CooldownBanner } from '@/components/CooldownBanner';
-import { EmptyState } from '@/components/EmptyState';
 import { Heart, Clock, Users } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useState, useEffect, useCallback } from 'react';
+import { apiClient } from '@/lib/api';
+import { CooldownBanner } from '@/components/CooldownBanner';
+import { DashboardHeader } from '@/components/DashboardHeader';
+import { EmptyState } from '@/components/EmptyState';
+import { Match, CooldownStatus, DecisionType } from '@/types';
+import { MatchCard } from '@/components/MatchCard';
+
+'use client';
 
 export default function DashboardPage() {
   const [matches, setMatches] = useState<Match[]>([]);

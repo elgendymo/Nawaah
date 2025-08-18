@@ -77,7 +77,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     // Verify user still exists in DB, or fall back to Supabase Auth in Supabase mode
-    let userIdForToken = decoded.userId;
+    const userIdForToken = decoded.userId;
     let emailForToken: string | undefined;
 
     const { data: user, error } = await db.getUserById(decoded.userId);

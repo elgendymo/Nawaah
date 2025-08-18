@@ -1,4 +1,3 @@
-```markdown
 # Nawaah Platform
 
 Welcome to the Nawaah platform repository! This document provides all the necessary information to get started with development, understand the project structure, and find relevant documentation.
@@ -45,7 +44,7 @@ nawaah-platform/
 ```
 
 ## 🛠️ Development Commands
-   ```bash
+
 | Command | Description |
 |---------|-------------|
 | `npm run dev` | Start both frontend & backend |
@@ -53,28 +52,42 @@ nawaah-platform/
 | `npm test` | Run all tests |
 | `npm run lint` | Lint all code |
 | `npm run db:reset` | Reset local database |
-   cd backend && npm run dev
+
+```bash
+# Individual services
+cd backend && npm run dev   # Backend only
+cd frontend && npm run dev  # Frontend only
+```
+
 ## 🧪 Testing
 
 Access codes for testing:
-   
-- `LIS2024` - London Islamic Society Alumni  
-   cd frontend && npm run dev
-   ```
+- `LIS2024` - London Islamic Society Alumni
+
 ## 📖 Documentation
-- Input validation and sanitization
-- [🏗️ Architecture](./docs/ARCHITECTURE.md)
-- [🔐 Authentication](./docs/AUTHENTICATION.md)
-- [🗄️ Database Schema](./docs/DATABASE.md)
-- [🔒 Security Guidelines](./docs/SECURITY.md)
-- [🚀 Production Deployment](./PRODUCTION_DEPLOYMENT.md)
+
+### Core System Documentation
+- [🏗️ Architecture](./docs/ARCHITECTURE.md) - System architecture overview
+- [🔐 Authentication](./docs/AUTHENTICATION.md) - Auth system details
+- [🗄️ Database Schema](./docs/DATABASE.md) - Database structure
+- [🔒 Security Guidelines](./docs/SECURITY.md) - Security best practices
+
+### Business Logic & Features
+- [💕 Matching System](./frontend/docs/MATCHING_SYSTEM.md) - **Complete guide to the matching algorithm, business logic, and technical implementation**
+
+### Deployment & Operations
+- [🚀 Production Deployment](./PRODUCTION_DEPLOYMENT.md) - Production setup guide
 
 ## 🌍 Environments
-- **Limited Connection Pool**: SQLite has inherent concurrency limitations
+
 - **Development**: SQLite database, hot reload
 - **Staging**: PostgreSQL, full production simulation  
 - **Production**: Supabase PostgreSQL, optimized build
+
+### Known Limitations
+- **Limited Connection Pool**: SQLite has inherent concurrency limitations
 - **Limited Email Service**: Basic SMTP without delivery guarantees
+
 ## 🔧 Tech Stack
 
 ### Frontend
@@ -95,19 +108,28 @@ Access codes for testing:
 - **Frontend Hosting**: Vercel
 - **Database**: Supabase (production)
 - **Development**: Local SQLite
-- [ ] Payment processing for premium features
-- [ ] Mobile app development
+
+## 🤝 Contributing
+
+We welcome contributions from the Muslim tech community! Please see our [Contributing Guidelines](./CONTRIBUTING.md) for details on:
 
 1. Fork the repository
 2. Create feature branch (`git checkout -b feature/amazing-feature`)
 3. Commit changes (`git commit -m 'Add amazing feature'`)
 4. Push to branch (`git push origin feature/amazing-feature`)
 5. Open Pull Request
-## 🤝 Contributing
 
-We welcome contributions from the Muslim tech community! Please see our [Contributing Guidelines](./CONTRIBUTING.md) for details on:
+## 📋 Roadmap
+
+- [ ] Payment processing for premium features
+- [ ] Mobile app development
+- [ ] Advanced matching preferences
+- [ ] Community admin dashboard
+
+## 📄 License
+
 This project is licensed under the MIT License - see [LICENSE](LICENSE) file.
-- Issue reporting
+
 ## 💬 Support
 
 For support and questions:
@@ -122,4 +144,3 @@ For support and questions:
 ---
 
 *"And among His signs is that He created for you mates from among yourselves, that you may dwell in tranquility with them, and He has put love and mercy between your hearts." - Quran 30:21*
-```

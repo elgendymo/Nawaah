@@ -19,15 +19,18 @@ model User {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   // Community Pool relationship
-  communityPoolId String? @map("community_pool_id")
+  communityPoolId String?        @map("community_pool_id")
   communityPool   CommunityPool? @relation(fields: [communityPoolId], references: [id])
 
   // Access code relationship
-  accessCodeId String? @map("access_code_id")
+  accessCodeId String?     @map("access_code_id")
   accessCode   AccessCode? @relation(fields: [accessCodeId], references: [id])
 
   // Profile data
   profile Profile?
+
+  // Partner preferences for matching
+  partnerPreferences PartnerPreferences?
 
   // Matches where this user is the seeker
   matchesAsSeeker Match[] @relation("SeekerMatches")
@@ -47,19 +50,19 @@ model Profile {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   // Basic info
-  firstName String @map("first_name")
-  lastName  String @map("last_name")
+  firstName String  @map("first_name")
+  lastName  String  @map("last_name")
   age       Int
   gender    String // Gender enum values: MALE, FEMALE
   city      String
   bio       String?
 
   // Phase 1: Core Filtering (CSP) answers
-  willingToRelocate String @map("willing_to_relocate") // RelocatePreference enum values: YES, NO, WITHIN_CITY, WITHIN_COUNTRY
-  prayerFrequency   String @map("prayer_frequency") // PrayerFrequency enum values: FIVE_TIMES_DAILY, REGULARLY, SOMETIMES, RARELY
-  hijabView         String @map("hijab_view") // HijabView enum values: OBLIGATORY, RECOMMENDED, PERSONAL_CHOICE, UNIMPORTANT
-  educationLevel    String @map("education_level") // EducationLevel enum values: HIGH_SCHOOL, BACHELORS, MASTERS, PHD, VOCATIONAL, OTHER
-  smokingView       String @map("smoking_view") // SmokingView enum values: NEVER, SOCIALLY, REGULARLY, NO_PREFERENCE
+  willingToRelocate String  @map("willing_to_relocate") // RelocatePreference enum values: YES, NO, WITHIN_CITY, WITHIN_COUNTRY
+  prayerFrequency   String  @map("prayer_frequency") // PrayerFrequency enum values: FIVE_TIMES_DAILY, REGULARLY, SOMETIMES, RARELY
+  hijabView         String  @map("hijab_view") // HijabView enum values: OBLIGATORY, RECOMMENDED, PERSONAL_CHOICE, UNIMPORTANT
+  educationLevel    String  @map("education_level") // EducationLevel enum values: HIGH_SCHOOL, BACHELORS, MASTERS, PHD, VOCATIONAL, OTHER
+  smokingView       String  @map("smoking_view") // SmokingView enum values: NEVER, SOCIALLY, REGULARLY, NO_PREFERENCE
   hasChildren       Boolean @map("has_children")
   wantsChildren     Boolean @map("wants_children")
 
@@ -119,11 +122,14 @@ model Match {
   candidate   User   @relation("CandidateMatches", fields: [candidateId], references: [id])
 
   // Community pool context
-  communityPoolId String @map("community_pool_id")
+  communityPoolId String        @map("community_pool_id")
   communityPool   CommunityPool @relation(fields: [communityPoolId], references: [id])
 
   // Compatibility score (lower = more compatible)
   compatibilityScore Float @map("compatibility_score")
+
+  // Compatibility score percentage (0-100)
+  compatibilityScorePct Int? @map("compatibility_score_pct")
 
   // Match round info
   matchRound Int @default(1) @map("match_round")
@@ -133,6 +139,9 @@ model Match {
 
   // Match decisions
   decisions MatchDecision[]
+
+  // Match explanation
+  explanation MatchExplanations?
 
   @@map("matches")
 }
@@ -164,11 +173,74 @@ model AccessCode {
   users User[]
 
   // Community pool this code belongs to
-  communityPoolId String? @map("community_pool_id")
+  communityPoolId String?        @map("community_pool_id")
   communityPool   CommunityPool? @relation(fields: [communityPoolId], references: [id])
 
   createdAt DateTime  @default(now()) @map("created_at")
   usedAt    DateTime? @map("used_at")
 
   @@map("access_codes")
+}
+
+// New models for hybrid matching system
+
+enum Importance {
+  NONE
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+model PartnerPreferences {
+  id     String @id @default(uuid())
+  userId String @unique @map("user_id")
+
+  // Accept/Reject sets for CSP-style hard filters (store arrays as JSON)
+  acceptCities        String? @map("accept_cities") // JSON: ["Amsterdam","Rotterdam"]
+  acceptRelocate      String? @map("accept_relocate") // JSON: ["WITHIN_CITY","WITHIN_COUNTRY"]
+  acceptPrayer        String? @map("accept_prayer") // JSON: ["FIVE_TIMES_DAILY","REGULARLY"]
+  acceptEducation     String? @map("accept_education") // JSON: ["BACHELORS","MASTERS"]
+  acceptSmoking       String? @map("accept_smoking") // JSON: ["NEVER","NO_PREFERENCE"]
+  acceptHasChildren   String? @map("accept_has_children") // JSON: [true,false]
+  acceptWantsChildren String? @map("accept_wants_children") // JSON: [true]
+
+  // Numeric constraints
+  ageMin Int? @map("age_min")
+  ageMax Int? @map("age_max")
+
+  // Importance weights (overrides); keys map to feature names in code
+  importanceOverrides String? @map("importance_overrides") // JSON: {"prayerFrequency":"HIGH", "city":"MEDIUM"}
+
+  // Optional strict deal-breakers per feature
+  dealBreakers String? @map("deal_breakers") // JSON: {"prayerFrequency": true, "wantsChildren": true}
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("partner_preferences")
+}
+
+model MatchRuns {
+  id              String   @id @default(uuid())
+  communityPoolId String   @map("community_pool_id")
+  matchRound      Int      @map("match_round")
+  triggeredBy     String?  @map("triggered_by") // userId or "cron"
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@map("match_runs")
+}
+
+model MatchExplanations {
+  id        String   @id @default(uuid())
+  matchId   String   @unique @map("match_id")
+  reasons   String   @map("reasons") // JSON: [{"feature":"prayerFrequency", "contribution":0.18, "note":"aligned at FIVE_TIMES_DAILY"}]
+  penalties String?  @map("penalties") // JSON: [{"feature":"distance", "penalty":0.10, "note":"different cities"}]
+  createdAt DateTime @default(now()) @map("created_at")
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@map("match_explanations")
 }

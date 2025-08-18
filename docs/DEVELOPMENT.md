@@ -234,6 +234,248 @@ jest.mock('@/lib/server/database', () => ({
 }));
 ```
 
+## 🎨 **Matches Dashboard Development**
+
+### **Component Architecture**
+
+The matches dashboard follows a modular, scalable architecture with separation of concerns:
+
+```
+components/
+├── matches/                    # 🆕 Matches dashboard module
+│   ├── index.ts               # Clean exports
+│   ├── MatchesDashboard.tsx   # Main orchestrator
+│   ├── MatchesHeader.tsx      # Welcome & guidance
+│   ├── MatchesEmpty.tsx       # Empty state handling
+│   └── TopMatchHighlight.tsx  # Premium match display
+└── MatchCard.tsx              # Enhanced with variants
+```
+
+### **Islamic Design Implementation**
+
+#### **Name Privacy Protection**
+```typescript
+// Implements Islamic modesty principles
+const formatName = (firstName: string, lastName?: string) => {
+  if (!lastName) return firstName;
+  return `${firstName} ${lastName.charAt(0)}.`;
+};
+
+// Example: "Mohamed ElHassan" → "Mohamed E."
+```
+
+#### **Islamic Greetings System**
+```typescript
+const getWelcomeMessage = (firstName: string) => {
+  const messages = [
+    `Assalamu Alaikum ${firstName}! 🌟`,
+    `Welcome back, ${firstName}! ✨`,
+    `May Allah bless your search, ${firstName}! 🤲`,
+    `Peace be upon you, ${firstName}! 🌙`
+  ];
+  
+  // Consistent but varied messaging based on name
+  const messageIndex = firstName.length % messages.length;
+  return messages[messageIndex];
+};
+```
+
+#### **Encouraging Empty States**
+```typescript
+const encouragingMessages = [
+  "Your perfect match is being prepared by Allah's divine timing",
+  "Great things take time, and your match will be worth the wait",
+  "Allah knows what's best for you, trust in His plan",
+  "Your soulmate is out there, and this journey will lead you to them"
+];
+```
+
+### **Component Props & Usage**
+
+#### **MatchesDashboard Props**
+```typescript
+interface MatchesDashboardProps {
+  matches: Match[];
+  onDecision: (matchId: string, decision: DecisionType, notes?: string) => void;
+  canShowInterest: boolean;
+  isLoading?: boolean;
+  userFirstName?: string;
+}
+```
+
+#### **MatchCard Variants**
+```typescript
+// Default variant for main matches (full details)
+<MatchCard
+  match={match}
+  onDecision={handleDecision}
+  canShowInterest={true}
+  matchNumber={1}
+  variant="default"
+/>
+
+// Compact variant for secondary matches
+<MatchCard
+  match={match}
+  onDecision={handleDecision}
+  canShowInterest={true}
+  matchNumber={2}
+  variant="compact"
+/>
+```
+
+### **Animation System**
+
+#### **Staggered Card Reveals**
+```typescript
+// Cards appear with progressive delays
+const [animateCards, setAnimateCards] = useState(false);
+
+useEffect(() => {
+  const timer = setTimeout(() => setAnimateCards(true), 100);
+  return () => clearTimeout(timer);
+}, []);
+
+// CSS classes for smooth transitions
+const cardClasses = `transition-all duration-700 ${
+  animateCards 
+    ? 'opacity-100 translate-y-0' 
+    : 'opacity-0 translate-y-4'
+}`;
+```
+
+#### **Performance-Optimized Animations**
+```css
+/* Prefer transforms over position changes */
+.animate-card-reveal {
+  opacity: 0;
+  transform: translateY(1rem);
+  transition: all 0.7s ease;
+}
+
+.animate-card-reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+```
+
+### **Accessibility Implementation**
+
+#### **Keyboard Navigation**
+- All decision buttons are keyboard accessible
+- Tab order follows logical flow
+- Focus indicators clearly visible
+- ARIA labels for complex interactions
+
+#### **Screen Reader Support**
+```typescript
+// Semantic markup for compatibility scores
+<div 
+  className="compatibility-score"
+  aria-label={`${compatibilityPercentage}% compatibility match`}
+>
+  <Star className="h-4 w-4" aria-hidden="true" />
+  <span>{compatibilityPercentage}%</span>
+</div>
+```
+
+#### **Color Contrast Compliance**
+- All text meets WCAG 2.1 AA standards (4.5:1 ratio)
+- Interactive elements meet 3:1 ratio minimum
+- Color is never the only way to convey information
+
+### **State Management Patterns**
+
+#### **Decision Flow**
+```typescript
+const handleDecision = async (matchId: string, decision: DecisionType, notes?: string) => {
+  setIsSubmitting(true);
+  try {
+    await onDecision(matchId, decision, notes);
+    setShowDecisionForm(false);
+    // Success feedback handled by parent component
+  } catch (error) {
+    // Error handling delegated to parent
+  } finally {
+    setIsSubmitting(false);
+  }
+};
+```
+
+#### **Loading States**
+```typescript
+// Graceful loading with Islamic-themed messaging
+if (isLoading) {
+  return (
+    <div className="min-h-screen islamic-pattern">
+      <div className="text-center py-20">
+        <Sparkles className="h-12 w-12 text-emerald-500 mx-auto mb-4 animate-float" />
+        <h2 className="text-2xl font-semibold text-sage-700 mb-2">
+          Finding Your Perfect Matches...
+        </h2>
+        <p className="text-sage-500">
+          Please wait while we prepare your potential connections
+        </p>
+      </div>
+    </div>
+  );
+}
+```
+
+### **Testing Strategy**
+
+#### **Component Testing**
+```typescript
+// Test Islamic greeting variations
+describe('MatchesHeader', () => {
+  it('shows consistent greetings based on name', () => {
+    const { rerender } = render(
+      <MatchesHeader userFirstName="Ahmad" totalMatches={3} canShowInterest={true} />
+    );
+    const greeting1 = screen.getByText(/Assalamu Alaikum Ahmad/);
+    
+    rerender(<MatchesHeader userFirstName="Ahmad" totalMatches={3} canShowInterest={true} />);
+    const greeting2 = screen.getByText(/Assalamu Alaikum Ahmad/);
+    
+    expect(greeting1.textContent).toBe(greeting2.textContent);
+  });
+});
+```
+
+#### **Accessibility Testing**
+```typescript
+// Test keyboard navigation
+describe('MatchCard', () => {
+  it('supports keyboard navigation', () => {
+    render(<MatchCard {...defaultProps} />);
+    
+    const interestButton = screen.getByRole('button', { name: /Express Interest/i });
+    interestButton.focus();
+    expect(interestButton).toHaveFocus();
+    
+    fireEvent.keyDown(interestButton, { key: 'Tab' });
+    const maybeButton = screen.getByRole('button', { name: /Maybe Later/i });
+    expect(maybeButton).toHaveFocus();
+  });
+});
+```
+
+#### **Visual Regression Testing**
+```typescript
+// Test responsive breakpoints
+describe('MatchesDashboard responsiveness', () => {
+  const breakpoints = [320, 768, 1024, 1280];
+  
+  breakpoints.forEach(width => {
+    it(`renders correctly at ${width}px width`, () => {
+      cy.viewport(width, 800);
+      cy.visit('/matches');
+      cy.matchImageSnapshot(`matches-dashboard-${width}px`);
+    });
+  });
+});
+```
+
 ## 🔧 **Environment Configuration**
 
 ### **Development Environment Variables**

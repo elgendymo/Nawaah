@@ -1,10 +1,10 @@
-'use client';
-
-import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useState, useEffect } from 'react';
 import { apiClient } from '@/lib/api';
 import { AuthForm } from '@/components/AuthForm';
 import { Hero } from '@/components/Hero';
+
+'use client';
 
 export default function HomePage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);

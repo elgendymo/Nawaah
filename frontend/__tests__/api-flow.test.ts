@@ -1,7 +1,8 @@
+import type { NextApiRequest, NextApiResponse } from 'next';
+
 /* End-to-end-ish flow test of Next API handlers with mocked DB.
    Flow: verify access code -> register (issue JWT cookie) -> save phase1 -> save phase2 -> status
 */
-import type { NextApiRequest, NextApiResponse } from 'next';
 
 // Mock DB module before importing handlers
 
@@ -121,7 +122,7 @@ describe('Full registration and profile flow', () => {
     expect(authToken.length).toBeGreaterThan(10);
 
     // Step 3: Phase 1 save
-    const phase1Payload = { firstName: 'Ali', lastName: 'Z', age: 28, gender: 'MALE' };
+    const phase1Payload = { firstName: 'Ali', lastName: 'Z', age: 28, gender: 'MALE', city: 'Cairo' };
     // auth lookup for phase1
     db.getUserById.mockResolvedValueOnce({ data: { id: 123, email }, error: null });
     db.upsertProfilePhase1.mockResolvedValueOnce({
@@ -138,7 +139,7 @@ describe('Full registration and profile flow', () => {
     expect((p1.res as any)._body).toHaveProperty('profile');
 
     // Step 4: Phase 2 save
-    const phase2Payload = { deenRank: 5, familyRank: 4, careerRank: 3, financialStabilityRank: 4, lifestyleRank: 3 };
+    const phase2Payload = { deenRank: 5, familyRank: 4, careerRank: 3, financialStabilityRank: 2, lifestyleRank: 1 };
     // auth lookup for phase2
     db.getUserById.mockResolvedValueOnce({ data: { id: 123, email }, error: null });
     db.upsertProfilePhase2.mockResolvedValueOnce({

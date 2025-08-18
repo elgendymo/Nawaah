@@ -102,6 +102,23 @@ export interface IDatabaseClient {
   // Community pool operations
   getCommunityPoolById(poolId: number | string): Promise<DatabaseResult<any>>;
 
+  // Partner preferences operations
+  getPartnerPreferences(userId: string | number): Promise<DatabaseResult<any>>;
+  upsertPartnerPreferences(userId: string | number, payload: any): Promise<DatabaseResult<any>>;
+
+  // Matching operations
+  getMatchingCandidates(filters: { communityPoolId: string; seekerId: string; gender: string }): Promise<DatabaseResult<any[]>>;
+  getProfileForMatching(userId: string): Promise<DatabaseResult<any>>;
+  getCandidatePreferences(userIds: string[]): Promise<DatabaseResult<any[]>>;
+  getCandidatePreferencesSingle(userId: string): Promise<DatabaseResult<any>>;
+  insertMatchHistory(match: { id: string; seekerId: string; candidateId: string; score: number; reasons: string; timestamp: string }): Promise<DatabaseResult<any>>;
+  getMaxMatchRound(seekerId: string): Promise<DatabaseResult<number>>;
+  getUserCommunityPool(userId: string): Promise<DatabaseResult<string>>;
+  insertMatchRecord(match: any): Promise<DatabaseResult<any>>;
+  insertMatchExplanation(explanation: any): Promise<DatabaseResult<any>>;
+  updateMatchRound(seekerId: string, round: number): Promise<DatabaseResult<any>>;
+  getActiveSeekers(): Promise<DatabaseResult<any[]>>;
+
   // Utility operations
   healthCheck(): Promise<{ status: 'ok' | 'error', database: 'sqlite' | 'supabase', message?: string }>;
   close(): Promise<void>;

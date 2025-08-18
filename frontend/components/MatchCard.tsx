@@ -2,20 +2,30 @@
 
 import { useState } from 'react';
 import { Match, DecisionType } from '@/types';
-import { MapPin, GraduationCap, Heart, X, Clock, Star } from 'lucide-react';
+import { MapPin, GraduationCap, Heart, X, Star, Sparkles } from 'lucide-react';
 
 interface MatchCardProps {
   match: Match;
   onDecision: (matchId: string, decision: DecisionType, notes?: string) => void;
   canShowInterest: boolean;
   matchNumber: number;
+  variant?: 'default' | 'compact';
 }
 
-export function MatchCard({ match, onDecision, canShowInterest, matchNumber }: MatchCardProps) {
+export function MatchCard({ match, onDecision, canShowInterest, matchNumber, variant = 'default' }: MatchCardProps) {
   const [showDecisionForm, setShowDecisionForm] = useState(false);
   const [selectedDecision, setSelectedDecision] = useState<DecisionType | null>(null);
   const [notes, setNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const formatName = (firstName: string, lastName?: string) => {
+    if (!lastName) return firstName;
+    return `${firstName} ${lastName.charAt(0)}.`;
+  };
+
+  const getCompatibilityPercentage = () => {
+    return Math.round((1 - match.compatibilityScore / 10) * 100);
+  };
 
   const handleDecisionClick = (decision: DecisionType) => {
     if (decision === DecisionType.INTERESTED && !canShowInterest) {
@@ -53,20 +63,154 @@ export function MatchCard({ match, onDecision, canShowInterest, matchNumber }: M
       VOCATIONAL: 'Vocational Training',
       OTHER: 'Other'
     };
-    return labels[level] || level;
+    // Safe property access to prevent object injection
+    const validLevels = ['HIGH_SCHOOL', 'BACHELORS', 'MASTERS', 'PHD', 'VOCATIONAL', 'OTHER'];
+    return validLevels.includes(level) ? labels[level] : level;
   };
 
+  if (variant === 'compact') {
+    return (
+      <div className="card hover:shadow-lg transition-all duration-300 bg-gradient-to-br from-white to-sage-50/30">
+        {/* Compact Header */}
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center space-x-3">
+            <div className="bg-emerald-100 text-emerald-600 w-10 h-10 rounded-xl flex items-center justify-center font-bold">
+              {matchNumber}
+            </div>
+            <div>
+              <h3 className="text-lg font-bold text-sage-900">
+                {formatName(match.candidate.firstName)}
+              </h3>
+              <div className="flex items-center space-x-3 text-sm text-sage-600">
+                <span>Age {match.candidate.age}</span>
+                <span className="flex items-center space-x-1">
+                  <MapPin className="h-3 w-3" />
+                  <span>{match.candidate.city}</span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="text-right">
+            <div className="bg-gradient-to-r from-emerald-500 to-gold-500 text-white px-3 py-1 rounded-lg shadow">
+              <div className="flex items-center space-x-1">
+                <Star className="h-3 w-3 fill-current" />
+                <span className="text-sm font-bold">{getCompatibilityPercentage()}%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Compact Info */}
+        <div className="space-y-3 mb-4">
+          <div className="flex items-center space-x-2">
+            <GraduationCap className="h-4 w-4 text-emerald-600" />
+            <span className="text-sage-700 text-sm">{getEducationLabel(match.candidate.educationLevel)}</span>
+          </div>
+
+          {match.candidate.bio && (
+            <div className="bg-sage-50 rounded-lg p-3 border border-sage-100">
+              <p className="text-sage-700 text-xs line-clamp-2 leading-relaxed">
+                {match.candidate.bio}
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Compact Decision Section */}
+        {showDecisionForm ? (
+          <div className="bg-sage-50 rounded-lg p-3 space-y-3 border border-sage-200">
+            <div className="flex items-center justify-between">
+              <h4 className="font-medium text-sage-800 text-sm">
+                {selectedDecision === DecisionType.INTERESTED ? 'Express Interest' :
+                 selectedDecision === DecisionType.MAYBE ? 'Mark as Maybe' : 'Decline Match'}
+              </h4>
+              <button
+                onClick={() => setShowDecisionForm(false)}
+                className="text-sage-400 hover:text-sage-600"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              rows={2}
+              className="input-field resize-none text-sm"
+              placeholder="Optional notes..."
+            />
+
+            <div className="flex space-x-2">
+              <button
+                onClick={handleSubmitDecision}
+                disabled={isSubmitting}
+                className={`flex-1 py-2 px-3 rounded-lg font-medium text-sm transition-colors disabled:opacity-50 ${
+                  selectedDecision === DecisionType.INTERESTED
+                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                    : selectedDecision === DecisionType.MAYBE
+                    ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                    : 'bg-sage-600 hover:bg-sage-700 text-white'
+                }`}
+              >
+                {isSubmitting ? 'Submitting...' : 'Confirm'}
+              </button>
+              <button
+                onClick={() => setShowDecisionForm(false)}
+                className="px-3 py-2 rounded-lg border border-sage-300 text-sage-600 hover:bg-sage-50 text-sm"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex gap-2">
+            <button
+              onClick={() => handleDecisionClick(DecisionType.INTERESTED)}
+              disabled={!canShowInterest}
+              className={`flex-1 py-2 px-3 rounded-lg font-medium text-sm transition-all duration-200 flex items-center justify-center space-x-1 ${
+                canShowInterest
+                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow'
+                  : 'bg-sage-300 text-sage-500 cursor-not-allowed'
+              }`}
+            >
+              <Heart className="h-3 w-3" />
+              <span>Interest</span>
+            </button>
+
+            <button
+              onClick={() => handleDecisionClick(DecisionType.MAYBE)}
+              className="flex-1 py-2 px-3 rounded-lg font-medium text-sm bg-blue-600 hover:bg-blue-700 text-white transition-all duration-200 shadow"
+            >
+              Maybe
+            </button>
+
+            <button
+              onClick={() => handleDecisionClick(DecisionType.DECLINED)}
+              className="flex-1 py-2 px-3 rounded-lg font-medium text-sm bg-sage-600 hover:bg-sage-700 text-white transition-all duration-200 shadow"
+            >
+              Pass
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Default variant (existing full-size card with improvements)
   return (
     <div className="card hover:shadow-lg transition-all duration-300">
       {/* Match Header */}
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center space-x-3">
-          <div className="bg-emerald-100 text-emerald-600 w-10 h-10 rounded-full flex items-center justify-center font-bold">
+          <div className="bg-emerald-100 text-emerald-600 w-12 h-12 rounded-xl flex items-center justify-center font-bold">
             {matchNumber}
           </div>
           <div>
-            <h3 className="text-xl font-bold text-gray-900">{match.candidate.firstName}</h3>
-            <div className="flex items-center space-x-4 text-sm text-gray-600">
+            <h3 className="text-xl font-bold text-sage-900">
+              {formatName(match.candidate.firstName)}
+            </h3>
+            <div className="flex items-center space-x-4 text-sm text-sage-600">
               <span className="flex items-center space-x-1">
                 <span>Age {match.candidate.age}</span>
               </span>
@@ -79,13 +223,13 @@ export function MatchCard({ match, onDecision, canShowInterest, matchNumber }: M
         </div>
 
         <div className="text-right">
-          <div className="flex items-center space-x-1">
-            <Star className="h-4 w-4 text-gold-500" />
-            <span className="text-sm font-medium text-gray-600">
-              {(100 - match.compatibilityScore * 10).toFixed(0)}% Match
-            </span>
+          <div className="bg-gradient-to-r from-emerald-500 to-gold-500 text-white px-4 py-2 rounded-xl shadow-lg">
+            <div className="flex items-center space-x-2">
+              <Star className="h-4 w-4 fill-current" />
+              <span className="text-lg font-bold">{getCompatibilityPercentage()}%</span>
+            </div>
           </div>
-          <p className="text-xs text-gray-500">Compatibility Score</p>
+          <p className="text-xs text-sage-500 mt-1">Compatibility</p>
         </div>
       </div>
 
@@ -93,48 +237,53 @@ export function MatchCard({ match, onDecision, canShowInterest, matchNumber }: M
       <div className="space-y-4 mb-6">
         {/* Education */}
         <div className="flex items-center space-x-3">
-          <GraduationCap className="h-5 w-5 text-gray-400" />
-          <span className="text-gray-700">{getEducationLabel(match.candidate.educationLevel)}</span>
+          <div className="bg-emerald-100 p-2 rounded-lg">
+            <GraduationCap className="h-5 w-5 text-emerald-600" />
+          </div>
+          <span className="text-sage-700 font-medium">{getEducationLabel(match.candidate.educationLevel)}</span>
         </div>
 
         {/* Bio */}
         {match.candidate.bio && (
-          <div className="bg-gray-50 rounded-lg p-4">
-            <h4 className="font-medium text-gray-900 mb-2">About</h4>
-            <p className="text-gray-700 text-sm">{match.candidate.bio}</p>
+          <div className="bg-sage-50 rounded-xl p-4 border border-sage-100">
+            <h4 className="font-semibold text-sage-800 mb-2 flex items-center space-x-2">
+              <Sparkles className="h-4 w-4 text-gold-500" />
+              <span>About</span>
+            </h4>
+            <p className="text-sage-700 text-sm leading-relaxed">{match.candidate.bio}</p>
           </div>
         )}
 
         {/* Value Compatibility */}
-        <div className="bg-emerald-50 rounded-lg p-4">
-          <h4 className="font-medium text-gray-900 mb-3">Value Priorities</h4>
+        <div className="bg-emerald-50 rounded-xl p-4 border border-emerald-100">
+          <h4 className="font-semibold text-emerald-800 mb-3">Value Priorities</h4>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
             <div className="flex justify-between">
-              <span className="text-gray-600">Deen (Faith):</span>
+              <span className="text-sage-600">Deen (Faith):</span>
               <span className="font-medium text-emerald-700">
                 #{match.candidate.values.deen} - {getValueLabel(match.candidate.values.deen)}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-gray-600">Family:</span>
+              <span className="text-sage-600">Family:</span>
               <span className="font-medium text-emerald-700">
                 #{match.candidate.values.family} - {getValueLabel(match.candidate.values.family)}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-gray-600">Career:</span>
+              <span className="text-sage-600">Career:</span>
               <span className="font-medium text-emerald-700">
                 #{match.candidate.values.career} - {getValueLabel(match.candidate.values.career)}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-gray-600">Financial Stability:</span>
+              <span className="text-sage-600">Financial Stability:</span>
               <span className="font-medium text-emerald-700">
                 #{match.candidate.values.financialStability} - {getValueLabel(match.candidate.values.financialStability)}
               </span>
             </div>
             <div className="flex justify-between md:col-span-2">
-              <span className="text-gray-600">Lifestyle:</span>
+              <span className="text-sage-600">Lifestyle:</span>
               <span className="font-medium text-emerald-700">
                 #{match.candidate.values.lifestyle} - {getValueLabel(match.candidate.values.lifestyle)}
               </span>
@@ -145,22 +294,22 @@ export function MatchCard({ match, onDecision, canShowInterest, matchNumber }: M
 
       {/* Decision Form */}
       {showDecisionForm ? (
-        <div className="bg-gray-50 rounded-lg p-4 space-y-4">
+        <div className="bg-sage-50 rounded-xl p-4 space-y-4 border border-sage-200">
           <div className="flex items-center justify-between">
-            <h4 className="font-medium text-gray-900">
+            <h4 className="font-medium text-sage-900">
               {selectedDecision === DecisionType.INTERESTED ? 'Express Interest' :
                selectedDecision === DecisionType.MAYBE ? 'Mark as Maybe' : 'Decline Match'}
             </h4>
             <button
               onClick={() => setShowDecisionForm(false)}
-              className="text-gray-400 hover:text-gray-600"
+              className="text-sage-400 hover:text-sage-600"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label className="block text-sm font-medium text-sage-700 mb-2">
               Notes (Optional)
             </label>
             <textarea
@@ -180,12 +329,12 @@ export function MatchCard({ match, onDecision, canShowInterest, matchNumber }: M
             <button
               onClick={handleSubmitDecision}
               disabled={isSubmitting}
-              className={`flex-1 py-2 px-4 rounded-lg font-medium transition-colors disabled:opacity-50 ${
+              className={`flex-1 py-3 px-4 rounded-xl font-medium transition-colors disabled:opacity-50 ${
                 selectedDecision === DecisionType.INTERESTED
                   ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
                   : selectedDecision === DecisionType.MAYBE
                   ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                  : 'bg-gray-600 hover:bg-gray-700 text-white'
+                  : 'bg-sage-600 hover:bg-sage-700 text-white'
               }`}
             >
               {isSubmitting ? 'Submitting...' : 'Confirm Decision'}
@@ -199,34 +348,32 @@ export function MatchCard({ match, onDecision, canShowInterest, matchNumber }: M
           </div>
         </div>
       ) : (
-        /* Action Buttons */
-        <div className="flex space-x-3">
+        <div className="flex flex-col sm:flex-row gap-3">
           <button
             onClick={() => handleDecisionClick(DecisionType.INTERESTED)}
             disabled={!canShowInterest}
-            className={`btn-primary flex-1 flex items-center justify-center space-x-2 ${
-              !canShowInterest ? 'opacity-50 cursor-not-allowed' : ''
+            className={`flex-1 py-3 px-6 rounded-xl font-semibold transition-all duration-200 flex items-center justify-center space-x-2 ${
+              canShowInterest
+                ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg hover:shadow-xl'
+                : 'bg-sage-300 text-sage-500 cursor-not-allowed'
             }`}
-            title={!canShowInterest ? 'You can only show interest in 2 matches per round' : ''}
           >
             <Heart className="h-4 w-4" />
-            <span>Show Interest</span>
+            <span>Express Interest</span>
           </button>
 
           <button
             onClick={() => handleDecisionClick(DecisionType.MAYBE)}
-            className="btn-outline flex-1 flex items-center justify-center space-x-2"
+            className="flex-1 py-3 px-6 rounded-xl font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-all duration-200 shadow-lg hover:shadow-xl"
           >
-            <Clock className="h-4 w-4" />
-            <span>Maybe</span>
+            Maybe Later
           </button>
 
           <button
             onClick={() => handleDecisionClick(DecisionType.DECLINED)}
-            className="bg-gray-600 hover:bg-gray-700 text-white py-2 px-4 rounded-lg transition-colors flex items-center justify-center space-x-2"
+            className="flex-1 py-3 px-6 rounded-xl font-semibold bg-sage-600 hover:bg-sage-700 text-white transition-all duration-200 shadow-lg hover:shadow-xl"
           >
-            <X className="h-4 w-4" />
-            <span>Decline</span>
+            Not a Match
           </button>
         </div>
       )}

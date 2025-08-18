@@ -63,6 +63,19 @@ export abstract class BaseDatabaseClient implements IDatabaseClient {
   abstract upsertProfilePhase1(userId: string | number, payload: any): Promise<DatabaseResult<any>>;
   abstract upsertProfilePhase2(userId: string | number, payload: any): Promise<DatabaseResult<any>>;
   abstract getCommunityPoolById(poolId: number | string): Promise<DatabaseResult<any>>;
+  abstract getPartnerPreferences(userId: string | number): Promise<DatabaseResult<any>>;
+  abstract upsertPartnerPreferences(userId: string | number, payload: any): Promise<DatabaseResult<any>>;
+  abstract getMatchingCandidates(filters: { communityPoolId: string; seekerId: string; gender: string }): Promise<DatabaseResult<any[]>>;
+  abstract getProfileForMatching(userId: string): Promise<DatabaseResult<any>>;
+  abstract getCandidatePreferences(userIds: string[]): Promise<DatabaseResult<any[]>>;
+  abstract getCandidatePreferencesSingle(userId: string): Promise<DatabaseResult<any>>;
+  abstract insertMatchHistory(match: { id: string; seekerId: string; candidateId: string; score: number; reasons: string; timestamp: string }): Promise<DatabaseResult<any>>;
+  abstract getMaxMatchRound(seekerId: string): Promise<DatabaseResult<number>>;
+  abstract getUserCommunityPool(userId: string): Promise<DatabaseResult<string>>;
+  abstract insertMatchRecord(match: any): Promise<DatabaseResult<any>>;
+  abstract insertMatchExplanation(explanation: any): Promise<DatabaseResult<any>>;
+  abstract updateMatchRound(seekerId: string, round: number): Promise<DatabaseResult<any>>;
+  abstract getActiveSeekers(): Promise<DatabaseResult<any[]>>;
   abstract healthCheck(): Promise<{ status: 'ok' | 'error', database: 'sqlite' | 'supabase', message?: string }>;
   abstract close(): Promise<void>;
 }

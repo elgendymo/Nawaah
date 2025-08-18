@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { apiClient } from '@/lib/api';
 import { Phase1FormData, Gender, RelocatePreference, PrayerFrequency, HijabView, EducationLevel, SmokingView } from '@/types';
 import { User, MapPin, BookOpen, Heart, Home, Baby } from 'lucide-react';
+import { getErrorMessage } from '@/lib/error-handler';
 
 export default function ProfileSetupPage() {
   const [isLoading, setIsLoading] = useState(false);
@@ -34,8 +35,9 @@ export default function ProfileSetupPage() {
     try {
       await apiClient.savePhase1Profile(data);
       router.push('/profile/complete');
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to save profile');
+    } catch (err: unknown) {
+      const errorMessage = getErrorMessage(err, 'Failed to save profile');
+      setError(errorMessage);
     } finally {
       setIsLoading(false);
     }

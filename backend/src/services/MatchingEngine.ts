@@ -38,6 +38,12 @@ interface UserProfile {
   willingToRelocate?: string;
 }
 
+// Add type for Prisma query result
+interface CandidateQueryResult {
+  id: string;
+  profile: UserProfile | null;
+}
+
 interface CandidateWithProfile {
   userId: string;
   profile: UserProfile;
@@ -140,8 +146,8 @@ export class MatchingEngine {
 
     // Step 2: Transform candidates to match interface and apply CSP filtering
     const candidatesWithProfile: CandidateWithProfile[] = candidates
-      .filter(candidate => candidate.profile !== null)
-      .map(candidate => ({
+      .filter((candidate: CandidateQueryResult) => candidate.profile !== null)
+      .map((candidate: CandidateQueryResult) => ({
         userId: candidate.id,
         profile: candidate.profile!
       }));

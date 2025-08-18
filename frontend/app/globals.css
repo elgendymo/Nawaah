@@ -65,6 +65,30 @@
   .islamic-divider-text {
     @apply bg-white px-4 text-emerald-600 font-medium relative z-10;
   }
+
+  /* Shadow utilities */
+  .shadow-soft {
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  }
+
+  .shadow-glow {
+    box-shadow: 0 10px 15px -3px rgba(16, 185, 129, 0.2), 0 4px 6px -2px rgba(16, 185, 129, 0.1);
+  }
+
+  /* Line clamp utility */
+  .line-clamp-2 {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .line-clamp-3 {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
 }
 
 @layer utilities {
@@ -84,4 +108,51 @@
   .glass-effect {
     @apply bg-white/80 backdrop-blur-sm border border-white/20;
   }
+
+  /* Sage color utilities */
+  .bg-sage-50 { background-color: #f6f7f6; }
+  .bg-sage-100 { background-color: #e3e6e3; }
+  .bg-sage-200 { background-color: #c7cdc7; }
+  .bg-sage-300 { background-color: #a4aea4; }
+  .bg-sage-400 { background-color: #7d8a7d; }
+  .bg-sage-500 { background-color: #636f63; }
+  .bg-sage-600 { background-color: #4f5a4f; }
+  .bg-sage-700 { background-color: #414a41; }
+  .bg-sage-800 { background-color: #363d36; }
+  .bg-sage-900 { background-color: #2f342f; }
+
+  .text-sage-50 { color: #f6f7f6; }
+  .text-sage-100 { color: #e3e6e3; }
+  .text-sage-200 { color: #c7cdc7; }
+  .text-sage-300 { color: #a4aea4; }
+  .text-sage-400 { color: #7d8a7d; }
+  .text-sage-500 { color: #636f63; }
+  .text-sage-600 { color: #4f5a4f; }
+  .text-sage-700 { color: #414a41; }
+  .text-sage-800 { color: #363d36; }
+  .text-sage-900 { color: #2f342f; }
+
+  .border-sage-100 { border-color: #e3e6e3; }
+  .border-sage-200 { border-color: #c7cdc7; }
+  .border-sage-300 { border-color: #a4aea4; }
+
+  .hover\:bg-sage-50:hover { background-color: #f6f7f6; }
+  .hover\:bg-sage-600:hover { background-color: #4f5a4f; }
+  .hover\:bg-sage-700:hover { background-color: #414a41; }
+  .hover\:text-sage-600:hover { color: #4f5a4f; }
+
+  /* Gold color utilities */
+  .bg-gold-50 { background-color: #fffbeb; }
+  .bg-gold-100 { background-color: #fef3c7; }
+  .bg-gold-200 { background-color: #fde68a; }
+  .bg-gold-500 { background-color: #f59e0b; }
+  .bg-gold-600 { background-color: #d97706; }
+
+  .text-gold-500 { color: #f59e0b; }
+  .text-gold-600 { color: #d97706; }
+  .text-gold-700 { color: #b45309; }
+  .text-gold-800 { color: #92400e; }
+
+  .border-gold-100 { border-color: #fef3c7; }
+  .border-gold-200 { border-color: #fde68a; }
 }

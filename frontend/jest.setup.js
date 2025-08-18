@@ -8,6 +8,33 @@ expect.extend(toHaveNoViolations);
 // Configure testing library
 configure({ testIdAttribute: 'data-testid' });
 
+// Suppress specific React warnings that are out of our control
+const originalError = console.error;
+beforeAll(() => {
+  console.error = (...args) => {
+    if (
+      typeof args[0] === 'string' &&
+      (args[0].includes('ReactDOMTestUtils.act') ||
+       args[0].includes('Warning: An update to') ||
+       args[0].includes('not wrapped in act') ||
+       args[0].includes('Error generating match preview') ||
+       args[0].includes('Error fetching seeker data') ||
+       args[0].includes('Error inserting match') ||
+       args[0].includes('Error generating matches for seeker') ||
+       args[0].includes('Network timeout') ||
+       args[0].includes('Seeker profile is incomplete') ||
+       args[0].includes('User community pool not found'))
+    ) {
+      return;
+    }
+    originalError.call(console, ...args);
+  };
+});
+
+afterAll(() => {
+  console.error = originalError;
+});
+
 // Mock Next.js router
 jest.mock('next/router', () => ({
   useRouter() {
@@ -20,14 +47,13 @@ jest.mock('next/router', () => ({
       pop: jest.fn(),
       reload: jest.fn(),
       back: jest.fn(),
-      prefetch: jest.fn().mockResolvedValue(undefined),
-      beforePopState: jest.fn(),
+      prefetch: jest.fn(() => null),
+      beforePopState: jest.fn(() => null),
       events: {
         on: jest.fn(),
         off: jest.fn(),
         emit: jest.fn(),
       },
-      isFallback: false,
     };
   },
 }));
@@ -93,3 +119,26 @@ jest.mock('axios', () => ({
   put: jest.fn(),
   delete: jest.fn(),
 }));
+
+// Mock window.matchMedia
+Object.defineProperty(window, 'matchMedia', {
+  writable: true,
+  value: jest.fn().mockImplementation(query => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: jest.fn(), // deprecated
+    removeListener: jest.fn(), // deprecated
+    addEventListener: jest.fn(),
+    removeEventListener: jest.fn(),
+    dispatchEvent: jest.fn(),
+  })),
+});
+
+// Mock IntersectionObserver
+global.IntersectionObserver = class IntersectionObserver {
+  constructor() {}
+  observe() { return null; }
+  disconnect() { return null; }
+  unobserve() { return null; }
+};

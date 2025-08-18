@@ -1,11 +1,11 @@
-'use client';
-
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { Star, Heart, Users, Briefcase, DollarSign, Home, CheckCircle } from 'lucide-react';
 import { useForm } from 'react-hook-form';
+import { useRouter } from 'next/navigation';
+import { useState, useEffect } from 'react';
 import { apiClient } from '@/lib/api';
 import { Phase2FormData, ValueRanking } from '@/types';
-import { Star, Heart, Users, Briefcase, DollarSign, Home, CheckCircle } from 'lucide-react';
+
+'use client';
 
 const VALUES: ValueRanking[] = [
   {
@@ -66,9 +66,20 @@ export default function ProfileCompletePage() {
           setProfileName(`${profile.firstName} ${profile.lastName}`);
 
           // Load existing rankings if profile exists
+          const safeGetRank = (profile: any, valueId: string): number => {
+            const rankMap: Record<string, number> = {
+              deen: profile.deenRank,
+              family: profile.familyRank,
+              career: profile.careerRank,
+              financialStability: profile.financialStabilityRank,
+              lifestyle: profile.lifestyleRank
+            };
+            return rankMap[valueId] || VALUES.find(v => v.id === valueId)?.rank || 1;
+          };
+
           const existingRankings = VALUES.map(value => ({
             ...value,
-            rank: (profile as any)[`${value.id}Rank`] || value.rank
+            rank: safeGetRank(profile, value.id)
           }));
 
           setRankings(existingRankings.sort((a, b) => a.rank - b.rank));
@@ -136,18 +147,27 @@ export default function ProfileCompletePage() {
     setError('');
 
     try {
+      // Safe way to extract rankings without object injection vulnerabilities
+      const getRankByValueId = (valueId: string): number => {
+        const ranking = rankings.find(r => r.id === valueId);
+        return ranking?.rank || VALUES.find(v => v.id === valueId)?.rank || 1;
+      };
+
       const formData: Phase2FormData = {
-        deenRank: rankings.find(r => r.id === 'deen')?.rank || 1,
-        familyRank: rankings.find(r => r.id === 'family')?.rank || 2,
-        careerRank: rankings.find(r => r.id === 'career')?.rank || 3,
-        financialStabilityRank: rankings.find(r => r.id === 'financialStability')?.rank || 4,
-        lifestyleRank: rankings.find(r => r.id === 'lifestyle')?.rank || 5,
+        deenRank: getRankByValueId('deen'),
+        familyRank: getRankByValueId('family'),
+        careerRank: getRankByValueId('career'),
+        financialStabilityRank: getRankByValueId('financialStability'),
+        lifestyleRank: getRankByValueId('lifestyle'),
       };
 
       await apiClient.savePhase2Profile(formData);
       router.push('/dashboard');
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to complete profile');
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error
+        ? err.message
+        : (err as any)?.response?.data?.error || 'Failed to complete profile';
+      setError(errorMessage);
     } finally {
       setIsLoading(false);
     }

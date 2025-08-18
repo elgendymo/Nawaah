@@ -1,6 +1,6 @@
-'use client';
-
 import { TreePine, Shield, Heart, Users } from 'lucide-react';
+
+'use client';
 
 export function Hero() {
   return (

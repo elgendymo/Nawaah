@@ -1,17 +1,14 @@
-import { render, screen, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { Match, EducationLevel } from '@/types';
 import {AuthForm} from '@/components/AuthForm';
 import {MatchCard} from '@/components/MatchCard';
-import { Match, EducationLevel } from '@/types';
 
 describe('Security Tests - XSS Prevention', () => {
-  test('AuthForm should sanitize malicious input', async () => {
+  test('AuthForm should sanitize malicious input', () => {
     const maliciousInput = '<script>alert("xss")</script>';
 
     render(<AuthForm />);
-
-    // Wait for component to initialize
-    await new Promise(resolve => setTimeout(resolve, 0));
 
     const codeInput = screen.getByPlaceholderText(/access code/i);
 
@@ -96,7 +93,7 @@ describe('Security Tests - Input Validation', () => {
 });
 
 describe('Security Tests - CSRF Protection', () => {
-  test('should include CSRF token in requests', async () => {
+  test('should include CSRF token in requests', () => {
     render(<AuthForm />);
 
     const submitButton = screen.getByRole('button', { name: /verify code/i });

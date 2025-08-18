@@ -15,8 +15,13 @@
     "audit": "npm audit --audit-level=moderate",
     "audit:fix": "npm audit fix",
     "type-check": "tsc --noEmit",
-    "lighthouse": "lighthouse http://localhost:3000 --output=json --output-path=./reports/lighthouse.json",
-    "security:scan": "npm run test:security && npm run lighthouse"
+    "lighthouse": "node scripts/lighthouse-runner.js",
+    "lighthouse:ci": "node scripts/lighthouse-runner.js",
+    "security:scan": "npm run test:security && npm run lighthouse:ci",
+    "security:scan:full": "npm run test:security && npm run lighthouse",
+    "fix-imports": "node ../scripts/fix-imports.js .",
+    "fix-imports:ts": "ts-node ../scripts/fix-imports-ts.ts .",
+    "cleanup": "npm run fix-imports && npm run lint"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.3.2",

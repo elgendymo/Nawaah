@@ -101,11 +101,8 @@ smokingView: 'NEVER' | 'SOCIALLY' | 'REGULARLY' | 'NO_PREFERENCE'
 CREATE TABLE community_pools (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
+    location TEXT,
     description TEXT,
-    location TEXT NOT NULL,
-    isActive BOOLEAN DEFAULT true NOT NULL,
-    organizerName TEXT NOT NULL,
-    organizerEmail TEXT NOT NULL,
     createdAt DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updatedAt DATETIME NOT NULL
 );
@@ -117,57 +114,189 @@ CREATE TABLE access_codes (
     id TEXT PRIMARY KEY,
     code TEXT UNIQUE NOT NULL,
     isUsed BOOLEAN DEFAULT false NOT NULL,
-    communityPoolId TEXT,
-    createdAt DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
     usedAt DATETIME,
+    communityPoolId TEXT NOT NULL,
+    createdAt DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
     FOREIGN KEY (communityPoolId) REFERENCES community_pools(id)
 );
 ```
 
-### Matching System
+## 🎯 Matching System Tables
+
+The matching system uses a sophisticated algorithm combining Constraint Satisfaction Problem (CSP) filtering with Multi-Criteria Decision Making (MCDM) to find compatible matches while respecting Islamic principles.
+
+### Partner Preferences
+
+#### Partner Preferences Table
+```sql
+CREATE TABLE partner_preferences (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER UNIQUE NOT NULL,
+    accept_cities TEXT, -- JSON array of acceptable cities
+    accept_relocate TEXT, -- JSON array of acceptable relocation preferences  
+    accept_prayer TEXT, -- JSON array of acceptable prayer frequencies
+    accept_education TEXT, -- JSON array of acceptable education levels
+    accept_smoking TEXT, -- JSON array of acceptable smoking preferences
+    accept_has_children TEXT, -- JSON array of acceptable children preferences
+    accept_wants_children TEXT, -- JSON array of acceptable future children preferences
+    age_min INTEGER, -- Minimum acceptable age
+    age_max INTEGER, -- Maximum acceptable age
+    importance_overrides TEXT, -- JSON object for importance weight overrides
+    deal_breakers TEXT, -- JSON object for deal-breaker configurations
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+```
+
+**Field Descriptions:**
+- `accept_cities`: JSON array of acceptable city names
+- `accept_relocate`: JSON array of acceptable relocation preferences
+- `age_min/age_max`: Age range preferences for potential matches
+- `importance_overrides`: Custom weights for different compatibility factors
+- `deal_breakers`: Absolute requirements that cannot be compromised
+
+**Example JSON Structures:**
+```json
+// accept_cities example
+["New York", "Los Angeles", "Chicago"]
+
+// deal_breakers example
+{
+  "prayer_frequency": ["FIVE_TIMES_DAILY", "REGULARLY"],
+  "smoking": ["NEVER"],
+  "children": ["wants_children"]
+}
+
+// importance_overrides example
+{
+  "deen": 0.9,
+  "family": 0.8,
+  "career": 0.3
+}
+```
+
+### Core Matching Tables
 
 #### Matches Table
 ```sql
 CREATE TABLE matches (
-    id TEXT PRIMARY KEY,
-    seekerId TEXT NOT NULL,
-    candidateId TEXT NOT NULL,
-    communityPoolId TEXT NOT NULL,
-    status TEXT DEFAULT 'PENDING_REVIEW' NOT NULL,
-    compatibilityScore REAL NOT NULL,
-    matchRound INTEGER DEFAULT 1 NOT NULL,
-    createdAt DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    updatedAt DATETIME NOT NULL,
-    FOREIGN KEY (seekerId) REFERENCES users(id),
-    FOREIGN KEY (candidateId) REFERENCES users(id),
-    FOREIGN KEY (communityPoolId) REFERENCES community_pools(id)
+    id TEXT PRIMARY KEY, -- UUID for match identification
+    seeker_id TEXT NOT NULL, -- User who is seeking matches
+    candidate_id TEXT NOT NULL, -- User who is being matched
+    compatibility_score REAL, -- Calculated compatibility score (0-10)
+    status TEXT DEFAULT 'PENDING_REVIEW' CHECK (status IN ('PENDING_REVIEW', 'INTEREST_SHOWN', 'MUTUAL_INTEREST', 'DECLINED', 'EXPIRED')),
+    match_round INTEGER, -- Round/batch number for this match
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (seeker_id) REFERENCES users (id) ON DELETE CASCADE,
+    FOREIGN KEY (candidate_id) REFERENCES users (id) ON DELETE CASCADE,
+    UNIQUE (seeker_id, candidate_id, match_round)
 );
 ```
 
-**Match Status Values:**
-```typescript
-status: 'PENDING_REVIEW' | 'INTEREST_SHOWN' | 'MUTUAL_INTEREST' | 'DECLINED' | 'EXPIRED'
+**Match Status Workflow:**
+1. `PENDING_REVIEW` - Initial state when match is generated
+2. `INTEREST_SHOWN` - When one user expresses interest
+3. `MUTUAL_INTEREST` - When both users express interest
+4. `DECLINED` - When either user declines the match
+5. `EXPIRED` - When match expires without action
+
+**Compatibility Scoring:**
+- Score range: 0-10 (lower scores indicate better matches)
+- Based on weighted similarity across multiple dimensions
+- Factors include: age, education, values, location, lifestyle preferences
+
+#### Match Explanations Table
+```sql
+CREATE TABLE match_explanations (
+    id TEXT PRIMARY KEY, -- UUID for explanation identification
+    match_id TEXT NOT NULL,
+    explanation TEXT, -- JSON object containing detailed compatibility explanation
+    reason_codes TEXT, -- JSON array of reason codes for this match
+    score_breakdown TEXT, -- JSON object with detailed scoring breakdown
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (match_id) REFERENCES matches (id) ON DELETE CASCADE
+);
 ```
+
+**Example Explanation JSON:**
+```json
+{
+  "summary": "High compatibility based on shared religious values and life goals",
+  "strengths": [
+    "Both prioritize Deen (Faith) as most important",
+    "Similar prayer frequency preferences",
+    "Compatible education levels",
+    "Both want children"
+  ],
+  "considerations": [
+    "Different cities but both willing to relocate",
+    "Age difference within acceptable range"
+  ],
+  "score_details": {
+    "age_similarity": 0.85,
+    "values_alignment": 0.95,
+    "location_compatibility": 0.70,
+    "lifestyle_match": 0.80
+  }
+}
+```
+
+#### Match History Table
+```sql
+CREATE TABLE match_history (
+    id TEXT PRIMARY KEY, -- UUID for history record
+    seeker_id TEXT NOT NULL,
+    candidate_id TEXT NOT NULL,
+    compatibility_score REAL, -- Raw compatibility score
+    match_round INTEGER, -- Round when this match was attempted
+    reasons TEXT, -- JSON array of compatibility reasons
+    timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (seeker_id) REFERENCES users (id) ON DELETE CASCADE,
+    FOREIGN KEY (candidate_id) REFERENCES users (id) ON DELETE CASCADE
+);
+```
+
+### Match Management Tables
+
+#### Match Rounds Table
+```sql
+CREATE TABLE match_rounds (
+    seeker_id TEXT PRIMARY KEY,
+    match_round INTEGER DEFAULT 1, -- Current match round for this seeker
+    last_match_date TIMESTAMP, -- When the last match was generated
+    next_match_date TIMESTAMP, -- When the next match can be generated (cooldown)
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (seeker_id) REFERENCES users (id) ON DELETE CASCADE
+);
+```
+
+**Cooldown System:**
+- Prevents excessive matching attempts
+- Encourages thoughtful consideration of matches
+- Typically 7-day cooldown between match rounds
+- Aligns with Islamic principles of patience and reflection
 
 #### Match Decisions Table
 ```sql
 CREATE TABLE match_decisions (
-    id TEXT PRIMARY KEY,
-    matchId TEXT NOT NULL,
-    userId TEXT NOT NULL,
-    decision TEXT NOT NULL,
-    notes TEXT,
-    createdAt DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    FOREIGN KEY (matchId) REFERENCES matches(id) ON DELETE CASCADE,
-    FOREIGN KEY (userId) REFERENCES users(id),
-    UNIQUE(matchId, userId)
+    id TEXT PRIMARY KEY, -- UUID for decision record
+    match_id TEXT NOT NULL,
+    user_id TEXT NOT NULL, -- User who made the decision
+    decision TEXT NOT NULL CHECK (decision IN ('INTERESTED', 'DECLINED', 'MAYBE')),
+    notes TEXT, -- Optional notes from the user
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (match_id) REFERENCES matches (id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    UNIQUE (match_id, user_id)
 );
 ```
 
 **Decision Types:**
-```typescript
-decision: 'INTERESTED' | 'DECLINED' | 'MAYBE'
-```
+- `INTERESTED` - User wants to proceed with this match
+- `DECLINED` - User is not interested in this match
+- `MAYBE` - User wants to consider this match later
 
 ## Relationships & Constraints
 

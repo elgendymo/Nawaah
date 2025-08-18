@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { apiClient } from '@/lib/api';
 import { Eye, EyeOff, Key, Mail, CheckCircle } from 'lucide-react';
+import { useErrorHandler, getErrorMessage } from '@/lib/error-handler';
 
 interface AuthFormData {
   accessCode: string;
@@ -18,6 +19,7 @@ export function AuthForm() {
   const [communityPool, setCommunityPool] = useState<string>('');
   const [error, setError] = useState<string>('');
   const router = useRouter();
+  const { handleError } = useErrorHandler();
 
   const { register, handleSubmit, formState: { errors }, getValues} = useForm<AuthFormData>();
 
@@ -34,37 +36,10 @@ export function AuthForm() {
       } else {
         setError('Invalid access code. Please check and try again.');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Access code verification error:', err);
-
-      // Enhanced error handling for different scenarios
-      if (err.code === 'ERR_NETWORK' || err.message === 'Network Error') {
-        // Network connectivity issues
-        setError('Unable to connect to the server. Please check your internet connection and try again.');
-      } else if (err.code === 'ECONNREFUSED') {
-        setError('Server is not responding. Please try again in a moment.');
-      } else if (err.response?.status === 400) {
-        const errorData = err.response.data;
-        if (errorData.errors && Array.isArray(errorData.errors)) {
-          // Validation errors
-          setError(errorData.errors.map((e: any) => e.msg).join(', '));
-        } else if (errorData.error) {
-          // Specific error message
-          setError(errorData.error);
-        } else {
-          setError('Invalid access code format');
-        }
-      } else if (err.response?.status === 429) {
-        setError('Too many attempts. Please wait a few minutes before trying again.');
-      } else if (err.response?.status >= 500) {
-        setError('Server error. Please try again later.');
-      } else if (err.response?.status === 404) {
-        setError('Service not found. Please contact support if this persists.');
-      } else {
-        // Ensure we always set a string, never an object
-        const errorMessage = err.response?.data?.error || err.response?.data?.message || err.message || 'Invalid access code. Please check and try again.';
-        setError(typeof errorMessage === 'string' ? errorMessage : 'An unexpected error occurred. Please try again.');
-      }
+      const error = handleError(err, 'Invalid access code. Please check and try again.');
+      setError(error.message);
     } finally {
       setIsLoading(false);
     }
@@ -77,11 +52,12 @@ export function AuthForm() {
     try {
       await apiClient.register(data.accessCode, data.email);
       router.push('/profile/setup');
-    } catch (err: any) {
-      if (err.response?.data?.error?.includes('already registered')) {
+    } catch (err: unknown) {
+      const error = handleError(err, 'Registration failed');
+      if (error.message.includes('already registered')) {
         setStep('login');
       } else {
-        setError(err.response?.data?.error || 'Registration failed');
+        setError(error.message);
       }
     } finally {
       setIsLoading(false);
@@ -104,8 +80,9 @@ export function AuthForm() {
       } else {
         router.push('/dashboard');
       }
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Login failed');
+    } catch (err: unknown) {
+      const errorMessage = getErrorMessage(err, 'Login failed');
+      setError(errorMessage);
     } finally {
       setIsLoading(false);
     }
