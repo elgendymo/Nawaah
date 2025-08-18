@@ -43,29 +43,69 @@ export const authMiddleware = async (
     // Lookup user via database client (uses service key in prod)
     const { data: user, error } = await db.getUserById(decoded.userId);
     if (error || !user) {
+      console.log('🔍 User not found in database, attempting self-heal', {
+        userId: decoded.userId,
+        error: error?.message
+      });
+
       // Self-heal in Supabase mode: create DB user if missing
       if (cfg.useSupabase && cfg.serviceKey && cfg.supabaseUrl) {
         try {
           const { createClient } = await import('@supabase/supabase-js');
           const supabaseAdmin = createClient(cfg.supabaseUrl, cfg.serviceKey);
+
+          console.log('🔧 Attempting to fetch user from Supabase Auth', { userId: decoded.userId });
           const { data: authUser, error: authErr } = await supabaseAdmin.auth.admin.getUserById(decoded.userId);
+
           if (!authErr && authUser?.user) {
             const email = authUser.user.email || '';
-            const poolId = (authUser.user.user_metadata as any)?.communityPoolId ?? 1;
+            const poolId = (authUser.user.user_metadata as any)?.communityPoolId ?? null;
+
+            console.log('✅ Found user in Supabase Auth, creating database record', {
+              userId: decoded.userId,
+              email: email ? '***' : 'none',
+              poolId
+            });
+
+            // Create user with explicit ID and proper pool assignment
             const link = await db.createUserWithId(decoded.userId, email, poolId);
             if (!link.error && link.data) {
+              console.log('✅ Self-heal successful: created user in database', {
+                userId: decoded.userId,
+                dbUserId: link.data.id
+              });
+
               req.userId = decoded.userId;
               req.user = { id: String(link.data.id), email: (link.data as any).email };
               if (next) next();
               return false;
+            } else {
+              console.error('❌ Self-heal failed: could not create user in database', {
+                userId: decoded.userId,
+                error: link.error?.message
+              });
             }
+          } else {
+            console.error('❌ Self-heal failed: user not found in Supabase Auth', {
+              userId: decoded.userId,
+              authError: authErr?.message
+            });
           }
         } catch (e) {
+          console.error('❌ Self-heal exception', {
+            userId: decoded.userId,
+            error: (e as any)?.message,
+            stack: (e as any)?.stack
+          });
           secureLog.warn('auth.self_heal_failed', { userId: decoded.userId, err: (e as any)?.message });
         }
       }
+
       secureLog.warn('auth.user_not_found', { userId: decoded.userId });
-      res.status(401).json({ error: 'User not found' });
+      res.status(401).json({
+        error: 'User not found',
+        message: 'Your account could not be found. Please sign in again.'
+      });
       return true; // Authentication failed
     }
 

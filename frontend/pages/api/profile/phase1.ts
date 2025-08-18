@@ -46,7 +46,6 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
   const startTime = Date.now();
   console.log('📝 Phase1 Profile API - Request started', {
     method: req.method,
-    userId: req.userId || 'undefined',
     timestamp: new Date().toISOString(),
     userAgent: req.headers['user-agent'],
     ip: req.headers['x-forwarded-for'] || req.socket.remoteAddress
@@ -63,16 +62,22 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
 
     // Rate limiting
     if (rateLimitMiddleware(req, res, {windowMs: 15 * 60 * 1000, max: 100})) {
-      console.log('⚠️ Phase1 Profile API - Rate limit exceeded for user:', req.userId);
+      console.log('⚠️ Phase1 Profile API - Rate limit exceeded');
       return;
     }
 
     // Authenticate user
     const authResult = await authMiddleware(req, res);
     if (authResult) {
-      console.log('🔒 Phase1 Profile API - Authentication failed');
+      console.log('🔒 Phase1 Profile API - Authentication failed for user:', req.userId || 'unknown');
       return;
     }
+
+    // Now we can safely log the authenticated user ID
+    console.log('✅ Phase1 Profile API - User authenticated', {
+      userId: req.userId,
+      method: req.method
+    });
 
     if (req.method !== 'POST') {
       console.log('❌ Phase1 Profile API - Invalid method:', req.method);
