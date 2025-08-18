@@ -713,33 +713,33 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
       const result = await this.supabaseClient
         .from('profiles')
         .select(`
-          user_id,
+          userId,
           age,
           city,
           gender,
-          prayer_frequency,
-          education_level,
-          smoking_view,
-          has_children,
-          wants_children,
-          willing_to_relocate,
-          deen_rank,
-          family_rank,
-          career_rank,
-          financial_stability_rank,
-          lifestyle_rank,
-          is_complete,
+          prayerFrequency,
+          educationLevel,
+          smokingView,
+          hasChildren,
+          wantsChildren,
+          willingToRelocate,
+          deenRank,
+          familyRank,
+          careerRank,
+          financialStabilityRank,
+          lifestyleRank,
+          isComplete,
           users!inner(
             id,
-            is_active,
-            community_pool_id
+            isActive,
+            communityPoolId
           )
         `)
-        .eq('users.community_pool_id', filters.communityPoolId)
-        .eq('users.is_active', true)
-        .eq('is_complete', true)
+        .eq('users.communityPoolId', filters.communityPoolId)
+        .eq('users.isActive', true)
+        .eq('isComplete', true)
         .eq('gender', filters.gender)
-        .neq('user_id', filters.seekerId);
+        .neq('userId', filters.seekerId);
 
       if (result.error) {
         console.error('Supabase getMatchingCandidates error:', result.error);
@@ -758,7 +758,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
       const result = await this.supabaseClient
         .from('profiles')
         .select('*')
-        .eq('user_id', userId)  // Fixed: use 'user_id' instead of 'userId'
+        .eq('userId', userId)  // Fixed: use 'userId' (camelCase) to match actual schema
         .single();
 
       if (result.error) {
@@ -951,10 +951,10 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         .from('users')
         .select(`
           id,
-          profiles!inner(is_complete)
+          profiles!inner(isComplete)
         `)
-        .eq('is_active', true)
-        .eq('profiles.is_complete', true);
+        .eq('isActive', true)
+        .eq('profiles.isComplete', true);
 
       if (result.error) {
         console.error('Supabase getActiveSeekers error:', result.error);
