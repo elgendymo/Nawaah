@@ -24,7 +24,7 @@ const nextConfig = {
         headers: [
           {
             key: 'X-Frame-Options',
-            value: 'DENY',
+            value: process.env.NODE_ENV === 'production' ? 'DENY' : 'SAMEORIGIN',
           },
           {
             key: 'X-Content-Type-Options',

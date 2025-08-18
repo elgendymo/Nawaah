@@ -1,6 +1,6 @@
-import { LucideIcon } from 'lucide-react';
-
 'use client';
+
+import { LucideIcon } from 'lucide-react';
 
 interface EmptyStateProps {
   title: string;

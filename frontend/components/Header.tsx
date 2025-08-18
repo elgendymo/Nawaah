@@ -1,7 +1,7 @@
+'use client';
+
 import { Heart, Users } from 'lucide-react';
 import Image from 'next/image';
-
-'use client';
 
 export function Header() {
   return (

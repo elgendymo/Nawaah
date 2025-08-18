@@ -12,7 +12,7 @@ POST http://localhost:3000/api/auth/verify-code
 Content-Type: application/json
 
 {
-  "accessCode": "DEMO002"
+  "accessCode": "TEST001"
 }
 
 ###
