@@ -845,7 +845,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     try {
       const result = await this.supabaseClient
         .from('users')
-        .select('community_pool_id')
+        .select('communityPoolId, community_pool_id')
         .eq('id', userId)
         .single();
 
@@ -854,7 +854,9 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         return { data: null, error: { message: result.error.message } };
       }
 
-      return { data: result.data.community_pool_id, error: null };
+      // Handle both naming conventions
+      const communityPoolId = result.data.communityPoolId || result.data.community_pool_id;
+      return { data: communityPoolId, error: null };
     } catch (error) {
       console.error('Supabase getUserCommunityPool error:', error);
       return { data: null, error: { message: (error as Error).message } };

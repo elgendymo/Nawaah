@@ -7,6 +7,10 @@ import { CSPFilters, UserProfile, PartnerPreferences } from './types';
 export function buildCSPQuery(filters: CSPFilters): string {
   const { seekerId, matchRound } = filters;
 
+  // Note: This query is currently not used due to relationship issues in Supabase
+  // The actual filtering is done in the getMatchingCandidates database method
+  // This is kept for reference and future SQLite compatibility
+
   return `
     SELECT 
       c_u.id AS candidateUserId,
@@ -34,10 +38,10 @@ export function buildCSPQuery(filters: CSPFilters): string {
     WHERE s_u.id = $1
       AND s_u.is_active = true 
       AND s_p.is_complete = true 
-      AND s_p.gender = 'FEMALE'
       AND c_u.is_active = true 
       AND c_p.is_complete = true 
-      AND c_p.gender = 'MALE'
+      -- Dynamic gender matching: if seeker is MALE, find FEMALE candidates and vice versa
+      AND ((s_p.gender = 'MALE' AND c_p.gender = 'FEMALE') OR (s_p.gender = 'FEMALE' AND c_p.gender = 'MALE'))
       AND c_u.id != s_u.id
       
       -- No recent duplicate in same round
@@ -144,53 +148,64 @@ export function parsePartnerPreferences(raw: any): PartnerPreferences | null {
 
 /**
  * Check if candidate passes deal-breaker constraints
+ * Made more lenient to allow matches when preferences are not set
  */
 export function passesConstraints(
   candidate: UserProfile,
   seekerPrefs: PartnerPreferences | null
 ): boolean {
-  if (!seekerPrefs?.dealBreakers) return true;
+  // If no preferences are set, allow all candidates
+  if (!seekerPrefs?.dealBreakers) {
+    console.log(`✅ No deal-breakers set for candidate ${candidate.id}, allowing match`);
+    return true;
+  }
 
   const dealBreakers = seekerPrefs.dealBreakers;
 
-  // Check each deal-breaker
-  if (dealBreakers.prayerFrequency && seekerPrefs.acceptPrayer) {
+  // Only check deal-breakers if they are explicitly set and preferences exist
+  if (dealBreakers.prayerFrequency && seekerPrefs.acceptPrayer && seekerPrefs.acceptPrayer.length > 0) {
     if (!seekerPrefs.acceptPrayer.includes(candidate.prayerFrequency)) {
+      console.log(`❌ Prayer frequency deal-breaker: ${candidate.prayerFrequency} not in ${seekerPrefs.acceptPrayer}`);
       return false;
     }
   }
 
-  if (dealBreakers.children && seekerPrefs.acceptWantsChildren) {
-    const wantsChildrenStr = candidate.wantsChildren.toString();
+  if (dealBreakers.children && seekerPrefs.acceptWantsChildren && seekerPrefs.acceptWantsChildren.length > 0) {
     if (!seekerPrefs.acceptWantsChildren.includes(candidate.wantsChildren)) {
+      console.log(`❌ Wants children deal-breaker: ${candidate.wantsChildren} not in ${seekerPrefs.acceptWantsChildren}`);
       return false;
     }
   }
 
   // Check hasChildren deal-breaker
-  if (dealBreakers.children && seekerPrefs.acceptHasChildren) {
+  if (dealBreakers.children && seekerPrefs.acceptHasChildren && seekerPrefs.acceptHasChildren.length > 0) {
     if (!seekerPrefs.acceptHasChildren.includes(candidate.hasChildren)) {
+      console.log(`❌ Has children deal-breaker: ${candidate.hasChildren} not in ${seekerPrefs.acceptHasChildren}`);
       return false;
     }
   }
 
-  if (dealBreakers.smokingView && seekerPrefs.acceptSmoking) {
+  if (dealBreakers.smokingView && seekerPrefs.acceptSmoking && seekerPrefs.acceptSmoking.length > 0) {
     if (!seekerPrefs.acceptSmoking.includes(candidate.smokingView)) {
+      console.log(`❌ Smoking view deal-breaker: ${candidate.smokingView} not in ${seekerPrefs.acceptSmoking}`);
       return false;
     }
   }
 
-  if (dealBreakers.educationLevel && seekerPrefs.acceptEducation) {
+  if (dealBreakers.educationLevel && seekerPrefs.acceptEducation && seekerPrefs.acceptEducation.length > 0) {
     if (!seekerPrefs.acceptEducation.includes(candidate.educationLevel)) {
+      console.log(`❌ Education deal-breaker: ${candidate.educationLevel} not in ${seekerPrefs.acceptEducation}`);
       return false;
     }
   }
 
-  if (dealBreakers.city && seekerPrefs.acceptCities) {
+  if (dealBreakers.city && seekerPrefs.acceptCities && seekerPrefs.acceptCities.length > 0) {
     if (!seekerPrefs.acceptCities.includes(candidate.city)) {
+      console.log(`❌ City deal-breaker: ${candidate.city} not in ${seekerPrefs.acceptCities}`);
       return false;
     }
   }
 
+  console.log(`✅ Candidate ${candidate.id} passes all constraint checks`);
   return true;
 }

@@ -34,10 +34,18 @@ export class MatchingService {
     const query = buildCSPQuery(filters);
 
     try {
+      // Get seeker's profile to determine target gender
+      const { profile: seekerProfile } = await this.getSeekerData(filters.seekerId);
+
+      // Determine target gender based on seeker's gender (assuming heterosexual matching)
+      const targetGender = seekerProfile?.gender === 'MALE' ? 'FEMALE' : 'MALE';
+
+      console.log(`🎯 Matching: Seeker is ${seekerProfile?.gender}, looking for ${targetGender} candidates`);
+
       const res = await this.db.getMatchingCandidates({
         communityPoolId: filters.communityPoolId,
         seekerId: filters.seekerId,
-        gender: 'MALE' // TODO: Make this dynamic based on seeker preferences
+        gender: targetGender // Dynamic gender based on seeker
       });
       const { data: candidates, error } = res || { data: null as any, error: null as any };
 
@@ -45,6 +53,8 @@ export class MatchingService {
         console.error('Error fetching candidates:', error);
         return [];
       }
+
+      console.log(`🔍 Found ${candidates?.length || 0} ${targetGender} candidates for ${seekerProfile?.gender} seeker`);
 
       // Transform to UserProfile format
       return (candidates || []).map(item => ({
@@ -185,8 +195,11 @@ export class MatchingService {
         // Score the pair
         const result = scorePair(seekerProfile, seekerPrefs, candidate, candidatePrefs);
 
-        // Only include matches with score >= 70%
-        if (result.pct >= 70) {
+        console.log(`💯 Compatibility score for ${candidate.id}: ${result.pct}%`);
+
+        // Lowered threshold from 70% to 50% for better match generation
+        // Also ensure we have at least some matches by accepting scores >= 30% if no high-scoring matches
+        if (result.pct >= 50) {
           scored.push({
             user: candidate,
             pct: result.pct,
@@ -194,6 +207,31 @@ export class MatchingService {
           });
         }
       }
+
+      // If no matches meet the 50% threshold, lower it to 30% to ensure some matches
+      if (scored.length === 0 && candidates.length > 0) {
+        console.log(`⚠️ No matches found with 50%+ compatibility, trying 30%+ threshold...`);
+
+        for (const candidate of candidates) {
+          const candidatePrefs = await this.getCandidatePreferences(candidate.id);
+
+          if (!passesConstraints(candidate, seekerPrefs)) {
+            continue;
+          }
+
+          const result = scorePair(seekerProfile, seekerPrefs, candidate, candidatePrefs);
+
+          if (result.pct >= 30) {
+            scored.push({
+              user: candidate,
+              pct: result.pct,
+              reasons: result.reasons
+            });
+          }
+        }
+      }
+
+      console.log(`📊 Generated ${scored.length} potential matches for seeker ${seekerId}`);
 
       // Apply MMR for diversity
       const finalMatches = selectTopWithMMR(scored);

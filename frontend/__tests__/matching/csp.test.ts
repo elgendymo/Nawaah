@@ -31,8 +31,7 @@ describe('CSP Filtering System', () => {
       const query = buildCSPQuery(filters);
 
       // Check for essential filters
-      expect(query).toContain('s_p.gender = \'FEMALE\'');
-      expect(query).toContain('c_p.gender = \'MALE\'');
+      expect(query).toContain('((s_p.gender = \'MALE\' AND c_p.gender = \'FEMALE\') OR (s_p.gender = \'FEMALE\' AND c_p.gender = \'MALE\'))');
       expect(query).toContain('s_u.is_active = true');
       expect(query).toContain('c_u.is_active = true');
       expect(query).toContain('s_p.is_complete = true');
@@ -249,6 +248,26 @@ describe('CSP Filtering System', () => {
 
       expect(passesConstraints(candidate, prefs)).toBe(true);
     });
+
+    test('should pass when deal-breaker is set but acceptList is empty', () => {
+      const candidate = createTestCandidate({ smokingView: 'REGULARLY' });
+      const prefs: PartnerPreferences = {
+        acceptSmoking: [], // Empty list
+        dealBreakers: { smokingView: true }
+      };
+
+      expect(passesConstraints(candidate, prefs)).toBe(true);
+    });
+
+    test('should pass when preferences exist but no deal-breakers are enabled', () => {
+      const candidate = createTestCandidate({ smokingView: 'REGULARLY' });
+      const prefs: PartnerPreferences = {
+        acceptSmoking: ['NEVER'], // Would normally fail
+        dealBreakers: { smokingView: false } // But deal-breaker is disabled
+      };
+
+      expect(passesConstraints(candidate, prefs)).toBe(true);
+    });
   });
 
   describe('Edge Cases and Performance', () => {
@@ -295,7 +314,8 @@ describe('CSP Filtering System', () => {
       };
       const candidate = createTestCandidate({ city: 'Amsterdam' });
 
-      expect(passesConstraints(candidate, prefs)).toBe(false);
+      // With the new lenient business logic, empty accept lists allow matches
+      expect(passesConstraints(candidate, prefs)).toBe(true);
     });
 
     test('should handle boolean array constraints properly', () => {
@@ -330,4 +350,3 @@ describe('CSP Filtering System', () => {
     });
   });
 });
-
