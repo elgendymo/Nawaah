@@ -176,17 +176,69 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         const message: string = (result as any).error.message || '';
         // If duplicate key on id/email, treat as success by fetching existing
         if (/duplicate|unique/i.test(message)) {
-          const existing = await this.supabaseClient
+          // First try to find by ID
+          const existingById = await this.supabaseClient
             .from('users')
             .select('id, email, communityPoolId')
             .eq('id', id)
             .maybeSingle();
-          if (existing.data) {
-            const data = existing.data as any;
+
+          if (existingById.data) {
+            console.log('🔄 Found existing user by ID during createUserWithId', {
+              requestedId: id,
+              existingEmail: existingById.data.email,
+              requestedEmail: email
+            });
+            const data = existingById.data as any;
             return {
               data: { id: data.id, email: data.email, communityPoolId: data.communityPoolId },
               error: null,
             };
+          }
+
+          // If not found by ID, check if there's a user with the same email
+          if (email) {
+            const existingByEmail = await this.supabaseClient
+              .from('users')
+              .select('id, email, communityPoolId')
+              .eq('email', email)
+              .maybeSingle();
+
+            if (existingByEmail.data) {
+              console.log('🔄 Found existing user by email during createUserWithId', {
+                requestedId: id,
+                existingId: existingByEmail.data.id,
+                email: email
+              });
+
+              // This is a more complex scenario - same email, different ID
+              // For auth consistency, we should update the existing user's ID to match Supabase Auth
+              console.log('⚠️ Email exists with different ID, updating existing user ID to match Supabase Auth');
+
+              const updateResult = await this.supabaseClient
+                .from('users')
+                .update({ id: id, updatedAt: now })
+                .eq('email', email)
+                .select('id, email, communityPoolId')
+                .maybeSingle();
+
+              if (updateResult.data) {
+                console.log('✅ Successfully updated existing user ID to match Supabase Auth', {
+                  oldId: existingByEmail.data.id,
+                  newId: id,
+                  email: email
+                });
+                const data = updateResult.data as any;
+                return {
+                  data: { id: data.id, email: data.email, communityPoolId: data.communityPoolId },
+                  error: null,
+                };
+              } else {
+                console.error('❌ Failed to update existing user ID', {
+                  error: updateResult.error?.message
+                });
+              }
+            }
           }
         }
         return result as any;
