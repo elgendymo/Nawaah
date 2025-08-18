@@ -758,7 +758,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
       const result = await this.supabaseClient
         .from('profiles')
         .select('*')
-        .eq('userId', userId)
+        .eq('user_id', userId)  // Fixed: use 'user_id' instead of 'userId'
         .single();
 
       if (result.error) {
