@@ -21,7 +21,7 @@ export function AuthForm() {
   const router = useRouter();
   const { handleError } = useErrorHandler();
 
-  const { register, handleSubmit, formState: { errors }, getValues} = useForm<AuthFormData>();
+  const { register, handleSubmit, formState: { errors }, getValues, reset } = useForm<AuthFormData>();
 
   const handleVerifyCode = async (data: { accessCode: string }) => {
     setIsLoading(true);
@@ -33,6 +33,7 @@ export function AuthForm() {
         const poolName = (response.communityPool as { name?: string } | undefined)?.name;
         setCommunityPool(poolName || 'Community Pool');
         setStep('email');
+        reset({ accessCode: '', email: '' });
       } else {
         setError('Invalid access code. Please check and try again.');
       }
@@ -51,10 +52,12 @@ export function AuthForm() {
 
     try {
       await apiClient.register(data.accessCode, data.email);
+      reset();
       router.push('/profile/setup');
     } catch (err: unknown) {
       const error = handleError(err, 'Registration failed');
       if (error.message.includes('already registered')) {
+        reset({ accessCode: '', email: data.email });
         setStep('login');
       } else {
         setError(error.message);
@@ -81,10 +84,11 @@ export function AuthForm() {
         router.push('/dashboard');
       }
     } catch (err: unknown) {
-      const errorMessage = getErrorMessage(err, 'Login failed');
+      const errorMessage = getErrorMessage(err, "We couldn't log you in. Please try again.");
       setError(errorMessage);
     } finally {
       setIsLoading(false);
+      reset();
     }
   };
 
@@ -203,7 +207,10 @@ export function AuthForm() {
 
             <button
               type="button"
-              onClick={() => setStep('code')}
+              onClick={() => {
+                reset({ accessCode: '', email: '' });
+                setStep('code');
+              }}
               className="btn-outline w-full"
             >
               Back to Access Code
@@ -260,7 +267,10 @@ export function AuthForm() {
 
             <button
               type="button"
-              onClick={() => setStep('email')}
+              onClick={() => {
+                reset({ accessCode: '', email: '' });
+                setStep('email');
+              }}
               className="btn-outline w-full"
             >
               Use Different Email
