@@ -1,7 +1,6 @@
 import { Analytics } from '@vercel/analytics/next';
 import type { Metadata } from 'next';
 import './globals.css';
-import { Header } from '@/components/Header';
 
 export const metadata: Metadata = {
   title: 'Nawaah - Meaningful Connections',
@@ -42,7 +41,6 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body suppressHydrationWarning>
-        <Header />
         {children}
         <Analytics />
       </body>

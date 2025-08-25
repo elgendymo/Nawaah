@@ -50,7 +50,7 @@ export default function DashboardPage() {
       setConnectionStatus('online');
     } catch (error: unknown) {
       console.error('Dashboard loading error:', error);
-      setError('Unable to load dashboard data');
+      setError("We couldn't load your dashboard. Please try again.");
       setConnectionStatus('offline');
 
       // Set fallback data
@@ -99,7 +99,7 @@ export default function DashboardPage() {
 
     } catch (err: unknown) {
       const error = err as { response?: { data?: { error?: string } } };
-      setError(error.response?.data?.error || 'Failed to record decision');
+      setError(error.response?.data?.error || "We couldn't save your decision. Please try again.");
     }
   };
 

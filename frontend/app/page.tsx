@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react';
 import { apiClient } from '@/lib/api';
 import { AuthForm } from '@/components/AuthForm';
 import { Hero } from '@/components/Hero';
+import { Header } from '@/components/Header';
 
 export default function HomePage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -88,14 +89,17 @@ export default function HomePage() {
   }
 
   return (
-    <main className="container mx-auto px-4 py-8">
-      <Hero />
-      {authError && (
-        <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-lg">
-          <p className="text-amber-800 text-sm">{authError}</p>
-        </div>
-      )}
-      <AuthForm />
-    </main>
+    <>
+      <Header />
+      <main className="container mx-auto px-4 py-8">
+        <Hero />
+        {authError && (
+          <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-lg">
+            <p className="text-amber-800 text-sm">{authError}</p>
+          </div>
+        )}
+        <AuthForm />
+      </main>
+    </>
   );
 }
