@@ -14,10 +14,12 @@ interface AuthFormData {
 
 export function AuthForm() {
   const [step, setStep] = useState<'code' | 'email' | 'login'>('code');
-  const [showCode, setShowCode] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [communityPool, setCommunityPool] = useState<string>('');
-  const [error, setError] = useState<string>('');
+  const [error, setError] = useState('');
+  const [communityPool, setCommunityPool] = useState('');
+  const [showCode, setShowCode] = useState(false);
+  const [verifiedAccessCode, setVerifiedAccessCode] = useState(''); // Store verified access code
+
   const router = useRouter();
   const { handleError } = useErrorHandler();
 
@@ -32,8 +34,10 @@ export function AuthForm() {
       if (response.valid) {
         const poolName = (response.communityPool as { name?: string } | undefined)?.name;
         setCommunityPool(poolName || 'Community Pool');
+        setVerifiedAccessCode(data.accessCode); // Store the verified access code
         setStep('email');
-        reset({ accessCode: '', email: '' });
+        // Don't reset the form completely - just clear any errors
+        reset({ accessCode: data.accessCode, email: '' }); // Keep the access code
       } else {
         setError('Invalid access code. Please check and try again.');
       }
@@ -51,7 +55,9 @@ export function AuthForm() {
     setError('');
 
     try {
-      await apiClient.register(data.accessCode, data.email);
+      // Use the verified access code instead of the potentially empty form field
+      const accessCodeToUse = verifiedAccessCode || data.accessCode;
+      await apiClient.register(accessCodeToUse, data.email);
       reset();
       router.push('/profile/setup');
     } catch (err: unknown) {

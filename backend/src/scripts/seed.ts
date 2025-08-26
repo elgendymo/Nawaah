@@ -43,8 +43,13 @@ async function main() {
   ];
 
   for (const codeData of accessCodes) {
-    await prisma.accessCode.create({
-      data: {
+    await prisma.accessCode.upsert({
+      where: { code: codeData.code },
+      update: {
+        communityPoolId: codeData.poolId,
+        isUsed: false
+      },
+      create: {
         code: codeData.code,
         communityPoolId: codeData.poolId,
         isUsed: false
