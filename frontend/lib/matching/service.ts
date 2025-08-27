@@ -1,8 +1,8 @@
-import { DatabaseFactory } from '@/lib/server/database';
-import { parsePartnerPreferences, passesConstraints } from './csp';
-import { scorePair, selectTopWithMMR } from './engine';
-import { UserProfile, PartnerPreferences, MatchCandidate, CSPFilters } from './types';
-import { randomUUID } from 'crypto';
+import {DatabaseFactory} from '@/lib/server/database';
+import {parsePartnerPreferences, passesConstraints} from './csp';
+import {scorePair, selectTopWithMMR} from './engine';
+import {UserProfile, PartnerPreferences, MatchCandidate, CSPFilters} from './types';
+import {randomUUID} from 'crypto';
 
 const DEFAULT_THRESHOLD = Number(process.env.MATCH_MIN_PCT ?? 70);
 const FALLBACK_THRESHOLD = Number(process.env.MATCH_FALLBACK_MIN_PCT ?? 50);
@@ -18,17 +18,8 @@ export class MatchingService {
         const impl = async (seekerId: string, matchRound: number, triggeredBy?: string) =>
             this.generateMatchesImpl(seekerId, matchRound, triggeredBy);
 
-        // If running under Jest, wrap for spying; otherwise, direct
-        try {
-            if (process.env.JEST_WORKER_ID) {
-                const { fn } = require('jest-mock');
-                this.generateMatches = fn(impl);
-            } else {
-                this.generateMatches = impl;
-            }
-        } catch {
-            this.generateMatches = impl;
-        }
+        // Keep it simple to avoid eslint rule @typescript-eslint/no-var-requires
+        this.generateMatches = impl;
     }
 
     /**
@@ -37,7 +28,7 @@ export class MatchingService {
     private async getCandidates(filters: CSPFilters): Promise<UserProfile[]> {
         try {
             // Get seeker profile to infer target gender
-            const { profile: seekerProfile } = await this.getSeekerData(filters.seekerId);
+            const {profile: seekerProfile} = await this.getSeekerData(filters.seekerId);
             if (!seekerProfile) return [];
 
             const targetGender = seekerProfile.gender === 'MALE' ? 'FEMALE' : 'MALE';
@@ -91,7 +82,7 @@ export class MatchingService {
         // Get seeker profile
         const profileRes = await this.db.getProfileForMatching(seekerId);
         if (profileRes?.error || !profileRes?.data) {
-            return { profile: null, preferences: null };
+            return {profile: null, preferences: null};
         }
 
         const pd = profileRes.data as any;
@@ -118,7 +109,7 @@ export class MatchingService {
         const prefsRes = await this.db.getPartnerPreferences(seekerId);
         const preferences = parsePartnerPreferences(prefsRes?.data ?? null);
 
-        return { profile, preferences };
+        return {profile, preferences};
     }
 
     /**
@@ -139,7 +130,7 @@ export class MatchingService {
      */
     async generateMatchPreview(seekerId: string): Promise<MatchCandidate[]> {
         // Get seeker data
-        const { profile: seekerProfile, preferences: seekerPrefs } = await this.getSeekerData(seekerId);
+        const {profile: seekerProfile, preferences: seekerPrefs} = await this.getSeekerData(seekerId);
         if (!seekerProfile || !seekerProfile.isComplete) {
             throw new Error('Seeker profile is incomplete');
         }
@@ -201,7 +192,7 @@ export class MatchingService {
 
             const result = scorePair(seekerProfile, seekerPrefs, candidate, candidatePrefs);
             if (result.pct >= minPct) {
-                out.push({ user: candidate, pct: result.pct, reasons: result.reasons });
+                out.push({user: candidate, pct: result.pct, reasons: result.reasons});
             }
         }
 
