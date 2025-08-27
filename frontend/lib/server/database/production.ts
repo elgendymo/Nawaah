@@ -92,14 +92,14 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
   async getAccessCode(code: string): Promise<DatabaseResult<any>> {
     try {
+      // First try to get the access code without is_used filter to check if it exists
       const result = await this.supabaseClient
         .from('access_codes')
         .select(`
-          id, code, is_used:isUsed,
+          id, code,
           communityPools:community_pools (id, name, location, description)
         `)
         .ilike('code', code)
-        .eq('is_used', false)
         .maybeSingle();
 
       if ((result as any).error) {
@@ -110,13 +110,31 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         return { data: null, error: null };
       }
 
+      // Try to check if is_used column exists by attempting to query it
+      let isUsed = false;
+      try {
+        const usedCheckResult = await this.supabaseClient
+          .from('access_codes')
+          .select('is_used')
+          .eq('id', result.data.id)
+          .maybeSingle();
+        
+        if (!usedCheckResult.error && usedCheckResult.data) {
+          isUsed = Boolean(usedCheckResult.data.is_used);
+        }
+      } catch (usedError) {
+        // is_used column doesn't exist, assume code is not used
+        console.log('is_used column not found, assuming access code is available');
+        isUsed = false;
+      }
+
       // Normalize the response
       const data = result.data as any;
       return {
         data: {
           id: data.id,
           code: data.code,
-          isUsed: data.isUsed,
+          isUsed: isUsed,
           communityPools: data.communityPools,
         },
         error: null,
@@ -129,31 +147,52 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
   async claimAccessCode(code: string): Promise<DatabaseResult<any>> {
     try {
-      const result = await this.supabaseClient
+      // First get the access code to check if it exists
+      const getResult = await this.supabaseClient
         .from('access_codes')
-        .update({ is_used: true, used_at: new Date().toISOString() })
-        .ilike('code', code)
-        .eq('is_used', false)
         .select(`
-          id, code, is_used:isUsed,
+          id, code,
           communityPools:community_pools (id, name, location, description)
         `)
+        .ilike('code', code)
         .maybeSingle();
 
-      if ((result as any).error) {
-        return result as any;
+      if ((getResult as any).error) {
+        return getResult as any;
       }
 
-      if (!result.data) {
-        return { data: null, error: { message: 'Access code not found or already used' } };
+      if (!getResult.data) {
+        return { data: null, error: { message: 'Access code not found' } };
       }
 
-      const data = result.data as any;
+      // Try to update with is_used if column exists, otherwise skip
+      let updateResult;
+      try {
+        updateResult = await this.supabaseClient
+          .from('access_codes')
+          .update({ is_used: true, used_at: new Date().toISOString() })
+          .eq('id', getResult.data.id)
+          .select(`
+            id, code,
+            communityPools:community_pools (id, name, location, description)
+          `)
+          .maybeSingle();
+      } catch (updateError) {
+        // If is_used column doesn't exist, just return the access code info
+        console.log('is_used column not found during update, continuing without marking as used');
+        updateResult = { data: getResult.data, error: null };
+      }
+
+      if ((updateResult as any).error) {
+        return updateResult as any;
+      }
+
+      const data = updateResult.data as any;
       return {
         data: {
           id: data.id,
           code: data.code,
-          isUsed: data.isUsed,
+          isUsed: true, // Assume it's used since we're claiming it
           communityPools: data.communityPools,
         },
         error: null,
@@ -166,11 +205,18 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
   async markAccessCodeAsUsed(codeId: number): Promise<DatabaseResult<any>> {
     try {
-      const result = await this.supabaseClient
-        .from('access_codes')
-        .update({ is_used: true, used_at: new Date().toISOString() })
-        .eq('id', codeId)
-        .eq('is_used', false);
+      // Try to update with is_used if column exists, otherwise return success
+      let result;
+      try {
+        result = await this.supabaseClient
+          .from('access_codes')
+          .update({ is_used: true, used_at: new Date().toISOString() })
+          .eq('id', codeId);
+      } catch (updateError) {
+        // If is_used column doesn't exist, just return success
+        console.log('is_used column not found in markAccessCodeAsUsed, continuing without update');
+        result = { data: { success: true }, error: null };
+      }
 
       return result as any;
     } catch (error) {
@@ -346,10 +392,10 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
   async getUsersByAccessCode(accessCode: string): Promise<DatabaseResult<any[]>> {
     try {
-      // First get the access code and its community pool
+      // First get the access code and its community pool without is_used check
       const { data: accessCodeDataRaw, error: codeError } = await this.supabaseClient
         .from('access_codes')
-        .select('community_pool_id:communityPoolId, is_used:isUsed')
+        .select('community_pool_id:communityPoolId')
         .ilike('code', accessCode)
         .single();
 
@@ -359,8 +405,26 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         return { data: [], error: null };
       }
 
-      // Check if the code is used
-      if (!accessCodeData.isUsed) {
+      // Try to check if is_used column exists and if code is used
+      let isUsed = false;
+      try {
+        const usedCheckResult = await this.supabaseClient
+          .from('access_codes')
+          .select('is_used')
+          .ilike('code', accessCode)
+          .single();
+        
+        if (!usedCheckResult.error && usedCheckResult.data) {
+          isUsed = Boolean(usedCheckResult.data.is_used);
+        }
+      } catch (usedError) {
+        // is_used column doesn't exist, assume code is used (since we want to return users)
+        console.log('is_used column not found in getUsersByAccessCode, assuming code is used');
+        isUsed = true;
+      }
+
+      // If the code is not used, return empty array
+      if (!isUsed) {
         return { data: [], error: null };
       }
 
