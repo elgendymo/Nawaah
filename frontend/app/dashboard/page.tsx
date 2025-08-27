@@ -3,6 +3,7 @@
 import { Heart, Clock, Users } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, useEffect, useCallback } from 'react';
+import axios from 'axios';
 import { apiClient } from '@/lib/api';
 import { CooldownBanner } from '@/components/CooldownBanner';
 import { DashboardHeader } from '@/components/DashboardHeader';
@@ -15,7 +16,6 @@ export default function DashboardPage() {
   const [cooldownStatus, setCooldownStatus] = useState<CooldownStatus | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
-  const [connectionStatus, setConnectionStatus] = useState<'online' | 'offline'>('online');
   const [interestCount, setInterestCount] = useState(0);
   const [loadingTimeout, setLoadingTimeout] = useState(false);
   const router = useRouter();
@@ -46,12 +46,17 @@ export default function DashboardPage() {
 
       // Handle cooldown data
       setCooldownStatus(cooldownData);
-
-      setConnectionStatus('online');
     } catch (error: unknown) {
       console.error('Dashboard loading error:', error);
-      setError("We couldn't load your dashboard. Please try again.");
-      setConnectionStatus('offline');
+
+      if (!navigator.onLine || (axios.isAxiosError(error) && error.code === 'ERR_NETWORK')) {
+        setError('Unable to connect. Please check your internet connection and try again.');
+      } else {
+        const err = error as { response?: { data?: { error?: string } } };
+        if (err.response?.data?.error) {
+          setError(err.response.data.error);
+        }
+      }
 
       // Set fallback data
       setMatches([]);
@@ -139,25 +144,6 @@ export default function DashboardPage() {
       <DashboardHeader />
 
       <main className="container mx-auto px-4 py-8">
-        {/* Connection Status Banner */}
-        {connectionStatus === 'offline' && (
-          <div className="rounded-lg px-4 py-3 mb-6 flex items-center space-x-3 bg-red-50 border border-red-200 text-red-700">
-            <div className="w-2 h-2 rounded-full bg-red-500"></div>
-            <div className="flex-1">
-              <p className="font-medium">Connection issues detected</p>
-              <p className="text-sm opacity-90">
-                We're showing you default information. Please check your internet connection and try refreshing.
-              </p>
-            </div>
-            <button
-              onClick={loadDashboardData}
-              className="text-sm underline hover:no-underline"
-            >
-              Try Again
-            </button>
-          </div>
-        )}
-
         {/* Cooldown Banner */}
         {cooldownStatus?.inCooldown && (
           <CooldownBanner cooldownStatus={cooldownStatus} />
