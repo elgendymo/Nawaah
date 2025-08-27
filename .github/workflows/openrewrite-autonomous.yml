@@ -1,0 +1,179 @@
+name: OpenRewrite Autonomous Refactor
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * 1-5" # weekdays 03:00 UTC
+  push:
+    branches:
+      - ${{ github.event.repository.default_branch }}
+  pull_request:
+    branches:
+      - ${{ github.event.repository.default_branch }}
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refactor:
+    runs-on: ubuntu-latest
+    env:
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      MODERNE_HOST: https://app.moderne.io
+      MODERNE_TOKEN: ${{ secrets.MODERNE_TOKEN }}
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Detect package manager (npm/pnpm/yarn)
+        id: pm
+        run: |
+          if [ -f pnpm-lock.yaml ]; then echo "manager=pnpm" >> $GITHUB_OUTPUT
+          elif [ -f yarn.lock ]; then echo "manager=yarn" >> $GITHUB_OUTPUT
+          elif [ -f package-lock.json ]; then echo "manager=npm" >> $GITHUB_OUTPUT
+          else echo "manager=npm" >> $GITHUB_OUTPUT; fi
+
+      - name: Detect Node version (nvmrc/.node-version/engines || fallback)
+        id: nodev
+        shell: bash
+        run: |
+          set -e
+          NODE_V=""
+          if [ -f .nvmrc ]; then NODE_V=$(cat .nvmrc | tr -d 'v[:space:]'); fi
+          if [ -z "$NODE_V" ] && [ -f .node-version ]; then NODE_V=$(cat .node-version | tr -d 'v[:space:]'); fi
+          if [ -z "$NODE_V" ] && [ -f package.json ]; then
+            if command -v jq >/dev/null 2>&1; then
+              NODE_V=$(jq -r '.engines.node // empty' package.json | tr -d 'v[:space:]' || true)
+            fi
+          fi
+          if [ -z "$NODE_V" ]; then NODE_V="20"; fi
+          echo "version=${NODE_V}" >> $GITHUB_OUTPUT
+
+      - name: Setup Node (for helper scripts only)
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ steps.nodev.outputs.version }}
+
+      - name: Setup Java (Moderne CLI runs on JVM)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Moderne CLI
+        run: |
+          curl -sSL -o mod.tgz "$MODERNE_HOST/api/cli/download/linux-amd64/stable"
+          tar -xzf mod.tgz
+          sudo mv mod /usr/local/bin/mod
+          mod --version
+
+      - name: Configure recipes (tenant sync if token; else public JARs)
+        run: |
+          set -e
+          if [ -n "$MODERNE_TOKEN" ]; then
+            mod config moderne edit "$MODERNE_HOST" --token "$MODERNE_TOKEN"
+            mod config recipes moderne sync
+          else
+            echo "No MODERNE_TOKEN found; installing public recipes..."
+            mod config recipes jar install org.openrewrite:rewrite-core:LATEST
+            mod config recipes jar install org.openrewrite.recipe:rewrite-codemods:LATEST
+            mod config recipes jar install org.openrewrite.recipe:rewrite-github-actions:LATEST
+          fi
+          mod config recipes list || true
+
+      - name: Build LST (index) for this repo
+        run: mod build .
+
+      - name: Discover key packages (next/react/eslint)
+        id: pkgs
+        run: |
+          if [ -f package.json ]; then
+            node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));const all={...p.dependencies,...p.devDependencies};const has=n=>all&&all[n]?1:0;console.log('next='+has('next'));console.log('react='+has('react'));console.log('eslint='+has('eslint'));" | tee pkgflags.txt
+            for k in next react eslint; do
+              val=$(grep \"${k}=\" pkgflags.txt | cut -d= -f2)
+              echo \"${k}=${val}\" >> $GITHUB_OUTPUT
+            done
+          else
+            echo "next=0" >> $GITHUB_OUTPUT
+            echo "react=0" >> $GITHUB_OUTPUT
+            echo "eslint=0" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Detect if GitHub Actions workflows exist
+        id: gha
+        run: |
+          if ls .github/workflows/*.yml >/dev/null 2>&1; then echo "has=1" >> $GITHUB_OUTPUT; else echo "has=0" >> $GITHUB_OUTPUT; fi
+
+      - name: Write composite recipe YAML (rewrite.yml)
+        run: |
+          cat > rewrite.yml <<'YAML'
+          type: specs.openrewrite.org/v1beta/recipe
+          name: com.autonomous.nextjs_node.house_style
+          displayName: Autonomous Next.js/Node house style
+          description: "ECMAScript hygiene & formatting; optional dep upgrades; GH Actions hygiene"
+          recipeList:
+            - org.openrewrite.FindAndReplace:
+                find: "\t"
+                replace: "  "
+                filePattern: "**/*.{js,jsx,ts,tsx,json}"
+          YAML
+          echo "rewrite.yml:"
+          sed -n '1,200p' rewrite.yml
+
+      - name: Run ECMAScript/TS hygiene recipes (tolerant to catalog differences)
+        run: |
+          set -e
+          echo "Searching for ECMAScript recipes (IDs can vary by catalog)..."
+          mod config recipes search "Buffer constructor" || true
+          mod config recipes search "Buffer.from" || true
+          mod config recipes search "ESLint TypeScript" || true
+          mod config recipes search "Prettier" || true
+          set +e
+          mod run . --recipe org.openrewrite.javascript.cleanup.DisallowBufferConstructor || true
+          mod run . --recipe org.openrewrite.codemods.cleanup.javascript.NoNewBuffer || true
+          mod run . --recipe org.openrewrite.codemods.ecmascript.ESLintTypeScriptDefaults || true
+          mod run . --recipe org.openrewrite.codemods.ecmascript.ESLintTypeScriptPrettier || true
+          set -e
+
+      - name: Optional dependency upgrades (next/react/eslint if present)
+        if: steps.pkgs.outputs.next == '1' || steps.pkgs.outputs.react == '1' || steps.pkgs.outputs.eslint == '1'
+        run: |
+          echo "Attempting dependency upgrades (will skip if recipe not available)..."
+          set +e
+          if [ "${{ steps.pkgs.outputs.next }}" = "1" ];  then mod run . --recipe org.openrewrite.nodejs.UpgradeDependencyVersion -P namePattern='^next$' -P version='^14' || true; fi
+          if [ "${{ steps.pkgs.outputs.react }}" = "1" ]; then mod run . --recipe org.openrewrite.nodejs.UpgradeDependencyVersion -P namePattern='^react(|-dom)$' -P version='^18' || true; fi
+          if [ "${{ steps.pkgs.outputs.eslint }}" = "1" ]; then mod run . --recipe org.openrewrite.nodejs.UpgradeDependencyVersion -P namePattern='^eslint$' -P version='^9' || true; fi
+          set -e
+
+      - name: GitHub Actions hygiene (only if workflows exist)
+        if: steps.gha.outputs.has == '1'
+        run: |
+          echo "Refactoring GitHub Actions workflow files..."
+          mod run . --recipe org.openrewrite.github.ChangeActionVersion -P action='actions/checkout' -P newVersion='v4' || true
+          mod run . --recipe org.openrewrite.github.ReplaceRunners -P jobName='build' -P runners='ubuntu-latest' || true
+
+      - name: Create or update PR with changes
+        run: |
+          if ! git diff --quiet; then
+            git config user.name  "openrewrite-bot"
+            git config user.email "openrewrite-bot@users.noreply.github.com"
+            BR="openrewrite/auto-refactors"
+            git checkout -B "$BR"
+            git add -A
+            git commit -m "chore: automated OpenRewrite refactors"
+            git push -u origin "$BR" || true
+            if command -v gh >/dev/null 2>&1; then
+              gh pr create --title "Apply OpenRewrite recipes" \
+                --body "Automated refactors via OpenRewrite (Moderne CLI)." \
+                --base "$DEFAULT_BRANCH" --head "$BR" || \
+              gh pr edit "$BR" --add-label "automated" || true
+            else
+              echo "Open a PR from $BR -> $DEFAULT_BRANCH"
+            fi
+          else
+            echo "No changes produced by recipes."
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
