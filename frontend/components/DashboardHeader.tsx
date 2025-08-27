@@ -1,6 +1,7 @@
 'use client';
 
-import { Leaf, LogOut, User, Settings } from 'lucide-react';
+import { LogOut, User, Settings } from 'lucide-react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { apiClient } from '@/lib/api';
@@ -55,11 +56,18 @@ export function DashboardHeader() {
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-4">
             <div className="flex items-center space-x-3">
-              <div className="bg-emerald-600 p-2 rounded-xl">
-                <Leaf className="h-6 w-6 text-white" />
-              </div>
+              <Image
+                src="/assets/photos/nawaah-logo.png"
+                alt="Nawaah Logo"
+                width={40}
+                height={40}
+                className="rounded-xl object-contain"
+                quality={100}
+                priority
+              />
               <div>
                 <h1 className="text-xl font-bold text-gradient">Nawaah</h1>
+                <p className="text-sm text-emerald-600 font-arabic">نواة</p>
                 {communityPool && (
                   <p className="text-sm text-emerald-600">{communityPool}</p>
                 )}

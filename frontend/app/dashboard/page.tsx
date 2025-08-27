@@ -15,7 +15,7 @@ export default function DashboardPage() {
   const [cooldownStatus, setCooldownStatus] = useState<CooldownStatus | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
-  const [connectionStatus, setConnectionStatus] = useState<'online' | 'cached' | 'offline'>('online');
+  const [connectionStatus, setConnectionStatus] = useState<'online' | 'offline'>('online');
   const [interestCount, setInterestCount] = useState(0);
   const [loadingTimeout, setLoadingTimeout] = useState(false);
   const router = useRouter();
@@ -140,27 +140,13 @@ export default function DashboardPage() {
 
       <main className="container mx-auto px-4 py-8">
         {/* Connection Status Banner */}
-        {connectionStatus !== 'online' && (
-          <div className={`rounded-lg px-4 py-3 mb-6 flex items-center space-x-3 ${
-            connectionStatus === 'cached' 
-              ? 'bg-yellow-50 border border-yellow-200 text-yellow-800' 
-              : 'bg-red-50 border border-red-200 text-red-700'
-          }`}>
-            <div className={`w-2 h-2 rounded-full ${
-              connectionStatus === 'cached' ? 'bg-yellow-500' : 'bg-red-500'
-            }`}></div>
+        {connectionStatus === 'offline' && (
+          <div className="rounded-lg px-4 py-3 mb-6 flex items-center space-x-3 bg-red-50 border border-red-200 text-red-700">
+            <div className="w-2 h-2 rounded-full bg-red-500"></div>
             <div className="flex-1">
-              <p className="font-medium">
-                {connectionStatus === 'cached'
-                  ? 'Showing cached data'
-                  : 'Connection issues detected'
-                }
-              </p>
+              <p className="font-medium">Connection issues detected</p>
               <p className="text-sm opacity-90">
-                {connectionStatus === 'cached'
-                  ? 'Your data may not be completely up to date. We\'ll refresh it automatically when connection improves.'
-                  : 'We\'re showing you default information. Please check your internet connection and try refreshing.'
-                }
+                We're showing you default information. Please check your internet connection and try refreshing.
               </p>
             </div>
             <button
@@ -264,31 +250,6 @@ export default function DashboardPage() {
           )}
         </div>
 
-        {/* Quick Actions */}
-        <div className="card">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">Quick Actions</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <button
-              onClick={() => router.push('/profile/edit')}
-              className="btn-outline text-left p-4"
-            >
-              <div>
-                <h4 className="font-medium text-gray-900">Edit Profile</h4>
-                <p className="text-sm text-gray-600">Update your information or preferences</p>
-              </div>
-            </button>
-
-            <button
-              onClick={() => router.push('/matches/history')}
-              className="btn-outline text-left p-4"
-            >
-              <div>
-                <h4 className="font-medium text-gray-900">Match History</h4>
-                <p className="text-sm text-gray-600">View your previous matches and decisions</p>
-              </div>
-            </button>
-          </div>
-        </div>
       </main>
     </div>
   );
