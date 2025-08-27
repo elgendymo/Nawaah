@@ -121,6 +121,12 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         
         if (!usedCheckResult.error && usedCheckResult.data) {
           isUsed = Boolean(usedCheckResult.data.is_used);
+        } else if (usedCheckResult.error && usedCheckResult.error.message && 
+                   usedCheckResult.error.message.includes('is_used') && 
+                   usedCheckResult.error.message.includes('does not exist')) {
+          // Column doesn't exist, assume code is not used
+          console.log('is_used column not found, assuming access code is available');
+          isUsed = false;
         }
       } catch (usedError) {
         // is_used column doesn't exist, assume code is not used
@@ -177,14 +183,21 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
             communityPools:community_pools (id, name, location, description)
           `)
           .maybeSingle();
+
+        // Check if the error is due to missing column
+        if ((updateResult as any).error) {
+          const errorMessage = (updateResult as any).error.message || '';
+          if (errorMessage.includes('is_used') && errorMessage.includes('does not exist')) {
+            console.log('is_used column not found during update, continuing without marking as used');
+            updateResult = { data: getResult.data, error: null };
+          } else {
+            return updateResult as any;
+          }
+        }
       } catch (updateError) {
         // If is_used column doesn't exist, just return the access code info
         console.log('is_used column not found during update, continuing without marking as used');
         updateResult = { data: getResult.data, error: null };
-      }
-
-      if ((updateResult as any).error) {
-        return updateResult as any;
       }
 
       const data = updateResult.data as any;
@@ -212,6 +225,15 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
           .from('access_codes')
           .update({ is_used: true, used_at: new Date().toISOString() })
           .eq('id', codeId);
+
+        // Check if the error is due to missing column
+        if ((result as any).error) {
+          const errorMessage = (result as any).error.message || '';
+          if (errorMessage.includes('is_used') && errorMessage.includes('does not exist')) {
+            console.log('is_used column not found in markAccessCodeAsUsed, continuing without update');
+            result = { data: { success: true }, error: null };
+          }
+        }
       } catch (updateError) {
         // If is_used column doesn't exist, just return success
         console.log('is_used column not found in markAccessCodeAsUsed, continuing without update');
@@ -416,6 +438,12 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         
         if (!usedCheckResult.error && usedCheckResult.data) {
           isUsed = Boolean(usedCheckResult.data.is_used);
+        } else if (usedCheckResult.error && usedCheckResult.error.message && 
+                   usedCheckResult.error.message.includes('is_used') && 
+                   usedCheckResult.error.message.includes('does not exist')) {
+          // Column doesn't exist, assume code is used
+          console.log('is_used column not found in getUsersByAccessCode, assuming code is used');
+          isUsed = true;
         }
       } catch (usedError) {
         // is_used column doesn't exist, assume code is used (since we want to return users)
