@@ -115,15 +115,15 @@ model Match {
 
   // The female seeker receiving matches
   seekerId String @map("seeker_id")
-  seeker   User   @relation("SeekerMatches", fields: [seekerId], references: [id])
+  seeker   User   @relation("SeekerMatches", fields: [seekerId], references: [id], onDelete: Cascade)
 
   // The male candidates (up to 4)
   candidateId String @map("candidate_id")
-  candidate   User   @relation("CandidateMatches", fields: [candidateId], references: [id])
+  candidate   User   @relation("CandidateMatches", fields: [candidateId], references: [id], onDelete: Cascade)
 
   // Community pool context
   communityPoolId String        @map("community_pool_id")
-  communityPool   CommunityPool @relation(fields: [communityPoolId], references: [id])
+  communityPool   CommunityPool @relation(fields: [communityPoolId], references: [id], onDelete: Cascade)
 
   // Compatibility score (lower = more compatible)
   compatibilityScore Float @map("compatibility_score")
@@ -143,6 +143,7 @@ model Match {
   // Match explanation
   explanation MatchExplanations?
 
+  @@unique([seekerId, candidateId, matchRound])
   @@map("matches")
 }
 

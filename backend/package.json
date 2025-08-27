@@ -37,7 +37,8 @@
     "security:full": "npm run security:scan && npm run audit",
     "fix-imports": "node ../scripts/fix-imports.js .",
     "fix-imports:ts": "ts-node ../scripts/fix-imports-ts.ts .",
-    "cleanup": "npm run fix-imports && npm run lint"
+    "cleanup": "npm run fix-imports && npm run lint",
+    "match:run": "ts-node src/scripts/run-matching.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.13.0",
