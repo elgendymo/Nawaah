@@ -118,20 +118,20 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
           .select('is_used')
           .eq('id', result.data.id)
           .maybeSingle();
-        
+
         if (!usedCheckResult.error && usedCheckResult.data) {
           isUsed = Boolean(usedCheckResult.data.is_used);
-        } else if (usedCheckResult.error && usedCheckResult.error.message && 
-                   usedCheckResult.error.message.includes('is_used') && 
+        } else if (usedCheckResult.error && usedCheckResult.error.message &&
+                   usedCheckResult.error.message.includes('is_used') &&
                    usedCheckResult.error.message.includes('does not exist')) {
-          // Column doesn't exist, assume code is not used
-          console.log('is_used column not found, assuming access code is available');
-          isUsed = false;
+          // Column doesn't exist or we can't read it – assume code is already used
+          console.log('is_used column not found in getAccessCode, assuming code is used');
+          isUsed = true;
         }
       } catch (usedError) {
-        // is_used column doesn't exist, assume code is not used
-        console.log('is_used column not found, assuming access code is available');
-        isUsed = false;
+        // If the is_used column can't be queried (e.g. due to RLS), assume code is used
+        console.log('is_used column not accessible in getAccessCode, assuming code is used');
+        isUsed = true;
       }
 
       // Normalize the response
