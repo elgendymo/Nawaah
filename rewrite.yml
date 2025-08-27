@@ -1,0 +1,9 @@
+type: specs.openrewrite.org/v1beta/recipe
+name: com.autonomous.nextjs_node.house_style
+displayName: Autonomous Next.js/Node house style
+description: "ECMAScript hygiene & formatting; optional dep upgrades; GH Actions hygiene"
+recipeList:
+  - org.openrewrite.FindAndReplace:
+      find: "\t"
+      replace: "  "
+      filePattern: "**/*.{js,jsx,ts,tsx,json}"
