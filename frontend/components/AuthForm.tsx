@@ -55,9 +55,13 @@ export function AuthForm() {
     setError('');
 
     try {
-      // Use the verified access code instead of the potentially empty form field
-      const accessCodeToUse = verifiedAccessCode || data.accessCode;
-      await apiClient.register(accessCodeToUse, data.email);
+      // Use the verified access code - it should always be available at this point
+      if (!verifiedAccessCode) {
+        setError('Access code verification required. Please go back and verify your code.');
+        setIsLoading(false);
+        return;
+      }
+      await apiClient.register(verifiedAccessCode, data.email);
       reset();
       router.push('/profile/setup');
     } catch (err: unknown) {
@@ -215,6 +219,7 @@ export function AuthForm() {
               type="button"
               onClick={() => {
                 reset({ accessCode: '', email: '' });
+                setVerifiedAccessCode('');
                 setStep('code');
               }}
               className="btn-outline w-full"
