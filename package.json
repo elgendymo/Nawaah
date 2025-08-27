@@ -32,7 +32,7 @@
     "type-check": "npm run type-check:backend && npm run type-check:frontend",
     "type-check:backend": "cd backend && npm run type-check",
     "type-check:frontend": "cd frontend && npm run type-check",
-    "fix-imports": "bash fix-imports.sh",
+    "fix-imports": "bash scripts/fix-imports.sh",
     "fix-imports:frontend": "node scripts/fix-imports.js frontend",
     "fix-imports:backend": "node scripts/fix-imports.js backend",
     "fix-imports:ts": "ts-node scripts/fix-imports-ts.ts",
@@ -51,8 +51,7 @@
     "deploy:production": "cd frontend && vercel --prod",
     "validate": "./scripts/pre-deploy-check.sh",
     "start:docker": "docker-compose up -d",
-    "start:docker:prod": "docker-compose -f docker-compose.prod.yml up -d",
-    "cleanup": "./scripts/cleanup-project-structure.sh"
+    "start:docker:prod": "docker-compose -f docker-compose.prod.yml up -d"
   },
   "devDependencies": {
     "@types/react": "^19.1.10",

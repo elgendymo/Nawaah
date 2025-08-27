@@ -63,7 +63,6 @@ nawaah-platform/
 │   ├── scripts/                   # Automation scripts
 │   │   ├── setup-dev.sh          # Development setup
 │   │   ├── pre-deploy-check.sh   # Pre-deployment validation
-│   │   ├── cleanup-project-structure.sh
 │   │   ├── examine-sqlite-db.js   # Database inspection
 │   │   └── utilities/             # Script utilities
 │   ├── config/                    # Configuration files
