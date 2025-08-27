@@ -62,16 +62,8 @@ export interface AccessCodeData {
   id: number;
   code: string;
   isUsed?: boolean;
-  is_used?: boolean;
   usedAt?: string;
-  used_at?: string;
   communityPools?: {
-    id: number;
-    name: string;
-    location?: string;
-    description?: string;
-  };
-  community_pools?: {
     id: number;
     name: string;
     location?: string;

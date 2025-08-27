@@ -4,6 +4,50 @@ import { DatabaseResult } from './types';
 import { envConfig } from '../envConfig';
 import { randomUUID } from 'crypto';
 
+const PROFILE_SELECT_FIELDS = `
+  id,
+  userId:user_id,
+  firstName:first_name,
+  lastName:last_name,
+  age,
+  gender,
+  city,
+  bio,
+  willingToRelocate:willing_to_relocate,
+  prayerFrequency:prayer_frequency,
+  hijabView:hijab_view,
+  educationLevel:education_level,
+  smokingView:smoking_view,
+  hasChildren:has_children,
+  wantsChildren:wants_children,
+  deenRank:deen_rank,
+  familyRank:family_rank,
+  careerRank:career_rank,
+  financialStabilityRank:financial_stability_rank,
+  lifestyleRank:lifestyle_rank,
+  isComplete:is_complete,
+  completedAt:completed_at,
+  createdAt:created_at,
+  updatedAt:updated_at
+`;
+
+const PARTNER_PREFS_SELECT = `
+  userId:user_id,
+  acceptCities:accept_cities,
+  acceptRelocate:accept_relocate,
+  acceptPrayer:accept_prayer,
+  acceptEducation:accept_education,
+  acceptSmoking:accept_smoking,
+  acceptHasChildren:accept_has_children,
+  acceptWantsChildren:accept_wants_children,
+  ageMin:age_min,
+  ageMax:age_max,
+  importanceOverrides:importance_overrides,
+  dealBreakers:deal_breakers,
+  createdAt:created_at,
+  updatedAt:updated_at
+`;
+
 export class ProductionDatabaseClient extends BaseDatabaseClient {
   private supabaseClient: SupabaseClient;
 
@@ -52,7 +96,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         .from('access_codes')
         .select(`
           id, code, is_used:isUsed,
-          community_pools (id, name, location, description)
+          communityPools:community_pools (id, name, location, description)
         `)
         .ilike('code', code)
         .eq('is_used', false)
@@ -73,7 +117,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
           id: data.id,
           code: data.code,
           isUsed: data.isUsed,
-          community_pools: data.community_pools,
+          communityPools: data.communityPools,
         },
         error: null,
       };
@@ -92,7 +136,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         .eq('is_used', false)
         .select(`
           id, code, is_used:isUsed,
-          community_pools (id, name, location, description)
+          communityPools:community_pools (id, name, location, description)
         `)
         .maybeSingle();
 
@@ -110,7 +154,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
           id: data.id,
           code: data.code,
           isUsed: data.isUsed,
-          community_pools: data.community_pools,
+          communityPools: data.communityPools,
         },
         error: null,
       };
@@ -303,11 +347,13 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
   async getUsersByAccessCode(accessCode: string): Promise<DatabaseResult<any[]>> {
     try {
       // First get the access code and its community pool
-      const { data: accessCodeData, error: codeError } = await this.supabaseClient
+      const { data: accessCodeDataRaw, error: codeError } = await this.supabaseClient
         .from('access_codes')
         .select('community_pool_id:communityPoolId, is_used:isUsed')
         .ilike('code', accessCode)
         .single();
+
+      const accessCodeData = accessCodeDataRaw as any;
 
       if (codeError || !accessCodeData) {
         return { data: [], error: null };
@@ -336,7 +382,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     try {
       const { data, error } = await this.supabaseClient
         .from('profiles')
-        .select('*')
+        .select(PROFILE_SELECT_FIELDS)
         .eq('user_id', userId)
         .maybeSingle();
       if (error) return { data: null, error: { message: error.message } };
@@ -409,7 +455,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
           .from('profiles')
           .update(processedPayload)
           .eq('user_id', userId)
-          .select('*')
+          .select(PROFILE_SELECT_FIELDS)
           .single();
       } else {
         // Insert new profile with all required fields
@@ -446,7 +492,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         result = await this.supabaseClient
           .from('profiles')
           .insert(insertData)
-          .select('*')
+          .select(PROFILE_SELECT_FIELDS)
           .single();
 
         console.log('✅ Insert operation completed:', {
@@ -512,7 +558,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
           .from('profiles')
           .update(updatePayload)
           .eq('user_id', userId)
-          .select('*')
+          .select(PROFILE_SELECT_FIELDS)
           .single();
       } else {
         // Profile doesn't exist, create with Phase2 data and explicit UUID
@@ -555,7 +601,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         result = await this.supabaseClient
           .from('profiles')
           .insert(insertData)
-          .select('*')
+          .select(PROFILE_SELECT_FIELDS)
           .single();
       }
 
@@ -575,7 +621,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
       console.log('✅ Phase2 Profile operation completed successfully:', {
         userId,
         profileId: data?.id,
-        isComplete: data?.is_complete
+        isComplete: data?.isComplete
       });
 
       return { data: data ? this.mapProfileRow(data) : null, error: null };
@@ -618,7 +664,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     try {
       const result = await this.supabaseClient
         .from('partner_preferences')
-        .select('*')
+        .select(PARTNER_PREFS_SELECT)
         .eq('user_id', userId)
         .maybeSingle();
 
@@ -630,15 +676,15 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
       // Parse JSON fields if data exists
       const preferences = result.data ? {
         ...result.data,
-        acceptCities: result.data.accept_cities ? JSON.parse(result.data.accept_cities) : null,
-        acceptRelocate: result.data.accept_relocate ? JSON.parse(result.data.accept_relocate) : null,
-        acceptPrayer: result.data.accept_prayer ? JSON.parse(result.data.accept_prayer) : null,
-        acceptEducation: result.data.accept_education ? JSON.parse(result.data.accept_education) : null,
-        acceptSmoking: result.data.accept_smoking ? JSON.parse(result.data.accept_smoking) : null,
-        acceptHasChildren: result.data.accept_has_children ? JSON.parse(result.data.accept_has_children) : null,
-        acceptWantsChildren: result.data.accept_wants_children ? JSON.parse(result.data.accept_wants_children) : null,
-        importanceOverrides: result.data.importance_overrides ? JSON.parse(result.data.importance_overrides) : null,
-        dealBreakers: result.data.deal_breakers ? JSON.parse(result.data.deal_breakers) : null,
+        acceptCities: result.data.acceptCities ? JSON.parse(result.data.acceptCities) : null,
+        acceptRelocate: result.data.acceptRelocate ? JSON.parse(result.data.acceptRelocate) : null,
+        acceptPrayer: result.data.acceptPrayer ? JSON.parse(result.data.acceptPrayer) : null,
+        acceptEducation: result.data.acceptEducation ? JSON.parse(result.data.acceptEducation) : null,
+        acceptSmoking: result.data.acceptSmoking ? JSON.parse(result.data.acceptSmoking) : null,
+        acceptHasChildren: result.data.acceptHasChildren ? JSON.parse(result.data.acceptHasChildren) : null,
+        acceptWantsChildren: result.data.acceptWantsChildren ? JSON.parse(result.data.acceptWantsChildren) : null,
+        importanceOverrides: result.data.importanceOverrides ? JSON.parse(result.data.importanceOverrides) : null,
+        dealBreakers: result.data.dealBreakers ? JSON.parse(result.data.dealBreakers) : null,
       } : null;
 
       return { data: preferences, error: null };
@@ -680,19 +726,19 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
           .from('partner_preferences')
           .update(preferencesData)
           .eq('user_id', userId)
-          .select('*')
+          .select(PARTNER_PREFS_SELECT)
           .maybeSingle();
       } else {
         // Create new preferences with explicit UUID
         const explicitId = randomUUID();
         result = await this.supabaseClient
           .from('partner_preferences')
-          .insert({ 
-            id: explicitId, 
+          .insert({
+            id: explicitId,
             ...preferencesData,
             created_at: new Date().toISOString()
           })
-          .select('*')
+          .select(PARTNER_PREFS_SELECT)
           .maybeSingle();
       }
 
@@ -794,7 +840,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     try {
       const result = await this.supabaseClient
         .from('partner_preferences')
-        .select('*')
+        .select(PARTNER_PREFS_SELECT)
         .in('user_id', userIds);
 
       if (result.error) {
@@ -802,7 +848,20 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         return { data: [], error: { message: result.error.message } };
       }
 
-      return { data: result.data || [], error: null };
+      const prefs = (result.data || []).map((r) => ({
+        ...r,
+        acceptCities: r.acceptCities ? JSON.parse(r.acceptCities) : null,
+        acceptRelocate: r.acceptRelocate ? JSON.parse(r.acceptRelocate) : null,
+        acceptPrayer: r.acceptPrayer ? JSON.parse(r.acceptPrayer) : null,
+        acceptEducation: r.acceptEducation ? JSON.parse(r.acceptEducation) : null,
+        acceptSmoking: r.acceptSmoking ? JSON.parse(r.acceptSmoking) : null,
+        acceptHasChildren: r.acceptHasChildren ? JSON.parse(r.acceptHasChildren) : null,
+        acceptWantsChildren: r.acceptWantsChildren ? JSON.parse(r.acceptWantsChildren) : null,
+        importanceOverrides: r.importanceOverrides ? JSON.parse(r.importanceOverrides) : null,
+        dealBreakers: r.dealBreakers ? JSON.parse(r.dealBreakers) : null,
+      }));
+
+      return { data: prefs, error: null };
     } catch (error) {
       console.error('Supabase getCandidatePreferences error:', error);
       return this.formatSQLiteArrayResult([], error as Error);
@@ -821,7 +880,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
           reasons: match.reasons,
           created_at: match.timestamp
         })
-        .select()
+        .select('id')
         .single();
 
       if (result.error) {
@@ -840,18 +899,20 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     try {
       const result = await this.supabaseClient
         .from('match_history')
-        .select('match_round')
+        .select('match_round:matchRound')
         .eq('seeker_id', seekerId)
         .order('match_round', { ascending: false })
         .limit(1)
         .maybeSingle();
+
+      const data = result.data as any;
 
       if (result.error) {
         console.error('Supabase getMaxMatchRound error:', result.error);
         return { data: 0, error: { message: result.error.message } };
       }
 
-      return { data: result.data?.match_round || 0, error: null };
+      return { data: data?.matchRound || 0, error: null };
     } catch (error) {
       console.error('Supabase getMaxMatchRound error:', error);
       return { data: 0, error: { message: (error as Error).message } };
@@ -871,7 +932,9 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         return { data: null, error: { message: result.error.message } };
       }
 
-      return { data: result.data.communityPoolId, error: null };
+      const data = result.data as any;
+
+      return { data: data.communityPoolId, error: null };
     } catch (error) {
       console.error('Supabase getUserCommunityPool error:', error);
       return { data: null, error: { message: (error as Error).message } };
@@ -882,7 +945,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     try {
       const result = await this.supabaseClient
         .from('partner_preferences')
-        .select('*')
+        .select(PARTNER_PREFS_SELECT)
         .eq('user_id', userId)
         .maybeSingle();
 
@@ -891,7 +954,22 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         return { data: null, error: { message: result.error.message } };
       }
 
-      return { data: result.data, error: null };
+      const data = result.data
+        ? {
+            ...result.data,
+            acceptCities: result.data.acceptCities ? JSON.parse(result.data.acceptCities) : null,
+            acceptRelocate: result.data.acceptRelocate ? JSON.parse(result.data.acceptRelocate) : null,
+            acceptPrayer: result.data.acceptPrayer ? JSON.parse(result.data.acceptPrayer) : null,
+            acceptEducation: result.data.acceptEducation ? JSON.parse(result.data.acceptEducation) : null,
+            acceptSmoking: result.data.acceptSmoking ? JSON.parse(result.data.acceptSmoking) : null,
+            acceptHasChildren: result.data.acceptHasChildren ? JSON.parse(result.data.acceptHasChildren) : null,
+            acceptWantsChildren: result.data.acceptWantsChildren ? JSON.parse(result.data.acceptWantsChildren) : null,
+            importanceOverrides: result.data.importanceOverrides ? JSON.parse(result.data.importanceOverrides) : null,
+            dealBreakers: result.data.dealBreakers ? JSON.parse(result.data.dealBreakers) : null,
+          }
+        : null;
+
+      return { data, error: null };
     } catch (error) {
       console.error('Supabase getCandidatePreferencesSingle error:', error);
       return this.formatSQLiteResult(null, error as Error);
@@ -903,7 +981,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
       const result = await this.supabaseClient
         .from('matches')
         .insert(match)
-        .select()
+        .select('id')
         .single();
 
       if (result.error) {
@@ -923,7 +1001,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
       const result = await this.supabaseClient
         .from('match_explanations')
         .insert(explanation)
-        .select()
+        .select('id')
         .single();
 
       if (result.error) {
@@ -947,7 +1025,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
           match_round: round,
           updated_at: new Date().toISOString()
         })
-        .select()
+        .select('match_round:matchRound')
         .single();
 
       if (result.error) {
@@ -968,6 +1046,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         .from('users')
         .select(`
           id,
+          communityPoolId:community_pool_id,
           profiles!inner(is_complete:isComplete)
         `)
         .eq('is_active', true)

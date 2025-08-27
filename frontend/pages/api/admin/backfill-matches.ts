@@ -93,7 +93,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       // Get all active seekers in the community pool
       const { data: allSeekers } = await db.getActiveSeekers();
       if (allSeekers) {
-        targetSeekers = allSeekers.filter((s: any) => s.community_pool_id === communityPoolId);
+        targetSeekers = allSeekers.filter((s: any) => s.communityPoolId === communityPoolId);
       }
     }
 
