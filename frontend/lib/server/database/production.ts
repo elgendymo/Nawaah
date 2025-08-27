@@ -51,11 +51,11 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
       const result = await this.supabaseClient
         .from('access_codes')
         .select(`
-          id, code, isUsed,
+          id, code, is_used:isUsed,
           community_pools (id, name, location, description)
         `)
         .ilike('code', code)
-        .eq('isUsed', false)
+        .eq('is_used', false)
         .maybeSingle();
 
       if ((result as any).error) {
@@ -87,11 +87,11 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     try {
       const result = await this.supabaseClient
         .from('access_codes')
-        .update({ isUsed: true, usedAt: new Date().toISOString() })
+        .update({ is_used: true, used_at: new Date().toISOString() })
         .ilike('code', code)
-        .eq('isUsed', false)
+        .eq('is_used', false)
         .select(`
-          id, code, isUsed,
+          id, code, is_used:isUsed,
           community_pools (id, name, location, description)
         `)
         .maybeSingle();
@@ -124,9 +124,9 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     try {
       const result = await this.supabaseClient
         .from('access_codes')
-        .update({ isUsed: true, usedAt: new Date().toISOString() })
+        .update({ is_used: true, used_at: new Date().toISOString() })
         .eq('id', codeId)
-        .eq('isUsed', false);
+        .eq('is_used', false);
 
       return result as any;
     } catch (error) {
@@ -140,8 +140,8 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
       const now = new Date().toISOString();
       const result = await this.supabaseClient
         .from('users')
-        .insert({ email, communityPoolId, createdAt: now, updatedAt: now })
-        .select('id, email, communityPoolId')
+        .insert({ email, community_pool_id: communityPoolId, created_at: now, updated_at: now })
+        .select('id, email, community_pool_id:communityPoolId')
         .maybeSingle();
 
       if ((result as any).error) {
@@ -168,8 +168,8 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
       const now = new Date().toISOString();
       const result = await this.supabaseClient
         .from('users')
-        .insert({ id, email, communityPoolId, createdAt: now, updatedAt: now })
-        .select('id, email, communityPoolId')
+        .insert({ id, email, community_pool_id: communityPoolId, created_at: now, updated_at: now })
+        .select('id, email, community_pool_id:communityPoolId')
         .maybeSingle();
 
       if ((result as any).error) {
@@ -179,7 +179,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
           // First try to find by ID
           const existingById = await this.supabaseClient
             .from('users')
-            .select('id, email, communityPoolId')
+            .select('id, email, community_pool_id:communityPoolId')
             .eq('id', id)
             .maybeSingle();
 
@@ -200,7 +200,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
           if (email) {
             const existingByEmail = await this.supabaseClient
               .from('users')
-              .select('id, email, communityPoolId')
+              .select('id, email, community_pool_id:communityPoolId')
               .eq('email', email)
               .maybeSingle();
 
@@ -219,7 +219,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 .from('users')
                 .update({ id: id, updatedAt: now })
                 .eq('email', email)
-                .select('id, email, communityPoolId')
+                .select('id, email, community_pool_id:communityPoolId')
                 .maybeSingle();
 
               if (updateResult.data) {
@@ -289,8 +289,8 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     try {
       const { data, error } = await this.supabaseClient
         .from('users')
-        .select('id, email, communityPoolId, createdAt, updatedAt')
-        .eq('communityPoolId', poolId);
+        .select('id, email, community_pool_id:communityPoolId, created_at:createdAt, updated_at:updatedAt')
+        .eq('community_pool_id', poolId);
 
       if (error) return { data: [], error: { message: error.message } };
       return { data: data || [], error: null };
@@ -305,7 +305,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
       // First get the access code and its community pool
       const { data: accessCodeData, error: codeError } = await this.supabaseClient
         .from('access_codes')
-        .select('communityPoolId, isUsed')
+        .select('community_pool_id:communityPoolId, is_used:isUsed')
         .ilike('code', accessCode)
         .single();
 
@@ -321,8 +321,8 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
       // Get users from that community pool
       const { data, error } = await this.supabaseClient
         .from('users')
-        .select('id, email, communityPoolId, createdAt, updatedAt')
-        .eq('communityPoolId', accessCodeData.communityPoolId);
+        .select('id, email, community_pool_id:communityPoolId, created_at:createdAt, updated_at:updatedAt')
+        .eq('community_pool_id', accessCodeData.communityPoolId);
 
       if (error) return { data: [], error: { message: error.message } };
       return { data: data || [], error: null };
@@ -337,7 +337,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
       const { data, error } = await this.supabaseClient
         .from('profiles')
         .select('*')
-        .eq('userId', userId)
+        .eq('user_id', userId)
         .maybeSingle();
       if (error) return { data: null, error: { message: error.message } };
       return { data: data ? this.mapProfileRow(data) : null, error: null };
@@ -355,7 +355,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
       const { data: existingProfile } = await this.supabaseClient
         .from('profiles')
         .select('id')
-        .eq('userId', userId)
+        .eq('user_id', userId)
         .maybeSingle();
 
       // Validate required fields before database operation
@@ -371,26 +371,26 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
       // Convert and validate data types
       const processedPayload = {
-        firstName: String(payload.firstName).trim(),
-        lastName: String(payload.lastName).trim(),
+        first_name: String(payload.firstName).trim(),
+        last_name: String(payload.lastName).trim(),
         age: typeof payload.age === 'string' ? parseInt(payload.age, 10) : payload.age,
         gender: String(payload.gender).trim(),
         city: String(payload.city).trim(),
         bio: payload.bio ? String(payload.bio).trim() : null,
-        willingToRelocate: payload.willingToRelocate || null,
-        prayerFrequency: payload.prayerFrequency || null,
-        hijabView: payload.hijabView || null,
-        educationLevel: payload.educationLevel || null,
-        smokingView: payload.smokingView || null,
-        hasChildren: payload.hasChildren !== null ?
+        willing_to_relocate: payload.willingToRelocate || null,
+        prayer_frequency: payload.prayerFrequency || null,
+        hijab_view: payload.hijabView || null,
+        education_level: payload.educationLevel || null,
+        smoking_view: payload.smokingView || null,
+        has_children: payload.hasChildren !== null ?
           (typeof payload.hasChildren === 'string' ?
             payload.hasChildren === 'true' :
             Boolean(payload.hasChildren)) : false,
-        wantsChildren: payload.wantsChildren !== null ?
+        wants_children: payload.wantsChildren !== null ?
           (typeof payload.wantsChildren === 'string' ?
             payload.wantsChildren === 'true' :
             Boolean(payload.wantsChildren)) : false,
-        updatedAt: now,
+        updated_at: now,
       };
 
       // Validate age range
@@ -408,7 +408,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         result = await this.supabaseClient
           .from('profiles')
           .update(processedPayload)
-          .eq('userId', userId)
+          .eq('user_id', userId)
           .select('*')
           .single();
       } else {
@@ -418,24 +418,24 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
         const insertData = {
           id: explicitId, // Always provide explicit UUID
-          userId: userId,
+          user_id: userId,
           ...processedPayload,
-          createdAt: now,
+          created_at: now,
           // Set default rankings for new profiles (required fields)
-          deenRank: 1,
-          familyRank: 2,
-          careerRank: 3,
-          financialStabilityRank: 4,
-          lifestyleRank: 5,
-          isComplete: false
+          deen_rank: 1,
+          family_rank: 2,
+          career_rank: 3,
+          financial_stability_rank: 4,
+          lifestyle_rank: 5,
+          is_complete: false
         };
 
         console.log('🔍 Inserting profile data with explicit UUID:', {
           id: explicitId,
           userId,
           requiredFields: {
-            firstName: insertData.firstName,
-            lastName: insertData.lastName,
+            firstName: insertData.first_name,
+            lastName: insertData.last_name,
             age: insertData.age,
             gender: insertData.gender,
             city: insertData.city
@@ -484,18 +484,18 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
       const { data: existingProfile } = await this.supabaseClient
         .from('profiles')
         .select('id')
-        .eq('userId', userId)
+        .eq('user_id', userId)
         .maybeSingle();
 
       const updatePayload = {
-        deenRank: payload.deenRank ?? null,
-        familyRank: payload.familyRank ?? null,
-        careerRank: payload.careerRank ?? null,
-        financialStabilityRank: payload.financialStabilityRank ?? null,
-        lifestyleRank: payload.lifestyleRank ?? null,
-        isComplete: true,
-        completedAt: now,
-        updatedAt: now,
+        deen_rank: payload.deenRank ?? null,
+        family_rank: payload.familyRank ?? null,
+        career_rank: payload.careerRank ?? null,
+        financial_stability_rank: payload.financialStabilityRank ?? null,
+        lifestyle_rank: payload.lifestyleRank ?? null,
+        is_complete: true,
+        completed_at: now,
+        updated_at: now,
       };
 
       let result;
@@ -511,7 +511,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         result = await this.supabaseClient
           .from('profiles')
           .update(updatePayload)
-          .eq('userId', userId)
+          .eq('user_id', userId)
           .select('*')
           .single();
       } else {
@@ -521,22 +521,22 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         const explicitId = randomUUID();
         const insertData = {
           id: explicitId,
-          userId: userId,
+          user_id: userId,
           // Required fields with placeholder values (Phase1 should have been completed first)
-          firstName: 'Unknown',
-          lastName: 'Unknown',
+          first_name: 'Unknown',
+          last_name: 'Unknown',
           age: 25,
           gender: 'UNKNOWN',
           city: 'Unknown',
           bio: null,
-          willingToRelocate: null,
-          prayerFrequency: null,
-          hijabView: null,
-          educationLevel: null,
-          smokingView: null,
-          hasChildren: false,
-          wantsChildren: false,
-          createdAt: now,
+          willing_to_relocate: null,
+          prayer_frequency: null,
+          hijab_view: null,
+          education_level: null,
+          smoking_view: null,
+          has_children: false,
+          wants_children: false,
+          created_at: now,
           ...updatePayload
         };
 
@@ -544,11 +544,11 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
           id: explicitId,
           userId,
           rankings: {
-            deenRank: insertData.deenRank,
-            familyRank: insertData.familyRank,
-            careerRank: insertData.careerRank,
-            financialStabilityRank: insertData.financialStabilityRank,
-            lifestyleRank: insertData.lifestyleRank
+            deenRank: insertData.deen_rank,
+            familyRank: insertData.family_rank,
+            careerRank: insertData.career_rank,
+            financialStabilityRank: insertData.financial_stability_rank,
+            lifestyleRank: insertData.lifestyle_rank
           }
         });
 
@@ -575,7 +575,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
       console.log('✅ Phase2 Profile operation completed successfully:', {
         userId,
         profileId: data?.id,
-        isComplete: data?.isComplete
+        isComplete: data?.is_complete
       });
 
       return { data: data ? this.mapProfileRow(data) : null, error: null };
@@ -713,33 +713,33 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
       const result = await this.supabaseClient
         .from('profiles')
         .select(`
-          userId,
+          userId:user_id,
           age,
           city,
           gender,
-          prayerFrequency,
-          educationLevel,
-          smokingView,
-          hasChildren,
-          wantsChildren,
-          willingToRelocate,
-          deenRank,
-          familyRank,
-          careerRank,
-          financialStabilityRank,
-          lifestyleRank,
-          isComplete,
+          prayerFrequency:prayer_frequency,
+          educationLevel:education_level,
+          smokingView:smoking_view,
+          hasChildren:has_children,
+          wantsChildren:wants_children,
+          willingToRelocate:willing_to_relocate,
+          deenRank:deen_rank,
+          familyRank:family_rank,
+          careerRank:career_rank,
+          financialStabilityRank:financial_stability_rank,
+          lifestyleRank:lifestyle_rank,
+          isComplete:is_complete,
           users!inner(
             id,
-            isActive,
-            communityPoolId
+            isActive:is_active,
+            communityPoolId:community_pool_id
           )
         `)
-        .eq('users.communityPoolId', filters.communityPoolId)
-        .eq('users.isActive', true)
-        .eq('isComplete', true)
+        .eq('users.community_pool_id', filters.communityPoolId)
+        .eq('users.is_active', true)
+        .eq('is_complete', true)
         .eq('gender', filters.gender)
-        .neq('userId', filters.seekerId);
+        .neq('user_id', filters.seekerId);
 
       if (result.error) {
         console.error('Supabase getMatchingCandidates error:', result.error);
@@ -757,8 +757,25 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     try {
       const result = await this.supabaseClient
         .from('profiles')
-        .select('*')
-        .eq('userId', userId)  // Fixed: use 'userId' (camelCase) to match actual schema
+        .select(`
+          userId:user_id,
+          age,
+          city,
+          gender,
+          prayerFrequency:prayer_frequency,
+          educationLevel:education_level,
+          smokingView:smoking_view,
+          hasChildren:has_children,
+          wantsChildren:wants_children,
+          willingToRelocate:willing_to_relocate,
+          deenRank:deen_rank,
+          familyRank:family_rank,
+          careerRank:career_rank,
+          financialStabilityRank:financial_stability_rank,
+          lifestyleRank:lifestyle_rank,
+          isComplete:is_complete
+        `)
+        .eq('user_id', userId)
         .single();
 
       if (result.error) {
@@ -845,7 +862,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     try {
       const result = await this.supabaseClient
         .from('users')
-        .select('communityPoolId, community_pool_id')
+        .select('community_pool_id:communityPoolId')
         .eq('id', userId)
         .single();
 
@@ -854,9 +871,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         return { data: null, error: { message: result.error.message } };
       }
 
-      // Handle both naming conventions
-      const communityPoolId = result.data.communityPoolId || result.data.community_pool_id;
-      return { data: communityPoolId, error: null };
+      return { data: result.data.communityPoolId, error: null };
     } catch (error) {
       console.error('Supabase getUserCommunityPool error:', error);
       return { data: null, error: { message: (error as Error).message } };
@@ -953,10 +968,10 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         .from('users')
         .select(`
           id,
-          profiles!inner(isComplete)
+          profiles!inner(is_complete:isComplete)
         `)
-        .eq('isActive', true)
-        .eq('profiles.isComplete', true);
+        .eq('is_active', true)
+        .eq('profiles.is_complete', true);
 
       if (result.error) {
         console.error('Supabase getActiveSeekers error:', result.error);
