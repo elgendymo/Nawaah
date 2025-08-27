@@ -67,13 +67,13 @@ export class MatchingService {
         smokingView: item.smokingView || item.smoking_view,
         hasChildren: item.hasChildren || item.has_children,
         wantsChildren: item.wantsChildren || item.wants_children,
-        willingToRelocate: item.willingToRelocate || item.willing_to_relocate,
-        deenRank: item.deenRank || item.deen_rank,
-        familyRank: item.familyRank || item.family_rank,
-        careerRank: item.careerRank || item.career_rank,
-        financialStabilityRank: item.financialStabilityRank || item.financial_stability_rank,
-        lifestyleRank: item.lifestyleRank || item.lifestyle_rank,
-        isComplete: item.isComplete || item.is_complete
+        willingToRelocate: item.willingToRelocate,
+        deenRank: item.deenRank,
+        familyRank: item.familyRank,
+        careerRank: item.careerRank,
+        financialStabilityRank: item.financialStabilityRank,
+        lifestyleRank: item.lifestyleRank,
+        isComplete: item.isComplete
       }));
     } catch (error) {
       console.error('Error fetching candidates:', error);
@@ -101,24 +101,24 @@ export class MatchingService {
       const prefsRes = await this.db.getPartnerPreferences(seekerId);
       const preferences = parsePartnerPreferences(prefsRes ? (prefsRes as any).data : null);
 
-      const profile: UserProfile = {
-        id: profileData.userId || profileData.user_id,
-        age: profileData.age,
-        city: profileData.city,
-        gender: profileData.gender,
-        prayerFrequency: profileData.prayerFrequency || profileData.prayer_frequency,
-        educationLevel: profileData.educationLevel || profileData.education_level,
-        smokingView: profileData.smokingView || profileData.smoking_view,
-        hasChildren: profileData.hasChildren || profileData.has_children,
-        wantsChildren: profileData.wantsChildren || profileData.wants_children,
-        willingToRelocate: profileData.willingToRelocate || profileData.willing_to_relocate,
-        deenRank: profileData.deenRank || profileData.deen_rank,
-        familyRank: profileData.familyRank || profileData.family_rank,
-        careerRank: profileData.careerRank || profileData.career_rank,
-        financialStabilityRank: profileData.financialStabilityRank || profileData.financial_stability_rank,
-        lifestyleRank: profileData.lifestyleRank || profileData.lifestyle_rank,
-        isComplete: profileData.isComplete || profileData.is_complete
-      };
+        const profile: UserProfile = {
+          id: profileData.userId,
+          age: profileData.age,
+          city: profileData.city,
+          gender: profileData.gender,
+          prayerFrequency: profileData.prayerFrequency,
+          educationLevel: profileData.educationLevel,
+          smokingView: profileData.smokingView,
+          hasChildren: profileData.hasChildren,
+          wantsChildren: profileData.wantsChildren,
+          willingToRelocate: profileData.willingToRelocate,
+          deenRank: profileData.deenRank,
+          familyRank: profileData.familyRank,
+          careerRank: profileData.careerRank,
+          financialStabilityRank: profileData.financialStabilityRank,
+          lifestyleRank: profileData.lifestyleRank,
+          isComplete: profileData.isComplete
+        };
 
       return { profile, preferences };
     } catch (error) {

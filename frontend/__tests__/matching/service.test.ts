@@ -53,47 +53,47 @@ describe('MatchingService', () => {
   });
 
   const createMockProfile = (overrides: Partial<any> = {}): any => ({
-    user_id: 'user-1',
+    userId: 'user-1',
     age: 28,
     city: 'Amsterdam',
     gender: 'FEMALE',
-    prayer_frequency: 'FIVE_TIMES_DAILY',
-    education_level: 'BACHELORS',
-    smoking_view: 'NEVER',
-    has_children: false,
-    wants_children: true,
-    willing_to_relocate: 'WITHIN_CITY',
-    deen_rank: 4,
-    family_rank: 5,
-    career_rank: 3,
-    financial_stability_rank: 3,
-    lifestyle_rank: 4,
-    is_complete: true,
+    prayerFrequency: 'FIVE_TIMES_DAILY',
+    educationLevel: 'BACHELORS',
+    smokingView: 'NEVER',
+    hasChildren: false,
+    wantsChildren: true,
+    willingToRelocate: 'WITHIN_CITY',
+    deenRank: 4,
+    familyRank: 5,
+    careerRank: 3,
+    financialStabilityRank: 3,
+    lifestyleRank: 4,
+    isComplete: true,
     ...overrides
   });
 
   const createMockCandidates = (count: number): any[] => {
     return Array.from({ length: count }, (_, i) => ({
-      user_id: `candidate-${i}`,
+      userId: `candidate-${i}`,
       age: 25 + i,
       city: ['Amsterdam', 'Rotterdam', 'Utrecht'][i % 3],
       gender: 'MALE',
-      prayer_frequency: ['FIVE_TIMES_DAILY', 'REGULARLY', 'SOMETIMES'][i % 3],
-      education_level: ['BACHELORS', 'MASTERS', 'PHD'][i % 3],
-      smoking_view: 'NEVER',
-      has_children: false,
-      wants_children: true,
-      willing_to_relocate: 'WITHIN_CITY',
-      deen_rank: 3 + (i % 3),
-      family_rank: 4 + (i % 2),
-      career_rank: 3 + (i % 3),
-      financial_stability_rank: 3,
-      lifestyle_rank: 4,
-      is_complete: true,
+      prayerFrequency: ['FIVE_TIMES_DAILY', 'REGULARLY', 'SOMETIMES'][i % 3],
+      educationLevel: ['BACHELORS', 'MASTERS', 'PHD'][i % 3],
+      smokingView: 'NEVER',
+      hasChildren: false,
+      wantsChildren: true,
+      willingToRelocate: 'WITHIN_CITY',
+      deenRank: 3 + (i % 3),
+      familyRank: 4 + (i % 2),
+      careerRank: 3 + (i % 3),
+      financialStabilityRank: 3,
+      lifestyleRank: 4,
+      isComplete: true,
       users: {
         id: `candidate-${i}`,
-        is_active: true,
-        community_pool_id: 'pool-1'
+        isActive: true,
+        communityPoolId: 'pool-1'
       }
     }));
   };
@@ -104,7 +104,7 @@ describe('MatchingService', () => {
 
       // Mock seeker profile fetch
       mockDatabase.getProfileForMatching.mockResolvedValueOnce({
-        data: createMockProfile({ user_id: seekerId, gender: 'FEMALE' }),
+        data: createMockProfile({ userId: seekerId, gender: 'FEMALE' }),
         error: null
       });
 
@@ -157,7 +157,7 @@ describe('MatchingService', () => {
 
       // Mock incomplete profile
       mockDatabase.getProfileForMatching.mockResolvedValueOnce({
-        data: createMockProfile({ user_id: seekerId, is_complete: false }),
+        data: createMockProfile({ userId: seekerId, isComplete: false }),
         error: null
       });
 
@@ -170,7 +170,7 @@ describe('MatchingService', () => {
 
       // Mock seeker profile
       mockDatabase.getProfileForMatching.mockResolvedValueOnce({
-        data: createMockProfile({ user_id: seekerId, gender: 'FEMALE' }),
+        data: createMockProfile({ userId: seekerId, gender: 'FEMALE' }),
         error: null
       });
 
@@ -375,7 +375,7 @@ describe('MatchingService', () => {
 
       // Mock seeker data
       mockDatabase.getProfileForMatching.mockResolvedValueOnce({
-        data: createMockProfile({ user_id: seekerId, gender: 'FEMALE' }),
+        data: createMockProfile({ userId: seekerId, gender: 'FEMALE' }),
         error: null
       });
       mockDatabase.getPartnerPreferences.mockResolvedValueOnce({ data: null, error: null });
@@ -408,7 +408,7 @@ describe('MatchingService', () => {
       // Mock responses for all seekers
       seekerIds.forEach((seekerId) => {
         mockDatabase.getProfileForMatching.mockResolvedValueOnce({
-          data: createMockProfile({ user_id: seekerId, gender: 'FEMALE' }),
+          data: createMockProfile({ userId: seekerId, gender: 'FEMALE' }),
           error: null
         });
         mockDatabase.getPartnerPreferences.mockResolvedValueOnce({ data: null, error: null });
@@ -444,7 +444,7 @@ describe('MatchingService', () => {
       const seekerId = 'seeker-1';
 
       mockDatabase.getProfileForMatching.mockResolvedValueOnce({
-        data: createMockProfile({ user_id: seekerId, gender: 'FEMALE' }),
+        data: createMockProfile({ userId: seekerId, gender: 'FEMALE' }),
         error: null
       });
       mockDatabase.getPartnerPreferences.mockResolvedValueOnce({ data: null, error: null });
@@ -463,7 +463,7 @@ describe('MatchingService', () => {
       const seekerId = 'seeker-1';
 
       mockDatabase.getProfileForMatching.mockResolvedValueOnce({
-        data: createMockProfile({ user_id: seekerId, gender: 'FEMALE' }),
+        data: createMockProfile({ userId: seekerId, gender: 'FEMALE' }),
         error: null
       });
       mockDatabase.getPartnerPreferences.mockResolvedValueOnce({ data: null, error: null });
@@ -473,8 +473,8 @@ describe('MatchingService', () => {
       // Mock malformed candidate data
       mockDatabase.getMatchingCandidates.mockResolvedValueOnce({
         data: [
-          { user_id: 'candidate-1', age: null }, // Missing required fields
-          { user_id: 'candidate-2' } // Incomplete data
+          { userId: 'candidate-1', age: null }, // Missing required fields
+          { userId: 'candidate-2' } // Incomplete data
         ],
         error: null
       });

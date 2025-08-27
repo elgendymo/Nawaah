@@ -93,7 +93,7 @@ export class MatchingTriggerService {
       }
 
       // Filter seekers in the same community pool
-      const poolSeekers = seekers.filter((s: any) => s.community_pool_id === communityPoolId);
+      const poolSeekers = seekers.filter((s: any) => s.communityPoolId === communityPoolId);
 
       if (poolSeekers.length === 0) {
         return;
@@ -189,7 +189,7 @@ export class MatchingTriggerService {
       }
 
       // Filter seekers by community pool
-      const poolSeekers = seekers.filter((s: any) => s.community_pool_id === communityPoolId);
+      const poolSeekers = seekers.filter((s: any) => s.communityPoolId === communityPoolId);
 
       if (poolSeekers.length === 0) {
         return;
@@ -227,7 +227,7 @@ export class MatchingTriggerService {
 
       // Filter by community pool
       const poolInactiveSeekers = inactiveSeekers.data.filter(
-        (s: any) => s.community_pool_id === communityPoolId
+        (s: any) => s.communityPoolId === communityPoolId
       );
 
       for (const seeker of poolInactiveSeekers) {

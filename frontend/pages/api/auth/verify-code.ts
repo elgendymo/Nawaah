@@ -81,12 +81,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     // If the code is used, check if it's for an incomplete profile
-    if (validCode.is_used || validCode.isUsed) {
+    if (validCode.isUsed) {
       try {
         // Find the user associated with this access code
         const { data: users } = await db.getUsersByAccessCode ?
           await db.getUsersByAccessCode(accessCode) :
-          await db.getUsersByCommunityPool(validCode.community_pools?.id || validCode.communityPools?.id || 1);
+          await db.getUsersByCommunityPool(validCode.communityPools?.id || 1);
 
         let incompleteUser = null;
 
@@ -128,17 +128,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             requestId,
             code: redactCode(accessCode),
             userId: incompleteUser.id,
-            communityPool: validCode.community_pools?.name,
+            communityPool: validCode.communityPools?.name,
           });
 
           return json(res, 200, {
             valid: true,
             resumeIncomplete: true,
             communityPool: {
-              id: validCode.community_pools?.id || validCode.communityPools?.id || 1,
-              name: validCode.community_pools?.name,
-              location: validCode.community_pools?.location,
-              description: validCode.community_pools?.description,
+              id: validCode.communityPools?.id || 1,
+              name: validCode.communityPools?.name,
+              location: validCode.communityPools?.location,
+              description: validCode.communityPools?.description,
             },
             requestId,
           });
@@ -170,16 +170,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     secureLog.info('verify_code.success', {
       requestId,
       code: redactCode(accessCode),
-      communityPool: validCode.community_pools?.name,
+      communityPool: validCode.communityPools?.name,
     });
 
     return json(res, 200, {
       valid: true,
       communityPool: {
-        id: validCode.community_pools?.id || validCode.communityPools?.id || 1,
-        name: validCode.community_pools?.name,
-        location: validCode.community_pools?.location,
-        description: validCode.community_pools?.description,
+        id: validCode.communityPools?.id || 1,
+        name: validCode.communityPools?.name,
+        location: validCode.communityPools?.location,
+        description: validCode.communityPools?.description,
       },
       requestId,
     });

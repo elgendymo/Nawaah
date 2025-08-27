@@ -44,14 +44,14 @@ describe('CSP Filtering System', () => {
   describe('Partner Preferences Parsing', () => {
     test('should parse valid JSON preferences correctly', () => {
       const rawPrefs = {
-        accept_cities: '["Amsterdam", "Rotterdam"]',
-        accept_prayer: '["FIVE_TIMES_DAILY", "REGULARLY"]',
-        accept_has_children: '[true, false]',
-        accept_wants_children: '[true]',
-        age_min: 25,
-        age_max: 35,
-        importance_overrides: '{"prayerFrequency": "HIGH", "city": "MEDIUM"}',
-        deal_breakers: '{"smokingView": true}'
+        acceptCities: '["Amsterdam", "Rotterdam"]',
+        acceptPrayer: '["FIVE_TIMES_DAILY", "REGULARLY"]',
+        acceptHasChildren: '[true, false]',
+        acceptWantsChildren: '[true]',
+        ageMin: 25,
+        ageMax: 35,
+        importanceOverrides: '{"prayerFrequency": "HIGH", "city": "MEDIUM"}',
+        dealBreakers: '{"smokingView": true}'
       };
 
       const parsed = parsePartnerPreferences(rawPrefs);
@@ -88,8 +88,8 @@ describe('CSP Filtering System', () => {
       console.error = jest.fn();
 
       const rawPrefs = {
-        accept_cities: '["Amsterdam", "Rotterdam"', // Missing closing bracket
-        accept_prayer: 'invalid-json'
+        acceptCities: '["Amsterdam", "Rotterdam"', // Missing closing bracket
+        acceptPrayer: 'invalid-json'
       };
 
       const parsed = parsePartnerPreferences(rawPrefs);
@@ -101,10 +101,10 @@ describe('CSP Filtering System', () => {
 
     test('should handle null JSON fields', () => {
       const rawPrefs = {
-        accept_cities: null,
-        accept_prayer: '["FIVE_TIMES_DAILY"]',
-        age_min: 25,
-        age_max: null
+        acceptCities: null,
+        acceptPrayer: '["FIVE_TIMES_DAILY"]',
+        ageMin: 25,
+        ageMax: null
       };
 
       const parsed = parsePartnerPreferences(rawPrefs);

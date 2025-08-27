@@ -92,7 +92,7 @@ describe('Full registration and profile flow', () => {
         id: 1,
         code: accessCode,
         isUsed: false,
-        community_pools: { id: 1, name: 'Main Pool', location: 'Global', description: 'desc' },
+        communityPools: { id: 1, name: 'Main Pool', location: 'Global', description: 'desc' },
       },
       error: null,
     });
@@ -107,12 +107,12 @@ describe('Full registration and profile flow', () => {
       data: {
         id: 1,
         code: accessCode,
-        community_pools: { id: 1, name: 'Main Pool' },
+        communityPools: { id: 1, name: 'Main Pool' },
       },
       error: null,
     });
     db.getUserByEmail.mockResolvedValueOnce({ data: null, error: null });
-    db.createUser.mockResolvedValueOnce({ data: { id: 123, email, community_pool_id: 1 }, error: null });
+    db.createUser.mockResolvedValueOnce({ data: { id: 123, email, communityPoolId: 1 }, error: null });
 
     const r = createReqRes({ method: 'POST', body: { accessCode, email } });
     await registerHandler(r.req, r.res);

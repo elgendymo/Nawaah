@@ -128,17 +128,53 @@ export function parsePartnerPreferences(raw: any): PartnerPreferences | null {
 
   try {
     return {
-      acceptCities: raw.accept_cities ? JSON.parse(raw.accept_cities) : undefined,
-      acceptRelocate: raw.accept_relocate ? JSON.parse(raw.accept_relocate) : undefined,
-      acceptPrayer: raw.accept_prayer ? JSON.parse(raw.accept_prayer) : undefined,
-      acceptEducation: raw.accept_education ? JSON.parse(raw.accept_education) : undefined,
-      acceptSmoking: raw.accept_smoking ? JSON.parse(raw.accept_smoking) : undefined,
-      acceptHasChildren: raw.accept_has_children ? JSON.parse(raw.accept_has_children) : undefined,
-      acceptWantsChildren: raw.accept_wants_children ? JSON.parse(raw.accept_wants_children) : undefined,
-      ageMin: raw.age_min,
-      ageMax: raw.age_max,
-      importanceOverrides: raw.importance_overrides ? JSON.parse(raw.importance_overrides) : undefined,
-      dealBreakers: raw.deal_breakers ? JSON.parse(raw.deal_breakers) : undefined,
+      acceptCities: raw.acceptCities
+        ? typeof raw.acceptCities === 'string'
+          ? JSON.parse(raw.acceptCities)
+          : raw.acceptCities
+        : undefined,
+      acceptRelocate: raw.acceptRelocate
+        ? typeof raw.acceptRelocate === 'string'
+          ? JSON.parse(raw.acceptRelocate)
+          : raw.acceptRelocate
+        : undefined,
+      acceptPrayer: raw.acceptPrayer
+        ? typeof raw.acceptPrayer === 'string'
+          ? JSON.parse(raw.acceptPrayer)
+          : raw.acceptPrayer
+        : undefined,
+      acceptEducation: raw.acceptEducation
+        ? typeof raw.acceptEducation === 'string'
+          ? JSON.parse(raw.acceptEducation)
+          : raw.acceptEducation
+        : undefined,
+      acceptSmoking: raw.acceptSmoking
+        ? typeof raw.acceptSmoking === 'string'
+          ? JSON.parse(raw.acceptSmoking)
+          : raw.acceptSmoking
+        : undefined,
+      acceptHasChildren: raw.acceptHasChildren
+        ? typeof raw.acceptHasChildren === 'string'
+          ? JSON.parse(raw.acceptHasChildren)
+          : raw.acceptHasChildren
+        : undefined,
+      acceptWantsChildren: raw.acceptWantsChildren
+        ? typeof raw.acceptWantsChildren === 'string'
+          ? JSON.parse(raw.acceptWantsChildren)
+          : raw.acceptWantsChildren
+        : undefined,
+      ageMin: raw.ageMin,
+      ageMax: raw.ageMax,
+      importanceOverrides: raw.importanceOverrides
+        ? typeof raw.importanceOverrides === 'string'
+          ? JSON.parse(raw.importanceOverrides)
+          : raw.importanceOverrides
+        : undefined,
+      dealBreakers: raw.dealBreakers
+        ? typeof raw.dealBreakers === 'string'
+          ? JSON.parse(raw.dealBreakers)
+          : raw.dealBreakers
+        : undefined,
     };
   } catch (error) {
     console.error('Error parsing partner preferences:', error);

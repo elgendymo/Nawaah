@@ -139,11 +139,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (error || !data) {
         // Check if this is a resumption case for incomplete profile
         const { data: existingCode } = await db.getAccessCode(accessCode);
-        if (existingCode && (existingCode.is_used || existingCode.isUsed)) {
+        if (existingCode && existingCode.isUsed) {
           // Check if there's an incomplete profile associated with this code
           const { data: users } = await db.getUsersByAccessCode ?
             await db.getUsersByAccessCode(accessCode) :
-            await db.getUsersByCommunityPool(existingCode.community_pools?.id || existingCode.communityPools?.id || 1);
+            await db.getUsersByCommunityPool(existingCode.communityPools?.id || 1);
 
           let incompleteUser = null;
           if (users && users.length > 0) {
@@ -184,9 +184,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             claimedCode = {
               id: existingCode.id,
               code: existingCode.code,
-              community_pools: {
-                id: existingCode.community_pools?.id || existingCode.communityPools?.id || 1,
-                name: existingCode.community_pools?.name,
+              communityPools: {
+                id: existingCode.communityPools?.id || 1,
+                name: existingCode.communityPools?.name,
               },
             };
             secureLog.info('register.resuming_incomplete_profile', {
@@ -214,10 +214,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }
 
       // Check if code is already used and if it's for resumption
-      if (validCode.is_used || validCode.isUsed) {
+      if (validCode.isUsed) {
         const { data: users } = await db.getUsersByAccessCode ?
           await db.getUsersByAccessCode(accessCode) :
-          await db.getUsersByCommunityPool(validCode.community_pools?.id || validCode.communityPools?.id || 1);
+          await db.getUsersByCommunityPool(validCode.communityPools?.id || 1);
 
         let incompleteUser = null;
         if (users && users.length > 0) {
@@ -262,9 +262,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         claimedCode = {
           id: validCode.id,
           code: validCode.code,
-          community_pools: {
-            id: validCode.community_pools?.id || validCode.communityPools?.id || 1,
-            name: validCode.community_pools?.name,
+          communityPools: {
+            id: validCode.communityPools?.id || 1,
+            name: validCode.communityPools?.name,
           },
         };
       } else {
@@ -278,9 +278,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         claimedCode = {
           id: validCode.id,
           code: validCode.code,
-          community_pools: {
-            id: validCode.community_pools?.id || validCode.communityPools?.id || 1,
-            name: validCode.community_pools?.name || validCode.communityPools?.name,
+          communityPools: {
+            id: validCode.communityPools?.id || 1,
+            name: validCode.communityPools?.name,
           },
         };
       }
@@ -328,8 +328,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           email,
           email_confirm: true,
           user_metadata: {
-            communityPoolId: claimedCode.community_pools.id,
-            communityPoolName: claimedCode.community_pools.name,
+            communityPoolId: claimedCode.communityPools.id,
+            communityPoolName: claimedCode.communityPools.name,
             inviteCode: accessCode,
           },
         });
@@ -342,7 +342,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         authUser = { id: authData.user.id, email: authData.user.email ?? email };
 
         // Ensure a corresponding DB user exists (for API routes that query the users table)
-        const { error: linkErr } = await db.createUserWithId(authUser.id, authUser.email, claimedCode.community_pools.id);
+        const { error: linkErr } = await db.createUserWithId(authUser.id, authUser.email, claimedCode.communityPools.id);
         if (linkErr) {
           secureLog.warn('register.link_db_user_failed', { requestId, userId: authUser.id, err: linkErr });
         }
@@ -357,7 +357,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         }
 
         // Create user in database
-        const { data: newUser, error: createErr } = await db.createUser(email, claimedCode.community_pools.id);
+        const { data: newUser, error: createErr } = await db.createUser(email, claimedCode.communityPools.id);
 
         if (createErr || !newUser) {
           secureLog.error('register.local_user_create_failed', { requestId, err: createErr });
@@ -405,7 +405,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       requestId,
       userId: authUser.id,
       email: redactEmail(email),
-      communityPool: claimedCode.community_pools.name,
+      communityPool: claimedCode.communityPools.name,
       database: config.useSupabase ? 'supabase' : 'sqlite',
       durationMs: nowMs() - started,
     });

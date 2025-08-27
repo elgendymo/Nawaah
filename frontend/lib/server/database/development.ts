@@ -178,8 +178,8 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
         const formattedResult = {
           id: result.id,
           code: result.code,
-          is_used: Boolean(result.is_used),
-          community_pools: {
+          isUsed: Boolean(result.is_used),
+          communityPools: {
             id: result.community_pool_id,
             name: result.community_pool_name,
             location: result.location,
@@ -223,8 +223,8 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
         return {
           id: result.id,
           code: result.code,
-          is_used: Boolean(result.is_used),
-          community_pools: {
+          isUsed: Boolean(result.is_used),
+          communityPools: {
             id: result.community_pool_id,
             name: result.community_pool_name,
             location: result.location,
@@ -289,11 +289,20 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
   async getUserByEmail(email: string): Promise<DatabaseResult<any>> {
     try {
       const result = this.sqliteDb.prepare(`
-        SELECT id, email, community_pool_id 
-        FROM users 
+        SELECT id, email, community_pool_id, created_at, updated_at
+        FROM users
         WHERE email = ?
-      `).get(email) as SQLiteUserResult | undefined;
-      return this.formatSQLiteResult(result || null);
+      `).get(email) as any;
+      const mapped = result
+        ? {
+            id: result.id,
+            email: result.email,
+            communityPoolId: result.community_pool_id,
+            createdAt: result.created_at,
+            updatedAt: result.updated_at,
+          }
+        : null;
+      return this.formatSQLiteResult(mapped);
     } catch (error) {
       console.error('SQLite getUserByEmail error:', error);
       return this.formatSQLiteResult(null, error as Error);
@@ -318,10 +327,17 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
     try {
       const rows = this.sqliteDb.prepare(`
         SELECT id, email, community_pool_id, created_at, updated_at
-        FROM users 
+        FROM users
         WHERE community_pool_id = ?
-      `).all(poolId);
-      return this.formatSQLiteArrayResult(rows || []);
+      `).all(poolId) as any[];
+      const mapped = rows.map(r => ({
+        id: r.id,
+        email: r.email,
+        communityPoolId: r.community_pool_id,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+      }));
+      return this.formatSQLiteArrayResult(mapped);
     } catch (error) {
       console.error('SQLite getUsersByCommunityPool error:', error);
       return this.formatSQLiteArrayResult(null, error as Error);
@@ -335,8 +351,15 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
         FROM users u
         JOIN access_codes ac ON u.community_pool_id = ac.community_pool_id
         WHERE ac.code = ? AND ac.is_used = 1
-      `).all(accessCode);
-      return this.formatSQLiteArrayResult(rows || []);
+      `).all(accessCode) as any[];
+      const mapped = rows.map(r => ({
+        id: r.id,
+        email: r.email,
+        communityPoolId: r.community_pool_id,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+      }));
+      return this.formatSQLiteArrayResult(mapped);
     } catch (error) {
       console.error('SQLite getUsersByAccessCode error:', error);
       return this.formatSQLiteArrayResult(null, error as Error);
@@ -772,13 +795,13 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
   async getActiveSeekers(): Promise<DatabaseResult<any[]>> {
     try {
       const stmt = this.sqliteDb.prepare(`
-        SELECT u.id
+        SELECT u.id, u.community_pool_id as communityPoolId
         FROM users u
         INNER JOIN profiles p ON u.id = p.user_id
         WHERE u.is_active = 1 AND p.is_complete = 1
       `);
       const results = stmt.all();
-      return this.formatSQLiteArrayResult(results);
+      return this.formatSQLiteArrayResult(results as any[]);
     } catch (error) {
       console.error('SQLite getActiveSeekers error:', error);
       return this.formatSQLiteArrayResult([], error as Error);
