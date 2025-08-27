@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { BaseDatabaseClient } from './base';
-import { DatabaseResult } from './types';
+import { DatabaseResult, AccessCodeData, UserData } from './types';
 import { envConfig } from '../envConfig';
 import { randomUUID } from 'crypto';
 
@@ -109,7 +109,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
     /** ---------- Access Codes ---------- **/
 
-    async getAccessCode(code: string): Promise<DatabaseResult<AccessCodeRow | null>> {
+    async getAccessCode(code: string): Promise<DatabaseResult<AccessCodeData | null>> {
         try {
             // Exact match; alias snake_case → camelCase
             const { data, error } = await this.supabaseClient
@@ -126,45 +126,44 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
             if (error) return asErr(error.message);
             if (!data) return asOk(null);
 
-            const poolObj: CommunityPoolMini | null = Array.isArray((data as any).pool)
+            const poolObj = Array.isArray((data as any).pool)
                 ? ((data as any).pool[0]
                     ? {
-                        id: String((data as any).pool[0].id),
+                        id: Number((data as any).pool[0].id),
                         name: String((data as any).pool[0].name),
                         location: String((data as any).pool[0].location),
                         description:
                             (data as any).pool[0].description === null
-                                ? null
+                                ? undefined
                                 : String((data as any).pool[0].description),
                     }
-                    : null)
+                    : undefined)
                 : (data as any).pool
                     ? {
-                        id: String((data as any).pool.id),
+                        id: Number((data as any).pool.id),
                         name: String((data as any).pool.name),
                         location: String((data as any).pool.location),
                         description:
                             (data as any).pool.description === null
-                                ? null
+                                ? undefined
                                 : String((data as any).pool.description),
                     }
-                    : null;
+                    : undefined;
 
-            const row: AccessCodeRow = {
-                id: String(data.id),
+            const accessCodeData: AccessCodeData = {
+                id: Number(data.id),
                 code: String(data.code),
-                communityPoolId: data.communityPoolId ?? null,
                 isUsed: data.isUsed ?? false,
-                pool: poolObj,
+                communityPools: poolObj,
             };
 
-            return asOk(row);
+            return asOk(accessCodeData);
         } catch (e: any) {
             return asErr(e.message ?? 'getAccessCode failed');
         }
     }
 
-    async claimAccessCode(code: string): Promise<DatabaseResult<AccessCodeRow | null>> {
+    async claimAccessCode(code: string): Promise<DatabaseResult<AccessCodeData>> {
         try {
             // Fetch first to confirm existence and pool
             const { data: found, error: findErr } = await this.supabaseClient
@@ -172,7 +171,8 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 .select(`
           id, code,
           communityPoolId:community_pool_id,
-          isUsed:is_used
+          isUsed:is_used,
+          pool:community_pools ( id, name, location, description )
         `)
                 .eq('code', code)
                 .maybeSingle();
@@ -182,14 +182,37 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
             // If already used, return idempotently
             if (found.isUsed) {
-                const row: AccessCodeRow = {
-                    id: String(found.id),
+                const poolObj = Array.isArray((found as any).pool)
+                    ? ((found as any).pool[0]
+                        ? {
+                            id: Number((found as any).pool[0].id),
+                            name: String((found as any).pool[0].name),
+                            location: String((found as any).pool[0].location),
+                            description:
+                                (found as any).pool[0].description === null
+                                    ? undefined
+                                    : String((found as any).pool[0].description),
+                        }
+                        : undefined)
+                    : (found as any).pool
+                        ? {
+                            id: Number((found as any).pool.id),
+                            name: String((found as any).pool.name),
+                            location: String((found as any).pool.location),
+                            description:
+                                (found as any).pool.description === null
+                                    ? undefined
+                                    : String((found as any).pool.description),
+                        }
+                        : undefined;
+
+                const accessCodeData: AccessCodeData = {
+                    id: Number(found.id),
                     code: String(found.code),
-                    communityPoolId: found.communityPoolId ?? null,
                     isUsed: true,
-                    pool: null,
+                    communityPools: poolObj,
                 };
-                return asOk(row);
+                return asOk(accessCodeData);
             }
 
             // Mark as used
@@ -201,21 +224,45 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 .select(`
           id, code,
           communityPoolId:community_pool_id,
-          isUsed:is_used
+          isUsed:is_used,
+          pool:community_pools ( id, name, location, description )
         `)
                 .maybeSingle();
 
             if (error) return asErr(error.message);
             if (!data) return asErr('Failed to claim access code');
 
-            const row: AccessCodeRow = {
-                id: String(data.id),
+            const poolObj = Array.isArray((data as any).pool)
+                ? ((data as any).pool[0]
+                    ? {
+                        id: Number((data as any).pool[0].id),
+                        name: String((data as any).pool[0].name),
+                        location: String((data as any).pool[0].location),
+                        description:
+                            (data as any).pool[0].description === null
+                                ? undefined
+                                : String((data as any).pool[0].description),
+                    }
+                    : undefined)
+                : (data as any).pool
+                    ? {
+                        id: Number((data as any).pool.id),
+                        name: String((data as any).pool.name),
+                        location: String((data as any).pool.location),
+                        description:
+                            (data as any).pool.description === null
+                                ? undefined
+                                : String((data as any).pool.description),
+                    }
+                    : undefined;
+
+            const accessCodeData: AccessCodeData = {
+                id: Number(data.id),
                 code: String(data.code),
-                communityPoolId: data.communityPoolId ?? null,
                 isUsed: true,
-                pool: null,
+                communityPools: poolObj,
             };
-            return asOk(row);
+            return asOk(accessCodeData);
         } catch (e: any) {
             return asErr(e.message ?? 'claimAccessCode failed');
         }
@@ -240,7 +287,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
     /** ---------- Users ---------- **/
 
-    async createUser(email: string, communityPoolId: number | string): Promise<DatabaseResult<UserRow>> {
+    async createUser(email: string, communityPoolId: number | string): Promise<DatabaseResult<UserData>> {
         try {
             const now = new Date().toISOString();
             const { data, error } = await this.supabaseClient
@@ -256,7 +303,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
             if (error) return asErr(error.message);
             if (!data) return asErr('Failed to create user');
-            return asOk(data as UserRow);
+            return asOk(data as UserData);
         } catch (e: any) {
             return asErr(e.message ?? 'createUser failed');
         }
@@ -266,7 +313,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         id: string | number,
         email: string,
         communityPoolId: number | string
-    ): Promise<DatabaseResult<UserRow>> {
+    ): Promise<DatabaseResult<UserData>> {
         try {
             const now = new Date().toISOString();
             const { data, error } = await this.supabaseClient
@@ -295,7 +342,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                         .eq('id', id)
                         .maybeSingle();
 
-                    if (byId.data) return asOk(byId.data as UserRow);
+                    if (byId.data) return asOk(byId.data as UserData);
 
                     const byEmail = await this.supabaseClient
                         .from('users')
@@ -309,7 +356,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                         .maybeSingle();
 
                     if (byEmail.data) {
-                        // Ensure updated_at is set (don’t attempt to change id)
+                        // Ensure updated_at is set (don't attempt to change id)
                         const patched = await this.supabaseClient
                             .from('users')
                             .update({ updated_at: now })
@@ -322,21 +369,21 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
               `)
                             .maybeSingle();
 
-                        if (patched.data) return asOk(patched.data as UserRow);
-                        return asOk(byEmail.data as UserRow);
+                        if (patched.data) return asOk(patched.data as UserData);
+                        return asOk(byEmail.data as UserData);
                     }
                 }
                 return asErr(msg || 'createUserWithId failed');
             }
 
             if (!data) return asErr('Failed to create user');
-            return asOk(data as UserRow);
+            return asOk(data as UserData);
         } catch (e: any) {
             return asErr(e.message ?? 'createUserWithId failed');
         }
     }
 
-    async getUserByEmail(email: string): Promise<DatabaseResult<UserRow | null>> {
+    async getUserByEmail(email: string): Promise<DatabaseResult<UserData | null>> {
         try {
             const { data, error } = await this.supabaseClient
                 .from('users')
@@ -345,13 +392,13 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 .maybeSingle();
 
             if (error) return asErr(error.message);
-            return asOk((data as UserRow) ?? null);
+            return asOk((data as UserData) ?? null);
         } catch (e: any) {
             return asErr(e.message ?? 'getUserByEmail failed');
         }
     }
 
-    async getUserById(id: string | number): Promise<DatabaseResult<UserRow | null>> {
+    async getUserById(id: string | number): Promise<DatabaseResult<UserData | null>> {
         try {
             const { data, error } = await this.supabaseClient
                 .from('users')
@@ -360,13 +407,13 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 .maybeSingle();
 
             if (error) return asErr(error.message);
-            return asOk((data as UserRow) ?? null);
+            return asOk((data as UserData) ?? null);
         } catch (e: any) {
             return asErr(e.message ?? 'getUserById failed');
         }
     }
 
-    async getUsersByCommunityPool(poolId: number | string): Promise<DatabaseResult<UserRow[]>> {
+    async getUsersByCommunityPool(poolId: number | string): Promise<DatabaseResult<UserData[]>> {
         try {
             const { data, error } = await this.supabaseClient
                 .from('users')
@@ -379,13 +426,13 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 .eq('community_pool_id', poolId);
 
             if (error) return asErr(error.message);
-            return asOk(((data ?? []) as unknown) as UserRow[]);
+            return asOk(((data ?? []) as unknown) as UserData[]);
         } catch (e: any) {
             return asErr(e.message ?? 'getUsersByCommunityPool failed');
         }
     }
 
-    async getUsersByAccessCode(accessCode: string): Promise<DatabaseResult<UserRow[]>> {
+    async getUsersByAccessCode(accessCode: string): Promise<DatabaseResult<UserData[]>> {
         try {
             // Load access code info (exact match)
             const { data: code, error: codeErr } = await this.supabaseClient
@@ -413,7 +460,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 .eq('community_pool_id', code.communityPoolId);
 
             if (error) return asErr(error.message);
-            return asOk(((data ?? []) as unknown) as UserRow[]);
+            return asOk(((data ?? []) as unknown) as UserData[]);
         } catch (e: any) {
             return asErr(e.message ?? 'getUsersByAccessCode failed');
         }

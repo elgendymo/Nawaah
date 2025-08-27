@@ -309,11 +309,10 @@ describe('MatchingService', () => {
       const communityPoolId = 'pool-1';
       const matchRound = 1;
 
-      // Mock seekers fetch
       mockDatabase.getActiveSeekers.mockResolvedValueOnce({
         data: [
-          { id: 'seeker-1' },
-          { id: 'seeker-2' }
+          { id: 'seeker-1', communityPoolId: 'pool-1' },
+          { id: 'seeker-2', communityPoolId: 'pool-1' }
         ],
         error: null
       });
@@ -337,8 +336,8 @@ describe('MatchingService', () => {
 
       mockDatabase.getActiveSeekers.mockResolvedValueOnce({
         data: [
-          { id: 'seeker-1' },
-          { id: 'seeker-2' }
+          { id: 'seeker-1', communityPoolId: 'pool-1' },
+          { id: 'seeker-2', communityPoolId: 'pool-1' }
         ],
         error: null
       });
@@ -362,10 +361,12 @@ describe('MatchingService', () => {
         error: null
       });
 
+      const generateMatchesSpy = jest.spyOn(matchingService, 'generateMatches');
+
       await expect(matchingService.generateBatchMatches(communityPoolId, matchRound))
         .resolves.not.toThrow();
 
-      expect(matchingService.generateMatches).not.toHaveBeenCalled();
+      expect(generateMatchesSpy).not.toHaveBeenCalled();
     });
   });
 

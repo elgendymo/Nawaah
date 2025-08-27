@@ -52,7 +52,7 @@ export interface ProfileData {
 export interface UserData {
   id: string | number;
   email: string;
-  communityPoolId?: number;
+  communityPoolId?: number | string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -74,15 +74,15 @@ export interface AccessCodeData {
 // Database interface
 export interface IDatabaseClient {
   // Access code operations
-  getAccessCode(code: string): Promise<DatabaseResult<AccessCodeData>>;
+  getAccessCode(code: string): Promise<DatabaseResult<AccessCodeData | null>>;
   claimAccessCode(code: string): Promise<DatabaseResult<AccessCodeData>>;
   markAccessCodeAsUsed(codeId: number): Promise<DatabaseResult<any>>;
 
   // User operations
   createUser(email: string, communityPoolId: number | string): Promise<DatabaseResult<UserData>>;
   createUserWithId(id: string | number, email: string, communityPoolId: number | string): Promise<DatabaseResult<UserData>>;
-  getUserByEmail(email: string): Promise<DatabaseResult<UserData>>;
-  getUserById(id: string | number): Promise<DatabaseResult<UserData>>;
+  getUserByEmail(email: string): Promise<DatabaseResult<UserData | null>>;
+  getUserById(id: string | number): Promise<DatabaseResult<UserData | null>>;
   getUsersByCommunityPool(poolId: number | string): Promise<DatabaseResult<UserData[]>>;
   getUsersByAccessCode(accessCode: string): Promise<DatabaseResult<UserData[]>>;
 
