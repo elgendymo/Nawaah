@@ -76,7 +76,7 @@ Access codes for testing:
 - [💕 Matching System](./frontend/docs/MATCHING_SYSTEM.md) - **Complete guide to the matching algorithm, business logic, and technical implementation**
 
 ### Deployment & Operations
-- [🚀 Production Deployment](./PRODUCTION_DEPLOYMENT.md) - Production setup guide
+- [🚀 Production Deployment](./docs/deployment/PRODUCTION_DEPLOYMENT.md) - Production setup guide
 
 ## 🌍 Environments
 
@@ -111,7 +111,7 @@ Access codes for testing:
 
 ## 🤝 Contributing
 
-We welcome contributions from the Muslim tech community! Please see our [Contributing Guidelines](./CONTRIBUTING.md) for details on:
+We welcome contributions from the Muslim tech community! Please see our [Contributing Guidelines](./docs/community/CONTRIBUTING.md) for details on:
 
 1. Fork the repository
 2. Create feature branch (`git checkout -b feature/amazing-feature`)

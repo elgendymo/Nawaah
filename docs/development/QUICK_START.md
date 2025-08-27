@@ -160,16 +160,16 @@ cd .. && npm run dev
 
 ## 📚 **Next Steps**
 
-- **Development**: Read [Development Guide](./docs/DEVELOPMENT.md)
-- **Architecture**: Understand the [Project Architecture](./docs/ARCHITECTURE.md)
-- **Contributing**: Check [Contributing Guidelines](./CONTRIBUTING.md)
-- **Deployment**: Follow [Deployment Guide](./docs/DEPLOYMENT.md)
+- **Development**: Read [Development Guide](../DEVELOPMENT.md)
+- **Architecture**: Understand the [Project Architecture](../ARCHITECTURE.md)
+- **Contributing**: Check [Contributing Guidelines](../community/CONTRIBUTING.md)
+- **Deployment**: Follow [Deployment Guide](../DEPLOYMENT.md)
 
 ## 💬 **Need Help?**
 
 - 📧 **Email**: support@nawaah.com
 - 🐛 **Issues**: [GitHub Issues](https://github.com/nawaah-platform/nawaah/issues)
-- 📚 **Docs**: [./docs/](./docs/)
+- 📚 **Docs**: [../](../)
 
 ---
 
