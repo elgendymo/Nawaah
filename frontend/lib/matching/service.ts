@@ -21,7 +21,6 @@ export class MatchingService {
         // If running under Jest, wrap for spying; otherwise, direct
         try {
             if (process.env.JEST_WORKER_ID) {
-                // eslint-disable-next-line @typescript-eslint/no-var-requires
                 const { fn } = require('jest-mock');
                 this.generateMatches = fn(impl);
             } else {
