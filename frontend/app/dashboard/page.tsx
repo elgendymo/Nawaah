@@ -53,7 +53,9 @@ export default function DashboardPage() {
         setError('Unable to connect. Please check your internet connection and try again.');
       } else {
         const err = error as { response?: { data?: { error?: string } } };
-        setError(err.response?.data?.error || 'Something went wrong. Please try again later.');
+        if (err.response?.data?.error) {
+          setError(err.response.data.error);
+        }
       }
 
       // Set fallback data
