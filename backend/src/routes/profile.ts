@@ -3,6 +3,7 @@ import { body, validationResult } from 'express-validator';
 import { PrismaClient } from '@prisma/client';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
 import { logger } from '../utils/logger';
+import { MatchingEngine } from '../services/MatchingEngine';
 
 const router = express.Router();
 const prisma = new PrismaClient();
@@ -130,6 +131,10 @@ router.post('/phase2', authenticateToken, [
     });
 
     logger.info(`Profile completed for user: ${req.user!.id}`);
+
+    // Trigger matching asynchronously so new profiles receive matches
+    const engine = new MatchingEngine(prisma);
+    engine.runWeeklyMatching().catch(err => logger.error('Matching trigger failed', err));
 
     res.json({
       message: 'Profile completed successfully',

@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, Prisma } from '@prisma/client';
 import { logger } from '../utils/logger';
 
 // Define the enums as const objects instead of types so they can be used as values
@@ -165,17 +165,39 @@ export class MatchingEngine {
     // Step 4: Select top 3-4 matches
     const topMatches = scoredCandidates.slice(0, 4);
 
-    // Step 5: Create match records
+    // Step 5: Create match records with explanations
+    const MAX_SCORE = 20; // 5 features * max diff 4
+
     for (const match of topMatches) {
-      await this.prisma.match.create({
-        data: {
-          seekerId,
-          candidateId: match.candidate.userId,
-          communityPoolId,
-          compatibilityScore: match.score,
-          status: MatchStatus.PENDING_REVIEW
+      const scorePct = Math.round(((MAX_SCORE - match.score) / MAX_SCORE) * 100);
+
+      try {
+        const createdMatch = await this.prisma.match.create({
+          data: {
+            seekerId,
+            candidateId: match.candidate.userId,
+            communityPoolId,
+            compatibilityScore: match.score,
+            compatibilityScorePct: scorePct,
+            status: MatchStatus.PENDING_REVIEW
+          }
+        });
+
+        await this.prisma.matchExplanations.create({
+          data: {
+            matchId: createdMatch.id,
+            reasons: JSON.stringify(
+              this.buildMatchExplanation(seeker.profile!, match.candidate.profile)
+            )
+          }
+        });
+      } catch (error: unknown) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+          logger.info('Duplicate match detected, skipping');
+        } else {
+          logger.error('Failed to create match', error);
         }
-      });
+      }
     }
 
     logger.info(`Created ${topMatches.length} matches for seeker ${seekerId}`);
@@ -246,5 +268,20 @@ export class MatchingEngine {
 
     // Sort by score (lower is better)
     return scoredCandidates.sort((a, b) => a.score - b.score);
+  }
+
+  private buildMatchExplanation(seeker: UserProfile, candidate: UserProfile) {
+    const diffs = [
+      { feature: 'deenRank', diff: Math.abs(seeker.deenRank - candidate.deenRank) },
+      { feature: 'familyRank', diff: Math.abs(seeker.familyRank - candidate.familyRank) },
+      { feature: 'careerRank', diff: Math.abs(seeker.careerRank - candidate.careerRank) },
+      { feature: 'financialStabilityRank', diff: Math.abs(seeker.financialStabilityRank - candidate.financialStabilityRank) },
+      { feature: 'lifestyleRank', diff: Math.abs(seeker.lifestyleRank - candidate.lifestyleRank) }
+    ];
+
+    return diffs.map(d => ({
+      feature: d.feature,
+      note: `Difference of ${d.diff}`
+    }));
   }
 }
