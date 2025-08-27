@@ -5,14 +5,15 @@
 ## 🚀 **Getting Started**
 
 ### **New to Nawaah?**
-- [🌟 Quick Start Guide](../QUICK_START.md) - Get running in 5 minutes
+- [🌟 Quick Start Guide](./development/QUICK_START.md) - Get running in 5 minutes
 - [🏗️ Project Architecture](./ARCHITECTURE.md) - System overview
 - [💻 Development Setup](./DEVELOPMENT.md) - Complete dev guide
 
 ### **Deployment**
 - [☁️ Deployment Guide](./DEPLOYMENT.md) - All deployment options
-- [⚡ Vercel Deployment](./VERCEL_DEPLOYMENT.md) - Primary platform
-- [🐳 Docker Deployment](./DOCKER_DEPLOYMENT.md) - Self-hosted option
+- [⚡ Vercel Deployment](./deployment/VERCEL_DEPLOYMENT.md) - Primary platform
+- [🐳 Docker Deployment](./deployment/DOCKER_DEPLOYMENT.md) - Self-hosted option
+- [🚀 Production Deployment](./deployment/PRODUCTION_DEPLOYMENT.md) - Production setup guide
 
 ## 🔧 **Technical Documentation**
 
@@ -53,8 +54,8 @@
 ## 🤝 **Contributing**
 
 ### **Community Guidelines**
-- [🤝 Contributing Guide](../CONTRIBUTING.md) - How to contribute
-- [📋 Code of Conduct](../CODE_OF_CONDUCT.md) - Community standards
+- [🤝 Contributing Guide](./community/CONTRIBUTING.md) - How to contribute
+- [📋 Code of Conduct](./community/CODE_OF_CONDUCT.md) - Community standards
 - [🐛 Issue Templates](../.github/ISSUE_TEMPLATE/) - Bug reporting
 
 ### **Development Process**

@@ -116,22 +116,42 @@ print_success "Cleaned build artifacts and temporary files"
 
 print_status "Organizing documentation..."
 
-# Move deployment documentation to docs/guides if not already there
-mkdir -p docs/guides
+# Move documentation files into structured folders
+mkdir -p docs/deployment docs/community docs/development docs/business
 
-if [ -f "VERCEL_DEPLOYMENT.md" ] && [ ! -f "docs/guides/VERCEL_DEPLOYMENT.md" ]; then
-    mv VERCEL_DEPLOYMENT.md docs/guides/
-    print_success "Moved VERCEL_DEPLOYMENT.md to docs/guides/"
+if [ -f "VERCEL_DEPLOYMENT.md" ] && [ ! -f "docs/deployment/VERCEL_DEPLOYMENT.md" ]; then
+    mv VERCEL_DEPLOYMENT.md docs/deployment/
+    print_success "Moved VERCEL_DEPLOYMENT.md to docs/deployment/"
 fi
 
-if [ -f "DOCKER_DEPLOYMENT.md" ] && [ ! -f "docs/guides/DOCKER_DEPLOYMENT.md" ]; then
-    mv DOCKER_DEPLOYMENT.md docs/guides/
-    print_success "Moved DOCKER_DEPLOYMENT.md to docs/guides/"
+if [ -f "DOCKER_DEPLOYMENT.md" ] && [ ! -f "docs/deployment/DOCKER_DEPLOYMENT.md" ]; then
+    mv DOCKER_DEPLOYMENT.md docs/deployment/
+    print_success "Moved DOCKER_DEPLOYMENT.md to docs/deployment/"
 fi
 
-if [ -f "PRODUCTION_DEPLOYMENT.md" ] && [ ! -f "docs/guides/PRODUCTION_DEPLOYMENT.md" ]; then
-    mv PRODUCTION_DEPLOYMENT.md docs/guides/
-    print_success "Moved PRODUCTION_DEPLOYMENT.md to docs/guides/"
+if [ -f "PRODUCTION_DEPLOYMENT.md" ] && [ ! -f "docs/deployment/PRODUCTION_DEPLOYMENT.md" ]; then
+    mv PRODUCTION_DEPLOYMENT.md docs/deployment/
+    print_success "Moved PRODUCTION_DEPLOYMENT.md to docs/deployment/"
+fi
+
+if [ -f "QUICK_START.md" ] && [ ! -f "docs/development/QUICK_START.md" ]; then
+    mv QUICK_START.md docs/development/
+    print_success "Moved QUICK_START.md to docs/development/"
+fi
+
+if [ -f "CODE_OF_CONDUCT.md" ] && [ ! -f "docs/community/CODE_OF_CONDUCT.md" ]; then
+    mv CODE_OF_CONDUCT.md docs/community/
+    print_success "Moved CODE_OF_CONDUCT.md to docs/community/"
+fi
+
+if [ -f "CONTRIBUTING.md" ] && [ ! -f "docs/community/CONTRIBUTING.md" ]; then
+    mv CONTRIBUTING.md docs/community/
+    print_success "Moved CONTRIBUTING.md to docs/community/"
+fi
+
+if [ -f "CHANGELOG.md" ] && [ ! -f "docs/business/CHANGELOG.md" ]; then
+    mv CHANGELOG.md docs/business/
+    print_success "Moved CHANGELOG.md to docs/business/"
 fi
 
 print_status "Removing duplicate environment templates..."

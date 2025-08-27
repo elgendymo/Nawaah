@@ -258,10 +258,10 @@ Include screenshots for UI changes.
 - **Email**: tech@nawaah.com for sensitive matters
 
 ### Resources
-- [Islamic Tech Ethics](./docs/ISLAMIC_COMPLIANCE.md)
-- [Security Guidelines](./docs/SECURITY.md)
-- [Architecture Overview](./docs/ARCHITECTURE.md)
-- [API Documentation](./docs/API.md)
+- [Islamic Tech Ethics](../ISLAMIC_COMPLIANCE.md)
+- [Security Guidelines](../SECURITY.md)
+- [Architecture Overview](../ARCHITECTURE.md)
+- [API Documentation](../API.md)
 
 ## 🙏 Recognition
 

@@ -80,12 +80,18 @@ nawaah-platform/
 │   │   ├── DEPLOYMENT.md          # Deployment guide
 │   │   ├── DEVELOPMENT.md         # Development guide
 │   │   ├── SECURITY.md            # Security guidelines
-│   │   └── TROUBLESHOOTING.md     # Common issues
-│   ├── CHANGELOG.md               # Version history
-│   ├── CONTRIBUTING.md            # Contribution guidelines
-│   └── deployment-guides/         # Platform-specific guides
-│       ├── VERCEL_DEPLOYMENT.md   # Vercel deployment
-│       └── DOCKER_DEPLOYMENT.md   # Docker deployment
+│   │   ├── TROUBLESHOOTING.md     # Common issues
+│   │   ├── deployment/            # Platform-specific guides
+│   │   │   ├── VERCEL_DEPLOYMENT.md   # Vercel deployment
+│   │   │   ├── DOCKER_DEPLOYMENT.md   # Docker deployment
+│   │   │   └── PRODUCTION_DEPLOYMENT.md   # Production deployment
+│   │   ├── community/             # Community resources
+│   │   │   ├── CONTRIBUTING.md    # Contribution guidelines
+│   │   │   └── CODE_OF_CONDUCT.md # Community standards
+│   │   ├── development/           # Development resources
+│   │   │   └── QUICK_START.md     # Quick start guide
+│   │   └── business/              # Business documentation
+│   │       └── CHANGELOG.md       # Version history
 │
 ├── 🧪 Testing
 │   ├── tests/                     # Integration & E2E tests
