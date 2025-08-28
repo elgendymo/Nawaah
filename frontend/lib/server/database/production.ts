@@ -968,10 +968,11 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 .from('matches')
                 .select(`
           id,
+          seekerId:seeker_id,
           candidateId:candidate_id,
-          compatibilityScorePct:compatibility_score_pct,
           matchRound:match_round,
           status,
+          compatibilityScorePct:compatibility_score_pct,
           createdAt:created_at,
           profiles:profiles!matches_candidate_id_fkey (
             firstName:first_name,
@@ -983,16 +984,18 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         `)
                 .eq('seeker_id', userId)
                 .order('match_round', { ascending: false })
-                .order('compatibility_score_pct', { ascending: false });
+                .order('compatibility_score_pct', { ascending: false })
+                .order('created_at', { ascending: false });
 
             if (error) return asErr(error.message);
 
             const matches = (data ?? []).map((row: any) => ({
                 id: row.id,
+                seekerId: row.seekerId,
                 candidateId: row.candidateId,
-                compatibilityScorePct: row.compatibilityScorePct,
                 matchRound: row.matchRound,
                 status: row.status,
+                compatibilityScorePct: row.compatibilityScorePct,
                 createdAt: row.createdAt,
                 firstName: row.profiles?.firstName,
                 lastName: row.profiles?.lastName,

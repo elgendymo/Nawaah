@@ -862,20 +862,32 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
   async getMatchesForSeeker(userId: string): Promise<DatabaseResult<any[]>> {
     try {
       const stmt = this.sqliteDb.prepare(`
-        SELECT m.id, m.candidate_id, m.compatibility_score_pct, m.match_round, m.status, m.created_at,
-               p.first_name, p.last_name, p.age, p.city, p.gender
+        SELECT
+          m.id,
+          m.seeker_id,
+          m.candidate_id,
+          m.match_round,
+          m.status,
+          m.compatibility_score_pct,
+          m.created_at,
+          p.first_name,
+          p.last_name,
+          p.age,
+          p.city,
+          p.gender
         FROM matches m
         JOIN profiles p ON p.user_id = m.candidate_id
         WHERE m.seeker_id = ?
-        ORDER BY m.match_round DESC, m.compatibility_score_pct DESC
+        ORDER BY m.match_round DESC, m.compatibility_score_pct DESC, m.created_at DESC
       `);
       const rows = stmt.all(userId) as any[];
       const mapped = rows.map(r => ({
         id: String(r.id),
+        seekerId: String(r.seeker_id),
         candidateId: String(r.candidate_id),
-        compatibilityScorePct: r.compatibility_score_pct,
         matchRound: r.match_round,
         status: r.status,
+        compatibilityScorePct: r.compatibility_score_pct,
         createdAt: r.created_at,
         firstName: r.first_name,
         lastName: r.last_name,

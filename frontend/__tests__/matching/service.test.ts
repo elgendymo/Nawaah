@@ -269,6 +269,11 @@ describe('MatchingService', () => {
       // Mock empty preview
       jest.spyOn(matchingService, 'generateMatchPreview').mockResolvedValueOnce([]);
 
+      mockDatabase.getUserCommunityPool.mockResolvedValueOnce({
+        data: 'pool-1',
+        error: null,
+      });
+
       await expect(matchingService.generateMatches(seekerId, matchRound))
         .resolves.not.toThrow();
 
@@ -318,9 +323,10 @@ describe('MatchingService', () => {
       });
 
       // Mock generateMatches for each seeker
-      jest.spyOn(matchingService, 'generateMatches')
-        .mockResolvedValueOnce(undefined)
-        .mockResolvedValueOnce(undefined);
+      jest
+        .spyOn(matchingService, 'generateMatches')
+        .mockResolvedValueOnce({ attempted: 0, persisted: 0 })
+        .mockResolvedValueOnce({ attempted: 0, persisted: 0 });
 
       await expect(matchingService.generateBatchMatches(communityPoolId, matchRound))
         .resolves.not.toThrow();
@@ -344,7 +350,7 @@ describe('MatchingService', () => {
 
       jest.spyOn(matchingService, 'generateMatches')
         .mockRejectedValueOnce(new Error('Failed for seeker-1'))
-        .mockResolvedValueOnce(undefined);
+        .mockResolvedValueOnce({ attempted: 0, persisted: 0 });
 
       await expect(matchingService.generateBatchMatches(communityPoolId, matchRound))
         .resolves.not.toThrow();
