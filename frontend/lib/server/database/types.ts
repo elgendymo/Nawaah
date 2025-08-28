@@ -71,12 +71,23 @@ export interface AccessCodeData {
   };
 }
 
+// Access code row from DB with camelCase fields
+export interface AccessCodeRow {
+  id: number;
+  code: string;
+  isUsed: boolean;
+  createdAt: string;
+  updatedAt: string;
+  usedAt: string | null;
+  communityPoolId: number | null;
+}
+
 // Database interface
 export interface IDatabaseClient {
   // Access code operations
   getAccessCode(code: string): Promise<DatabaseResult<AccessCodeData | null>>;
   claimAccessCode(code: string): Promise<DatabaseResult<AccessCodeData>>;
-  markAccessCodeAsUsed(codeId: number): Promise<DatabaseResult<any>>;
+  markAccessCodeAsUsed(code: string): Promise<DatabaseResult<any>>;
 
   // User operations
   createUser(email: string, communityPoolId: number | string): Promise<DatabaseResult<UserData>>;

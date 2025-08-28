@@ -132,245 +132,97 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     // --- ATOMICALLY CLAIM ACCESS CODE ---
     let claimedCode: any = null;
-    let isResumingIncomplete = false;
 
     if (typeof (db as any).claimAccessCode === 'function') {
       const { data, error } = await (db as any).claimAccessCode(accessCode);
       if (error || !data) {
-        // Check if this is a resumption case for incomplete profile
-        const { data: existingCode } = await db.getAccessCode(accessCode);
-        if (existingCode && existingCode.isUsed) {
-          // Check if there's an incomplete profile associated with this code
-          const { data: users } = await db.getUsersByAccessCode ?
-            await db.getUsersByAccessCode(accessCode) :
-            await db.getUsersByCommunityPool(existingCode.communityPools?.id || 1);
-
-          let incompleteUser = null;
-          if (users && users.length > 0) {
-            for (const user of users) {
-              if (user.email === email) {
-                const { data: profile } = await db.getProfileByUserId(user.id);
-                const isComplete = profile ? (
-                  profile.firstName &&
-                  profile.lastName &&
-                  profile.age &&
-                  profile.gender &&
-                  profile.city &&
-                  profile.willingToRelocate &&
-                  profile.prayerFrequency &&
-                  profile.hijabView &&
-                  profile.educationLevel &&
-                  profile.smokingView &&
-                  (profile.hasChildren !== null) &&
-                  (profile.wantsChildren !== null) &&
-                  profile.deenRank &&
-                  profile.familyRank &&
-                  profile.careerRank &&
-                  profile.financialStabilityRank &&
-                  profile.lifestyleRank &&
-                  profile.isComplete
-                ) : false;
-
-                if (!profile || !isComplete) {
-                  incompleteUser = user;
-                  isResumingIncomplete = true;
-                  break;
-                }
-              }
-            }
-          }
-
-          if (incompleteUser) {
-            claimedCode = {
-              id: existingCode.id,
-              code: existingCode.code,
-              communityPools: {
-                id: existingCode.communityPools?.id || 1,
-                name: existingCode.communityPools?.name,
-              },
-            };
-            secureLog.info('register.resuming_incomplete_profile', {
-              requestId,
-              userId: incompleteUser.id,
-              email: redactEmail(email)
-            });
-          } else {
-            secureLog.warn('register.access_code_invalid_or_used', { requestId });
-            return json(res, 400, { error: 'invalid_or_used_access_code' });
-          }
-        } else {
-          secureLog.warn('register.access_code_invalid_or_used', { requestId });
-          return json(res, 400, { error: 'invalid_or_used_access_code' });
-        }
-      } else {
-        claimedCode = data;
-      }
-    } else {
-      // Fallback (less ideal, two-step): get + mark used
-      const { data: validCode, error: codeErr } = await db.getAccessCode(accessCode);
-      if (codeErr || !validCode) {
-        secureLog.warn('register.access_code_invalid', { requestId });
+        secureLog.warn('register.access_code_invalid_or_used', { requestId });
         return json(res, 400, { error: 'invalid_or_used_access_code' });
       }
-
-      // Check if code is already used and if it's for resumption
-      if (validCode.isUsed) {
-        const { data: users } = await db.getUsersByAccessCode ?
-          await db.getUsersByAccessCode(accessCode) :
-          await db.getUsersByCommunityPool(validCode.communityPools?.id || 1);
-
-        let incompleteUser = null;
-        if (users && users.length > 0) {
-          for (const user of users) {
-            if (user.email === email) {
-              const { data: profile } = await db.getProfileByUserId(user.id);
-              const isComplete = profile ? (
-                profile.firstName &&
-                profile.lastName &&
-                profile.age &&
-                profile.gender &&
-                profile.city &&
-                profile.willingToRelocate &&
-                profile.prayerFrequency &&
-                profile.hijabView &&
-                profile.educationLevel &&
-                profile.smokingView &&
-                (profile.hasChildren !== null) &&
-                (profile.wantsChildren !== null) &&
-                profile.deenRank &&
-                profile.familyRank &&
-                profile.careerRank &&
-                profile.financialStabilityRank &&
-                profile.lifestyleRank &&
-                profile.isComplete
-              ) : false;
-
-              if (!profile || !isComplete) {
-                incompleteUser = user;
-                isResumingIncomplete = true;
-                break;
-              }
-            }
-          }
-        }
-
-        if (!incompleteUser) {
-          secureLog.warn('register.access_code_already_used_complete', { requestId });
-          return json(res, 400, { error: 'invalid_or_used_access_code' });
-        }
-
-        claimedCode = {
-          id: validCode.id,
-          code: validCode.code,
-          communityPools: {
-            id: validCode.communityPools?.id || 1,
-            name: validCode.communityPools?.name,
-          },
-        };
-      } else {
-        // Mark as used for new registration
-        const { error: markErr, data: markOk } = await db.markAccessCodeAsUsed(validCode.id);
-        if (markErr || markOk === false) {
-          secureLog.warn('register.access_code_race', { requestId });
-          return json(res, 400, { error: 'invalid_or_used_access_code' });
-        }
-
-        claimedCode = {
-          id: validCode.id,
-          code: validCode.code,
-          communityPools: {
-            id: validCode.communityPools?.id || 1,
-            name: validCode.communityPools?.name,
-          },
-        };
+      claimedCode = data;
+    } else {
+      const { data: validCode, error: codeErr } = await db.getAccessCode(accessCode);
+      if (codeErr || !validCode) {
+        secureLog.warn('register.access_code_invalid_or_used', { requestId });
+        return json(res, 400, { error: 'invalid_or_used_access_code' });
       }
+      const { error: markErr } = await db.markAccessCodeAsUsed(accessCode);
+      if (markErr) {
+        secureLog.warn('register.access_code_race', { requestId });
+        return json(res, 400, { error: 'invalid_or_used_access_code' });
+      }
+      claimedCode = validCode;
     }
 
     // --- USER CREATION: Environment-specific logic ---
     let authUser: { id: string; email: string } | null = null;
 
-    // If resuming incomplete, skip user creation and use existing user
-    if (isResumingIncomplete) {
+    // Normal user creation flow
+    if (config.useSupabase && config.serviceKey) {
+      // Supabase Auth flow
+      const { createClient } = await import('@supabase/supabase-js');
+      const supabaseAdmin = createClient(config.supabaseUrl!, config.serviceKey);
+
+      // Check if email already exists
+      const { data: usersList, error: listErr } = await supabaseAdmin.auth.admin.listUsers();
+      if (listErr) {
+        secureLog.error('register.auth_list_failed', { requestId, err: listErr });
+        return json(res, 500, { error: 'auth_lookup_failed' });
+      }
+
+      const existingUser = usersList?.users?.find(user => user.email === email);
+      if (existingUser) {
+        secureLog.warn('register.email_exists', { requestId, email: redactEmail(email) });
+        return json(res, 400, { error: 'email_already_registered' });
+      }
+
+      // Create user in Supabase Auth
+      const { data: authData, error: createErr } = await supabaseAdmin.auth.admin.createUser({
+        email,
+        email_confirm: true,
+        user_metadata: {
+          communityPoolId: claimedCode.communityPools.id,
+          communityPoolName: claimedCode.communityPools.name,
+          inviteCode: accessCode,
+        },
+      });
+
+      if (createErr || !authData?.user) {
+        secureLog.error('register.auth_create_failed', { requestId, err: createErr });
+        return json(res, 500, { error: 'auth_create_failed' });
+      }
+
+      authUser = { id: authData.user.id, email: authData.user.email ?? email };
+
+      // Ensure a corresponding DB user exists (for API routes that query the users table)
+      const { error: linkErr } = await db.createUserWithId(authUser.id, authUser.email, claimedCode.communityPools.id);
+      if (linkErr) {
+        secureLog.warn('register.link_db_user_failed', { requestId, userId: authUser.id, err: linkErr });
+      }
+
+    } else {
+      // DB-based flow (works with Supabase anon + RLS or SQLite)
+      // Check if user already exists in database
       const { data: existingUser } = await db.getUserByEmail(email);
       if (existingUser) {
-        authUser = { id: existingUser.id.toString(), email };
-        secureLog.info('register.resume_existing_user', {
-          requestId,
-          userId: authUser.id,
-          email: redactEmail(email),
-        });
-      } else {
-        secureLog.error('register.resume_user_not_found', { requestId, email: redactEmail(email) });
-        return json(res, 400, { error: 'user_not_found_for_resume' });
+        secureLog.warn('register.email_exists', { requestId, email: redactEmail(email) });
+        return json(res, 400, { error: 'email_already_registered' });
       }
-    } else {
-      // Normal user creation flow
-      if (config.useSupabase && config.serviceKey) {
-        // Supabase Auth flow
-        const { createClient } = await import('@supabase/supabase-js');
-        const supabaseAdmin = createClient(config.supabaseUrl!, config.serviceKey);
 
-        // Check if email already exists
-        const { data: usersList, error: listErr } = await supabaseAdmin.auth.admin.listUsers();
-        if (listErr) {
-          secureLog.error('register.auth_list_failed', { requestId, err: listErr });
-          return json(res, 500, { error: 'auth_lookup_failed' });
-        }
+      // Create user in database
+      const { data: newUser, error: createErr } = await db.createUser(email, claimedCode.communityPools.id);
 
-        const existingUser = usersList?.users?.find(user => user.email === email);
-        if (existingUser) {
-          secureLog.warn('register.email_exists', { requestId, email: redactEmail(email) });
-          return json(res, 400, { error: 'email_already_registered' });
-        }
-
-        // Create user in Supabase Auth
-        const { data: authData, error: createErr } = await supabaseAdmin.auth.admin.createUser({
-          email,
-          email_confirm: true,
-          user_metadata: {
-            communityPoolId: claimedCode.communityPools.id,
-            communityPoolName: claimedCode.communityPools.name,
-            inviteCode: accessCode,
-          },
-        });
-
-        if (createErr || !authData?.user) {
-          secureLog.error('register.auth_create_failed', { requestId, err: createErr });
-          return json(res, 500, { error: 'auth_create_failed' });
-        }
-
-        authUser = { id: authData.user.id, email: authData.user.email ?? email };
-
-        // Ensure a corresponding DB user exists (for API routes that query the users table)
-        const { error: linkErr } = await db.createUserWithId(authUser.id, authUser.email, claimedCode.communityPools.id);
-        if (linkErr) {
-          secureLog.warn('register.link_db_user_failed', { requestId, userId: authUser.id, err: linkErr });
-        }
-
-      } else {
-        // DB-based flow (works with Supabase anon + RLS or SQLite)
-        // Check if user already exists in database
-        const { data: existingUser } = await db.getUserByEmail(email);
-        if (existingUser) {
-          secureLog.warn('register.email_exists', { requestId, email: redactEmail(email) });
-          return json(res, 400, { error: 'email_already_registered' });
-        }
-
-        // Create user in database
-        const { data: newUser, error: createErr } = await db.createUser(email, claimedCode.communityPools.id);
-
-        if (createErr || !newUser) {
-          secureLog.error('register.local_user_create_failed', { requestId, err: createErr });
-          return json(res, 500, { error: 'user_create_failed' });
-        }
-
-        authUser = { id: newUser.id.toString(), email };
-        secureLog.info('register.local_user_created', {
-          requestId,
-          userId: authUser.id,
-          database: 'db-client',
-        });
+      if (createErr || !newUser) {
+        secureLog.error('register.local_user_create_failed', { requestId, err: createErr });
+        return json(res, 500, { error: 'user_create_failed' });
       }
+
+      authUser = { id: newUser.id.toString(), email };
+      secureLog.info('register.local_user_created', {
+        requestId,
+        userId: authUser.id,
+        database: 'db-client',
+      });
     }
 
     // --- Issue JWTs ---

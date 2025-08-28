@@ -1,15 +1,10 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { BaseDatabaseClient } from './base';
-import { DatabaseResult, AccessCodeData, UserData } from './types';
+import { DatabaseResult, AccessCodeData, UserData, AccessCodeRow } from './types';
 import { envConfig } from '../envConfig';
 import { randomUUID } from 'crypto';
 
 /** ---------- Helpers & Types ---------- **/
-
-type AccessCodeRow = {
-    communityPoolId: string | null;
-    isUsed: boolean | null;
-};
 
 type UserRow = {
     id: string;
@@ -82,13 +77,8 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
     private initializeSupabaseConnection(): SupabaseClient {
         const cfg = envConfig();
-        const supabaseUrl =
-            cfg.supabaseUrl || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-        const supabaseKey =
-            cfg.serviceKey ||
-            process.env.SUPABASE_SERVICE_ROLE_KEY ||
-            process.env.SUPABASE_ANON_KEY ||
-            process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const supabaseUrl = cfg.supabaseUrl || process.env.SUPABASE_URL;
+        const supabaseKey = cfg.serviceKey || process.env.SUPABASE_SERVICE_ROLE_KEY;
 
         if (!supabaseUrl || !supabaseKey) {
             throw new Error('Supabase credentials are required for production');
@@ -101,53 +91,26 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
     async getAccessCode(code: string): Promise<DatabaseResult<AccessCodeData | null>> {
         try {
-            // Exact match; alias snake_case → camelCase
+            const normalized = code.trim();
             const { data, error } = await this.supabaseClient
                 .from('access_codes')
                 .select(`
           id, code,
-          communityPoolId:community_pool_id,
           isUsed:is_used,
-          pool:community_pools ( id, name, location, description )
+          createdAt:created_at,
+          updatedAt:updated_at,
+          usedAt:used_at,
+          communityPoolId:community_pool_id,
+          communityPools:community_pools ( id, name, location, description )
         `)
-                .eq('code', code)
+                .eq('code', normalized)
                 .maybeSingle();
 
             if (error) return asErr(error.message);
-            if (!data) return asOk(null);
+            if (!data) return asErr('invalid_code');
+            if (data.isUsed) return asErr('code_already_used_complete');
 
-            const poolObj = Array.isArray((data as any).pool)
-                ? ((data as any).pool[0]
-                    ? {
-                        id: Number((data as any).pool[0].id),
-                        name: String((data as any).pool[0].name),
-                        location: String((data as any).pool[0].location),
-                        description:
-                            (data as any).pool[0].description === null
-                                ? undefined
-                                : String((data as any).pool[0].description),
-                    }
-                    : undefined)
-                : (data as any).pool
-                    ? {
-                        id: Number((data as any).pool.id),
-                        name: String((data as any).pool.name),
-                        location: String((data as any).pool.location),
-                        description:
-                            (data as any).pool.description === null
-                                ? undefined
-                                : String((data as any).pool.description),
-                    }
-                    : undefined;
-
-            const accessCodeData: AccessCodeData = {
-                id: Number(data.id),
-                code: String(data.code),
-                isUsed: data.isUsed ?? false,
-                communityPools: poolObj,
-            };
-
-            return asOk(accessCodeData);
+            return asOk(data as unknown as AccessCodeData);
         } catch (e: any) {
             return asErr(e.message ?? 'getAccessCode failed');
         }
@@ -155,121 +118,65 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
     async claimAccessCode(code: string): Promise<DatabaseResult<AccessCodeData>> {
         try {
-            // Fetch first to confirm existence and pool
-            const { data: found, error: findErr } = await this.supabaseClient
-                .from('access_codes')
-                .select(`
-          id, code,
-          communityPoolId:community_pool_id,
-          isUsed:is_used,
-          pool:community_pools ( id, name, location, description )
-        `)
-                .eq('code', code)
-                .maybeSingle();
-
-            if (findErr) return asErr(findErr.message);
-            if (!found) return asErr('Access code not found');
-
-            // If already used, return idempotently
-            if (found.isUsed) {
-                const poolObj = Array.isArray((found as any).pool)
-                    ? ((found as any).pool[0]
-                        ? {
-                            id: Number((found as any).pool[0].id),
-                            name: String((found as any).pool[0].name),
-                            location: String((found as any).pool[0].location),
-                            description:
-                                (found as any).pool[0].description === null
-                                    ? undefined
-                                    : String((found as any).pool[0].description),
-                        }
-                        : undefined)
-                    : (found as any).pool
-                        ? {
-                            id: Number((found as any).pool.id),
-                            name: String((found as any).pool.name),
-                            location: String((found as any).pool.location),
-                            description:
-                                (found as any).pool.description === null
-                                    ? undefined
-                                    : String((found as any).pool.description),
-                        }
-                        : undefined;
-
-                const accessCodeData: AccessCodeData = {
-                    id: Number(found.id),
-                    code: String(found.code),
-                    isUsed: true,
-                    communityPools: poolObj,
-                };
-                return asOk(accessCodeData);
-            }
-
-            // Mark as used
+            const normalized = code.trim();
             const now = new Date().toISOString();
             const { data, error } = await this.supabaseClient
                 .from('access_codes')
                 .update({ is_used: true, used_at: now })
-                .eq('id', found.id)
+                .eq('code', normalized)
+                .eq('is_used', false)
                 .select(`
           id, code,
-          communityPoolId:community_pool_id,
           isUsed:is_used,
-          pool:community_pools ( id, name, location, description )
+          createdAt:created_at,
+          updatedAt:updated_at,
+          usedAt:used_at,
+          communityPoolId:community_pool_id,
+          communityPools:community_pools ( id, name, location, description )
         `)
                 .maybeSingle();
 
             if (error) return asErr(error.message);
-            if (!data) return asErr('Failed to claim access code');
 
-            const poolObj = Array.isArray((data as any).pool)
-                ? ((data as any).pool[0]
-                    ? {
-                        id: Number((data as any).pool[0].id),
-                        name: String((data as any).pool[0].name),
-                        location: String((data as any).pool[0].location),
-                        description:
-                            (data as any).pool[0].description === null
-                                ? undefined
-                                : String((data as any).pool[0].description),
-                    }
-                    : undefined)
-                : (data as any).pool
-                    ? {
-                        id: Number((data as any).pool.id),
-                        name: String((data as any).pool.name),
-                        location: String((data as any).pool.location),
-                        description:
-                            (data as any).pool.description === null
-                                ? undefined
-                                : String((data as any).pool.description),
-                    }
-                    : undefined;
+            if (data) return asOk(data as unknown as AccessCodeData);
 
-            const accessCodeData: AccessCodeData = {
-                id: Number(data.id),
-                code: String(data.code),
-                isUsed: true,
-                communityPools: poolObj,
-            };
-            return asOk(accessCodeData);
+            // No row updated; check if code exists
+            const { data: existing } = await this.supabaseClient
+                .from('access_codes')
+                .select('is_used')
+                .eq('code', normalized)
+                .maybeSingle();
+
+            if (!existing) return asErr('invalid_code');
+            return asErr('code_already_used_complete');
         } catch (e: any) {
             return asErr(e.message ?? 'claimAccessCode failed');
         }
     }
 
-    async markAccessCodeAsUsed(codeId: string | number): Promise<DatabaseResult<{ success: true }>> {
+    async markAccessCodeAsUsed(code: string): Promise<DatabaseResult<{ success: true }>> {
         try {
+            const normalized = code.trim();
             const now = new Date().toISOString();
-            const { error } = await this.supabaseClient
+            const { data, error } = await this.supabaseClient
                 .from('access_codes')
                 .update({ is_used: true, used_at: now })
-                .eq('id', codeId)
+                .eq('code', normalized)
+                .eq('is_used', false)
                 .select('id')
                 .maybeSingle();
 
             if (error) return asErr(error.message);
-            return asOk({ success: true });
+            if (data) return asOk({ success: true });
+
+            const { data: existing } = await this.supabaseClient
+                .from('access_codes')
+                .select('is_used')
+                .eq('code', normalized)
+                .maybeSingle();
+
+            if (!existing) return asErr('invalid_code');
+            return asErr('code_already_used_complete');
         } catch (e: any) {
             return asErr(e.message ?? 'markAccessCodeAsUsed failed');
         }
@@ -424,17 +331,17 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
     async getUsersByAccessCode(accessCode: string): Promise<DatabaseResult<UserData[]>> {
         try {
-            // Load access code info (exact match)
-            const { data: rows, error: codeErr } = await this.supabaseClient
+            const normalized = accessCode.trim();
+            const { data: row, error: codeErr } = await this.supabaseClient
                 .from('access_codes')
-                .select('community_pool_id:communityPoolId, is_used:isUsed')
-                .eq('code', accessCode)
-                .limit(1);
+                .select('communityPoolId:community_pool_id, isUsed:is_used')
+                .eq('code', normalized)
+                .maybeSingle();
 
             if (codeErr) return asErr(codeErr.message);
-            const accessCodeData = (rows?.[0] ?? null) as unknown as AccessCodeRow | null;
-            if (!accessCodeData) return asOk([]); // not found
-            if (!accessCodeData.isUsed) return asOk([]); // not yet used → no members to show
+            if (!row) return asErr('invalid_code');
+            const accessCodeData = row as AccessCodeRow;
+            if (accessCodeData.isUsed) return asErr('code_already_used_complete');
 
             const { data, error } = await this.supabaseClient
                 .from('users')

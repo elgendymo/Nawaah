@@ -63,107 +63,28 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       ip: (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown',
     });
 
-    // Check if access code exists (both used and unused)
+    // Check if access code exists and is unused
     const { data: validCode, error: codeErr } = await db.getAccessCode(accessCode);
 
+    if (codeErr?.message === 'invalid_code') {
+      secureLog.warn('verify_code.invalid_code', { requestId, code: redactCode(accessCode) });
+      return json(res, 400, { error: 'invalid_access_code', valid: false });
+    }
+    if (codeErr?.message === 'code_already_used_complete') {
+      secureLog.warn('verify_code.code_already_used', { requestId, code: redactCode(accessCode) });
+      return json(res, 400, {
+        error: 'access_code_already_used',
+        message: 'Access code has already been used',
+        valid: false,
+      });
+    }
     if (codeErr) {
       secureLog.error('verify_code.db_error', { requestId, error: codeErr.message });
       return json(res, 500, { error: 'internal_server_error' });
     }
-
     if (!validCode) {
       secureLog.warn('verify_code.invalid_code', { requestId, code: redactCode(accessCode) });
-      return json(res, 400, {
-        error: 'invalid_access_code',
-        message: 'Access code not found',
-        valid: false
-      });
-    }
-
-    // If the code is used, check if it's for an incomplete profile
-    if (validCode.isUsed) {
-      try {
-        // Find the user associated with this access code
-        const { data: users } = await db.getUsersByAccessCode ?
-          await db.getUsersByAccessCode(accessCode) :
-          await db.getUsersByCommunityPool(validCode.communityPools?.id || 1);
-
-        let incompleteUser = null;
-
-        if (users && users.length > 0) {
-          // Check each user to see if any have incomplete profiles
-          for (const user of users) {
-            const { data: profile } = await db.getProfileByUserId(user.id);
-            const isComplete = profile ? (
-              profile.firstName &&
-              profile.lastName &&
-              profile.age &&
-              profile.gender &&
-              profile.city &&
-              profile.willingToRelocate &&
-              profile.prayerFrequency &&
-              profile.hijabView &&
-              profile.educationLevel &&
-              profile.smokingView &&
-              (profile.hasChildren !== null) &&
-              (profile.wantsChildren !== null) &&
-              profile.deenRank &&
-              profile.familyRank &&
-              profile.careerRank &&
-              profile.financialStabilityRank &&
-              profile.lifestyleRank &&
-              profile.isComplete
-            ) : false;
-
-            if (!profile || !isComplete) {
-              incompleteUser = user;
-              break;
-            }
-          }
-        }
-
-        if (incompleteUser) {
-          // Allow resumption for incomplete profiles
-          secureLog.info('verify_code.incomplete_profile_resumption', {
-            requestId,
-            code: redactCode(accessCode),
-            userId: incompleteUser.id,
-            communityPool: validCode.communityPools?.name,
-          });
-
-          return json(res, 200, {
-            valid: true,
-            resumeIncomplete: true,
-            communityPool: {
-              id: validCode.communityPools?.id || 1,
-              name: validCode.communityPools?.name,
-              location: validCode.communityPools?.location,
-              description: validCode.communityPools?.description,
-            },
-            requestId,
-          });
-        } else {
-          // Code is used and profile is complete
-          secureLog.warn('verify_code.code_already_used_complete', { requestId, code: redactCode(accessCode) });
-          return json(res, 400, {
-            error: 'access_code_already_used',
-            message: 'Access code has already been used for a completed profile',
-            valid: false
-          });
-        }
-      } catch (profileCheckErr) {
-        secureLog.warn('verify_code.profile_check_failed', {
-          requestId,
-          code: redactCode(accessCode),
-          err: (profileCheckErr as any)?.message
-        });
-        // If we can't check profile status, treat as already used
-        return json(res, 400, {
-          error: 'access_code_already_used',
-          message: 'Access code has already been used',
-          valid: false
-        });
-      }
+      return json(res, 400, { error: 'invalid_access_code', valid: false });
     }
 
     // Code is valid and unused - return the format the frontend expects
