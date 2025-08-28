@@ -11,6 +11,7 @@ import {
   CommunityPool,
   VerifyAccessCodeResponse,
   SeekerMatch,
+  AccessVerifyResponse,
 } from '@/types';
 
 const isBrowser = typeof window !== 'undefined';
@@ -245,6 +246,11 @@ export class ApiClient {
   }
 
   // ===== Auth =====
+
+  async verifyAccess(code: string): Promise<AccessVerifyResponse> {
+    const response = await this.client.post<AccessVerifyResponse>('/api/access/verify', { code });
+    return response.data;
+  }
 
   async verifyAccessCode(accessCode: string): Promise<VerifyAccessCodeResponse> {
     const response = await this.client.post<VerifyAccessCodeResponse>('/api/auth/verify-code', { accessCode });

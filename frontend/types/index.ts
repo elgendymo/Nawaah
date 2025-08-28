@@ -215,3 +215,9 @@ export interface VerifyAccessCodeResponse {
   };
   requestId?: string;
 }
+
+export interface AccessVerifyResponse {
+  ok: boolean;
+  next?: 'collect_contact';
+  code?: string;
+}

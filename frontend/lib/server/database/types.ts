@@ -92,7 +92,7 @@ export interface AccessCodeRow {
 // Database interface
 export interface IDatabaseClient {
   // Access code operations
-  getAccessCode(code: string): Promise<DatabaseResult<AccessCodeData | null>>;
+  getAccessCode(code: string): Promise<DatabaseResult<AccessCodeRow | null>>;
   claimAccessCode(code: string): Promise<DatabaseResult<AccessCodeData>>;
   markAccessCodeAsUsed(code: string): Promise<DatabaseResult<any>>;
 

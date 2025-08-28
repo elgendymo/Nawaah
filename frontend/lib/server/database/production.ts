@@ -96,7 +96,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
     /** ---------- Access Codes ---------- **/
 
-    async getAccessCode(code: string): Promise<DatabaseResult<AccessCodeData | null>> {
+    async getAccessCode(code: string): Promise<DatabaseResult<AccessCodeRow | null>> {
         try {
             const normalized = code.trim().toLowerCase();
             // Temporary debug log
@@ -104,22 +104,13 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
             console.log('db.getAccessCode', { normalized });
             const { data, error } = await this.supabaseClient
                 .from('access_codes')
-                .select(`
-          id, code,
-          isUsed:is_used,
-          createdAt:created_at,
-          usedAt:used_at,
-          communityPoolId:community_pool_id,
-          communityPools:community_pools ( id, name, location, description )
-        `)
+                .select('id, code, is_used as isUsed, community_pool_id as communityPoolId')
                 .eq('code', normalized)
                 .maybeSingle();
 
             if (error) return asErr(error.message);
-            if (!data) return asErr('invalid_code');
-            if (data.isUsed) return asErr('code_already_used_complete');
-
-            return asOk(data as unknown as AccessCodeData);
+            if (!data) return asOk(null);
+            return asOk(data as unknown as AccessCodeRow);
         } catch (e: any) {
             return asErr(e.message ?? 'getAccessCode failed');
         }
