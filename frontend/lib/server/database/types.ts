@@ -16,6 +16,7 @@ export interface SQLiteUserResult {
   email: string;
   community_pool_id: number;
   role?: string;
+  is_active?: number;
 }
 
 export interface DatabaseResult<T> {
@@ -57,6 +58,7 @@ export interface UserData {
   email: string;
   communityPoolId?: number | string;
   role?: string;
+  isActive?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -101,6 +103,9 @@ export interface IDatabaseClient {
   getUserById(id: string | number): Promise<DatabaseResult<UserData | null>>;
   getUsersByCommunityPool(poolId: number | string): Promise<DatabaseResult<UserData[]>>;
   getUsersByAccessCode(accessCode: string): Promise<DatabaseResult<UserData[]>>;
+  upsertUserOnAuth(userId: string, email: string, communityPoolId?: string): Promise<DatabaseResult<UserData>>;
+  ensureProfileExists(userId: string): Promise<DatabaseResult<ProfileData>>;
+  setUserActiveStatus?(userId: string, isActive: boolean): Promise<DatabaseResult<{ isActive: boolean }>>;
 
   // Profile operations
   getProfileByUserId(userId: string | number): Promise<DatabaseResult<ProfileData>>;

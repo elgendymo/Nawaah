@@ -52,6 +52,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const { data, error } = await db.getMatchesForSeeker(seekerId);
     const durationMs = Date.now() - start;
     if (error) {
+      if (error.message === 'account_suspended') {
+        return res.status(403).json({ code: 'account_suspended' });
+      }
       secureLog.error('matches.fetch_failed', { seekerId, error: error.message, durationMs });
       return res.status(500).json({ error: 'failed_to_fetch_matches' });
     }

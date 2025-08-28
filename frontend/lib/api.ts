@@ -310,6 +310,11 @@ export class ApiClient {
     return (data as { matches: SeekerMatch[] }).matches;
   }
 
+  async getMe(): Promise<{ id: string; email: string; isActive: boolean }> {
+    const { data } = await this.client.get('/api/me');
+    return (data as { user: { id: string; email: string; isActive: boolean } }).user;
+  }
+
   async makeMatchDecision(matchId: string, decision: MatchDecision): Promise<Json> {
     const { data } = await this.client.post(`/api/matches/${matchId}/decision`, decision);
     return data as Json;
