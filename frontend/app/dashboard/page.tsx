@@ -33,18 +33,19 @@ export default function DashboardPage() {
         return;
       }
 
-      // Use simple direct API calls
+      // Load profile to obtain user ID
+      const profile = await apiClient.getProfile();
+      const seekerId = profile?.userId;
+
       const [matchesData, cooldownData] = await Promise.all([
-        apiClient.getMatches(),
+        seekerId ? apiClient.getMatches(seekerId) : Promise.resolve([]),
         apiClient.getCooldownStatus()
       ]);
 
-      // Handle matches data
-      setMatches(matchesData);
-      const currentInterests = matchesData.filter(() => false).length; // Placeholder
+      setMatches(matchesData as unknown as Match[]);
+      const currentInterests = (matchesData as unknown as Match[]).filter(() => false).length; // Placeholder
       setInterestCount(currentInterests);
 
-      // Handle cooldown data
       setCooldownStatus(cooldownData);
     } catch (error: unknown) {
       console.error('Dashboard loading error:', error);
@@ -203,7 +204,7 @@ export default function DashboardPage() {
               description={
                 cooldownStatus?.inCooldown
                   ? "You're in your reflection period. New matches will arrive after the cooldown ends."
-                  : "New matches will be generated during the next weekly cycle. Please check back soon!"
+                  : "No matches yet, please wait."
               }
               icon={Heart}
             />

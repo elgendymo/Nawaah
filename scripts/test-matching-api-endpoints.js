@@ -26,8 +26,8 @@ class MatchingApiTester {
       // Test 2: Batch match generation
       await this.testBatchMatching();
       
-      // Test 3: Daily cron job
-      await this.testDailyCron();
+      // Test 3: Scheduled cron job
+      await this.testCronBatch();
       
       // Test 4: Verify access code still works
       await this.testAccessCodeVerification();
@@ -121,37 +121,37 @@ class MatchingApiTester {
     }
   }
 
-  async testDailyCron() {
-    console.log('⏰ Testing Daily Cron Job...');
-    
+  async testCronBatch() {
+    console.log('⏰ Testing Cron Batch Job...');
+
     try {
-      const response = await this.apiCall('POST', '/api/cron/daily-matching', {
+      const response = await this.apiCall('POST', '/api/cron/batch', {
         secret: CRON_SECRET
       });
-      
+
       if (response.success) {
         this.results.push({
-          test: 'Daily Cron',
+          test: 'Cron Batch',
           success: true,
           message: `Completed in ${response.duration}ms`
         });
-        console.log('   ✅ Daily optimization completed');
+        console.log('   ✅ Cron batch completed');
         console.log(`      Duration: ${response.duration}ms`);
       } else {
         this.results.push({
-          test: 'Daily Cron',
+          test: 'Cron Batch',
           success: false,
           message: response.message || 'Unknown error'
         });
-        console.log('   ❌ Daily cron failed:', response.message);
+        console.log('   ❌ Cron batch failed:', response.message);
       }
     } catch (error) {
       this.results.push({
-        test: 'Daily Cron',
+        test: 'Cron Batch',
         success: false,
         message: error.message
       });
-      console.log('   ❌ Daily cron error:', error.message);
+      console.log('   ❌ Cron batch error:', error.message);
     }
   }
 

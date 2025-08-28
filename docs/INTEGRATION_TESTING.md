@@ -166,7 +166,7 @@ This ensures clean, consistent test data for each run.
 
 ### **Admin Operations**
 - `POST /api/admin/backfill-matches` - Historical match generation
-- `POST /api/cron/daily-matching` - Daily optimization
+- `POST /api/cron/batch` - Batch generation (scheduled once per day; interval configured in `config/deployment/cron.config`)
 
 ### **Utility**
 - `GET /api/health` - System health check

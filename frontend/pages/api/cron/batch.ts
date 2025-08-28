@@ -1,7 +1,8 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware } from '@/lib/server/middleware';
-import { matchingTriggers } from '@/lib/matching/triggers';
 import { secureLog } from '@/lib/server/sanitizeLog';
+import { MatchingService } from '@/lib/matching/service';
+import { DatabaseFactory } from '@/lib/server/database';
 
 const RATE_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 const RATE_MAX = 2; // max 2 calls per hour
@@ -30,7 +31,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const providedSecret = authHeader?.replace('Bearer ', '') || req.body.secret;
   
   if (providedSecret !== CRON_SECRET) {
-    secureLog.warn('cron.daily_matching.unauthorized', {
+    secureLog.warn('cron.batch.unauthorized', {
       hasAuth: !!authHeader,
       hasSecret: !!providedSecret,
       ip: req.headers['x-forwarded-for'] || req.socket.remoteAddress,
@@ -40,31 +41,53 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   try {
     const startTime = Date.now();
-    
-    secureLog.info('cron.daily_matching.started', {
+
+    secureLog.info('cron.batch.started', {
       triggeredAt: new Date().toISOString(),
     });
 
-    // Perform daily optimization
-    await matchingTriggers.performDailyOptimization();
+    const db = DatabaseFactory.createClient();
+    const svc = new MatchingService();
+
+    const poolsRes = await db.getAllCommunityPools?.();
+    const pools = poolsRes?.data ?? [];
+
+    let attempted = 0;
+    let persisted = 0;
+    const round = Math.floor(Date.now() / 1000);
+
+    for (const pool of pools) {
+      try {
+        const result = await svc.generateBatchMatches(pool.id, round);
+        attempted += result.attempted;
+        persisted += result.persisted;
+      } catch (err: any) {
+        secureLog.error('cron.batch.pool_error', { poolId: pool.id, error: err.message });
+      }
+    }
 
     const duration = Date.now() - startTime;
 
-    secureLog.info('cron.daily_matching.completed', {
+    secureLog.info('cron.batch.completed', {
       duration,
-      completedAt: new Date().toISOString(),
+      round,
+      pools: pools.length,
+      attempted,
+      persisted,
     });
 
     return res.status(200).json({
       success: true,
-      message: 'Daily matching optimization completed',
+      round,
+      attempted,
+      persisted,
       duration,
       completedAt: new Date().toISOString()
     });
   } catch (error: any) {
     const duration = Date.now() - Date.now();
-    
-    secureLog.error('cron.daily_matching.error', {
+
+    secureLog.error('cron.batch.error', {
       error: error.message,
       duration,
       failedAt: new Date().toISOString()
@@ -72,7 +95,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     return res.status(500).json({
       error: 'internal_server_error',
-      message: 'Daily optimization failed',
+      message: 'Batch generation failed',
       details: process.env.NODE_ENV === 'development' ? error.message : undefined
     });
   }

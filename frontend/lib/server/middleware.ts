@@ -9,6 +9,7 @@ export interface AuthenticatedRequest extends NextApiRequest {
   user?: {
     id: string;
     email: string;
+    role?: string;
   };
 }
 
@@ -110,7 +111,7 @@ export const authMiddleware = async (
     }
 
     req.userId = decoded.userId;
-    req.user = { id: String(user.id), email: (user as any).email };
+    req.user = { id: String(user.id), email: (user as any).email, role: (user as any).role };
 
     if (next) {
       next();

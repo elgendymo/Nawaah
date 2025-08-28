@@ -10,6 +10,7 @@ import {
   CooldownStatus,
   CommunityPool,
   VerifyAccessCodeResponse,
+  SeekerMatch,
 } from '@/types';
 
 const isBrowser = typeof window !== 'undefined';
@@ -304,9 +305,9 @@ export class ApiClient {
   }
 
   // ===== Matches =====
-  async getMatches(): Promise<Match[]> {
-    const { data } = await this.client.get('/api/matches');
-    return (data as { matches: Match[] }).matches;
+  async getMatches(seekerId: string): Promise<SeekerMatch[]> {
+    const { data } = await this.client.get(`/api/matches/${seekerId}`);
+    return (data as { matches: SeekerMatch[] }).matches;
   }
 
   async makeMatchDecision(matchId: string, decision: MatchDecision): Promise<Json> {

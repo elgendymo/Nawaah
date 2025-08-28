@@ -11,8 +11,8 @@
   },
   "crons": [
     {
-      "path": "/api/cron/daily-matching",
-      "schedule": "0 2 * * *"
+      "path": "/api/cron/batch",
+      "schedule": "0 0 * * *"
     }
   ],
   "headers": [
