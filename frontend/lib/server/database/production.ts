@@ -6,19 +6,9 @@ import { randomUUID } from 'crypto';
 
 /** ---------- Helpers & Types ---------- **/
 
-type CommunityPoolMini = {
-    id: string;
-    name: string;
-    location: string;
-    description: string | null;
-};
-
 type AccessCodeRow = {
-    id: string;
-    code: string;
     communityPoolId: string | null;
     isUsed: boolean | null;
-    pool?: CommunityPoolMini | null;
 };
 
 type UserRow = {
@@ -435,19 +425,16 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     async getUsersByAccessCode(accessCode: string): Promise<DatabaseResult<UserData[]>> {
         try {
             // Load access code info (exact match)
-            const { data: code, error: codeErr } = await this.supabaseClient
+            const { data: rows, error: codeErr } = await this.supabaseClient
                 .from('access_codes')
-                .select(`
-          id, code,
-          communityPoolId:community_pool_id,
-          isUsed:is_used
-        `)
+                .select('community_pool_id:communityPoolId, is_used:isUsed')
                 .eq('code', accessCode)
-                .maybeSingle();
+                .limit(1);
 
             if (codeErr) return asErr(codeErr.message);
-            if (!code) return asOk([]); // not found
-            if (!code.isUsed) return asOk([]); // not yet used → no members to show
+            const accessCodeData = (rows?.[0] ?? null) as unknown as AccessCodeRow | null;
+            if (!accessCodeData) return asOk([]); // not found
+            if (!accessCodeData.isUsed) return asOk([]); // not yet used → no members to show
 
             const { data, error } = await this.supabaseClient
                 .from('users')
@@ -457,7 +444,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
           createdAt:created_at,
           updatedAt:updated_at
         `)
-                .eq('community_pool_id', code.communityPoolId);
+                .eq('community_pool_id', accessCodeData.communityPoolId);
 
             if (error) return asErr(error.message);
             return asOk(((data ?? []) as unknown) as UserData[]);
