@@ -92,10 +92,10 @@ interface MatchResult {
 
 // Handle errors appropriately
 try {
-  const matches = await getMatches(seekerId);
+  const matches = await getMatches();
   return matches;
 } catch (error) {
-  logger.error('Failed to get matches', { seekerId, error });
+  logger.error('Failed to get matches', { error });
   throw new Error('Unable to retrieve matches');
 }
 ```
