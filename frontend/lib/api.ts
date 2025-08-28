@@ -11,8 +11,8 @@ import {
   CommunityPool,
   VerifyAccessCodeResponse,
   SeekerMatch,
-  AccessVerifyResponse,
 } from '@/types';
+import { VerifyAccessResult, VerifyAccessNext } from '@/lib/api/types';
 
 const isBrowser = typeof window !== 'undefined';
 
@@ -247,14 +247,26 @@ export class ApiClient {
 
   // ===== Auth =====
 
-  async verifyAccess(code: string): Promise<AccessVerifyResponse> {
+  async verifyAccess(code: string): Promise<VerifyAccessResult> {
     const normalized = code.trim().toLowerCase();
-    const response = await this.client.post<AccessVerifyResponse>('/api/access/verify', { code: normalized });
+    const res = await fetch('/api/access/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: normalized }),
+      credentials: 'include',
+    });
+    const json = await res.json();
     if (process.env.NODE_ENV === 'development') {
       // eslint-disable-next-line no-console
-      console.debug('verifyAccess', { code: normalized, requestId: response.data.requestId });
+      console.debug('verifyAccess', { code: normalized, next: json?.next });
     }
-    return response.data;
+    return {
+      ok: Boolean(json?.ok),
+      next: (json?.next ?? 'dashboard') as VerifyAccessNext,
+      userId: json?.userId,
+      message: json?.message,
+      code: json?.code,
+    };
   }
 
   async verifyAccessCode(accessCode: string): Promise<VerifyAccessCodeResponse> {

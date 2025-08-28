@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Key } from 'lucide-react';
 import { apiClient } from '@/lib/api';
 import { getErrorMessage } from '@/lib/errorMap';
+import { VerifyAccessResult } from '@/lib/api/types';
 
 export function AuthForm() {
   const [code, setCode] = useState('');
@@ -17,12 +18,27 @@ export function AuthForm() {
     setIsLoading(true);
     setError('');
     try {
-      const res = await apiClient.verifyAccess(code);
-      if (res.next === 'collect_contact') {
-        router.push('/onboarding/contact');
-        return;
+      const res: VerifyAccessResult = await apiClient.verifyAccess(code);
+      switch (res.next) {
+        case 'collect_contact':
+          router.push('/onboarding/contact');
+          return;
+        case 'enter_email':
+          router.push('/onboarding/email');
+          return;
+        case 'check_email':
+          router.push('/onboarding/check-email');
+          return;
+        case 'dashboard':
+          router.push('/dashboard');
+          return;
+        default: {
+          const _exhaustive: never = res.next as never;
+          console.warn('Unknown next state', _exhaustive);
+          router.push('/dashboard');
+          return;
+        }
       }
-      router.push('/dashboard');
     } catch (err: any) {
       const codeVal = err?.response?.data?.code;
       setError(getErrorMessage(codeVal));

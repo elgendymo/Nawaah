@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import { db } from '@/lib/server/database';
 import { envConfig } from '@/lib/server/envConfig';
 import { secureLog } from '@/lib/server/sanitizeLog';
+import { coerceNext } from '@/lib/server/validators';
 
 export async function POST(req: NextRequest) {
   const requestId = randomUUID();
@@ -57,13 +58,14 @@ export async function POST(req: NextRequest) {
       await db.upsertUserOnAuth(sessionUser.id, sessionUser.email || '', row.communityPoolId || undefined);
       await db.ensureProfileExists(sessionUser.id);
       secureLog.info('access.verify.success', { requestId, code: normalized, branch, success: true });
-      return NextResponse.json({ ok: true, resume: row.useCount > 0, communityPoolId: row.communityPoolId, requestId });
+      return NextResponse.json({ ok: true, next: coerceNext('dashboard'), userId: sessionUser.id });
     }
     // No session, need email
     if (!email) {
       branch = row.useCount > 0 ? 'resume_email' : 'first_time';
       secureLog.info('access.verify.need_email', { requestId, code: normalized, branch });
-      return NextResponse.json({ ok: false, next: 'enter_email', requestId });
+      const next = row.useCount > 0 ? 'enter_email' : 'collect_contact';
+      return NextResponse.json({ ok: false, next: coerceNext(next) });
     }
 
     if (!cfg.supabaseUrl || !cfg.serviceKey) {
@@ -89,7 +91,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ code: 'server_error', requestId }, { status: 500 });
     }
     secureLog.info('access.verify.magiclink_sent', { requestId, code: normalized, branch, success: true });
-    return NextResponse.json({ ok: true, next: 'check_email', requestId });
+    return NextResponse.json({ ok: true, next: coerceNext('check_email') });
   } catch (err: any) {
     secureLog.error('access.verify.error', { requestId, branch, err: err.message });
     return NextResponse.json({ ok: false }, { status: 500 });
