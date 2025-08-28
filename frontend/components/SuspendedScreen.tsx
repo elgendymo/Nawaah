@@ -1,0 +1,23 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { apiClient } from '@/lib/api';
+
+export function SuspendedScreen() {
+  const router = useRouter();
+
+  const handleSignOut = async () => {
+    await apiClient.logout();
+    router.push('/login');
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center space-y-4">
+      <h1 className="text-2xl font-bold">Your account is suspended by your community manager.</h1>
+      <button onClick={handleSignOut} className="btn-primary mt-4">
+        Sign out
+      </button>
+    </div>
+  );
+}
+

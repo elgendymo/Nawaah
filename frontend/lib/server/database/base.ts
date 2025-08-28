@@ -59,6 +59,9 @@ export abstract class BaseDatabaseClient implements IDatabaseClient {
   abstract getUserById(id: string | number): Promise<DatabaseResult<any>>;
   abstract getUsersByCommunityPool(poolId: number | string): Promise<DatabaseResult<any[]>>;
   abstract getUsersByAccessCode(accessCode: string): Promise<DatabaseResult<any[]>>;
+  abstract upsertUserOnAuth(userId: string, email: string, communityPoolId?: string): Promise<DatabaseResult<any>>;
+  abstract ensureProfileExists(userId: string): Promise<DatabaseResult<any>>;
+  abstract setUserActiveStatus?(userId: string, isActive: boolean): Promise<DatabaseResult<any>>;
   abstract getProfileByUserId(userId: string | number): Promise<DatabaseResult<any>>;
   abstract upsertProfilePhase1(userId: string | number, payload: any): Promise<DatabaseResult<any>>;
   abstract upsertProfilePhase2(userId: string | number, payload: any): Promise<DatabaseResult<any>>;

@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { BaseDatabaseClient } from './base';
-import { DatabaseResult, AccessCodeData, UserData, AccessCodeRow } from './types';
+import { DatabaseResult, AccessCodeData, UserData, AccessCodeRow, ProfileData } from './types';
 import { envConfig } from '../envConfig';
 import { randomUUID } from 'crypto';
 
@@ -323,7 +323,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         try {
             const { data, error } = await this.supabaseClient
                 .from('users')
-                .select('id, email, role, community_pool_id')
+                .select('id, email, role, community_pool_id, is_active')
                 .eq('id', id)
                 .maybeSingle();
 
@@ -334,6 +334,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                     email: data.email,
                     role: data.role,
                     communityPoolId: data.community_pool_id,
+                    isActive: data.is_active,
                 } as UserData);
             }
             return asOk(null);
@@ -398,6 +399,65 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
             return asOk(((data ?? []) as unknown) as UserData[]);
         } catch (e: any) {
             return asErr(e.message ?? 'getUsersByAccessCode failed');
+        }
+    }
+
+    async upsertUserOnAuth(userId: string, email: string, communityPoolId?: string): Promise<DatabaseResult<UserData>> {
+        try {
+            const now = new Date().toISOString();
+            const payload: any = {
+                id: userId,
+                email,
+                is_active: true,
+                updated_at: now,
+            };
+            if (communityPoolId) payload.community_pool_id = communityPoolId;
+            const { data, error } = await this.supabaseClient
+                .from('users')
+                .upsert(payload, { onConflict: 'id' })
+                .select(`id, email, communityPoolId:community_pool_id, isActive:is_active`)
+                .maybeSingle();
+            if (error) return asErr(error.message);
+            if (!data) return asErr('upsert_failed');
+            return asOk(data as UserData);
+        } catch (e: any) {
+            return asErr(e.message ?? 'upsertUserOnAuth failed');
+        }
+    }
+
+    async ensureProfileExists(userId: string): Promise<DatabaseResult<ProfileData>> {
+        try {
+            const { data, error } = await this.supabaseClient
+                .from('profiles')
+                .select('id, user_id')
+                .eq('user_id', userId)
+                .maybeSingle();
+            if (error) return asErr(error.message);
+            if (data) return asOk({ id: data.id, userId } as ProfileData);
+            const { data: inserted, error: insertErr } = await this.supabaseClient
+                .from('profiles')
+                .insert({ user_id: userId, first_name: 'Unknown', is_complete: false })
+                .select('id, user_id')
+                .maybeSingle();
+            if (insertErr) return asErr(insertErr.message);
+            return asOk({ id: inserted?.id, userId } as ProfileData);
+        } catch (e: any) {
+            return asErr(e.message ?? 'ensureProfileExists failed');
+        }
+    }
+
+    async setUserActiveStatus(userId: string, isActive: boolean): Promise<DatabaseResult<{ isActive: boolean }>> {
+        try {
+            const { data, error } = await this.supabaseClient
+                .from('users')
+                .update({ is_active: isActive })
+                .eq('id', userId)
+                .select('is_active')
+                .maybeSingle();
+            if (error) return asErr(error.message);
+            return asOk({ isActive: data!.is_active });
+        } catch (e: any) {
+            return asErr(e.message ?? 'setUserActiveStatus failed');
         }
     }
 
@@ -964,6 +1024,16 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
     async getMatchesForSeeker(userId: string): Promise<DatabaseResult<any[]>> {
         try {
+            const { data: userRow, error: userErr } = await this.supabaseClient
+                .from('users')
+                .select('is_active')
+                .eq('id', userId)
+                .maybeSingle();
+            if (userErr) return asErr(userErr.message);
+            if (!userRow || userRow.is_active === false) {
+                return { data: [], error: { message: 'account_suspended' } };
+            }
+
             const { data, error } = await this.supabaseClient
                 .from('matches')
                 .select(`

@@ -1,10 +1,11 @@
 'use client';
 
-import { Heart, Clock, Users } from 'lucide-react';
+import { Heart, Clock, Users, RefreshCw } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { apiClient } from '@/lib/api';
+import { supabase } from '@/lib/supabase';
 import { CooldownBanner } from '@/components/CooldownBanner';
 import { DashboardHeader } from '@/components/DashboardHeader';
 import { EmptyState } from '@/components/EmptyState';
@@ -49,8 +50,10 @@ export default function DashboardPage() {
       if (!navigator.onLine || (axios.isAxiosError(error) && error.code === 'ERR_NETWORK')) {
         setError('Unable to connect. Please check your internet connection and try again.');
       } else {
-        const err = error as { response?: { data?: { error?: string } } };
-        if (err.response?.data?.error) {
+        const err = error as { response?: { data?: { error?: string; code?: string }; status?: number } };
+        if (err.response?.data?.code === 'account_suspended') {
+          setError('Your account is suspended. Contact your community manager.');
+        } else if (err.response?.data?.error) {
           setError(err.response.data.error);
         }
       }
@@ -85,6 +88,25 @@ export default function DashboardPage() {
 
     return () => clearTimeout(timeoutId);
   }, [loadDashboardData, router]);
+
+  useEffect(() => {
+    let channel: any;
+    apiClient.getMe().then((me) => {
+      channel = supabase
+        .channel('matches_changes')
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'matches', filter: `seeker_id=eq.${me.id}` },
+          () => {
+            loadDashboardData();
+          }
+        )
+        .subscribe();
+    });
+    return () => {
+      if (channel) supabase.removeChannel(channel);
+    };
+  }, [loadDashboardData]);
 
   const handleMatchDecision = async (matchId: string, decision: DecisionType, notes?: string) => {
     try {
@@ -185,12 +207,13 @@ export default function DashboardPage() {
         {/* Matches Section */}
         <div className="mb-8">
           <div className="flex items-center justify-between mb-6">
-            <h2 className="text-2xl font-bold text-gray-900">Your Matches</h2>
+            <h2 className="text-2xl font-bold text-gray-900">Your Matches ({matches.length})</h2>
             <button
               onClick={loadDashboardData}
-              className="btn-outline text-sm"
+              className="btn-outline flex items-center space-x-1 text-sm"
             >
-              Refresh
+              <RefreshCw className="h-4 w-4" />
+              <span>Refresh</span>
             </button>
           </div>
 

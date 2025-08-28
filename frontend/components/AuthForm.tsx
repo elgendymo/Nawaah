@@ -38,13 +38,21 @@ export function AuthForm() {
         setStep('email');
         // Don't reset the form completely - just clear any errors
         reset({ accessCode: data.accessCode, email: '' }); // Keep the access code
+      } else if ((response as any).code === 'code_already_used_complete') {
+        setError('This code was already used. Please sign in with your email.');
       } else {
-        setError('Invalid access code. Please check and try again.');
+        setError("That code isn’t recognized. Check with your organizer.");
       }
     } catch (err: unknown) {
       console.error('Access code verification error:', err);
       const error = handleError(err, 'Invalid access code. Please check and try again.');
-      setError(error.message);
+      if (error.message === 'invalid_code') {
+        setError("That code isn’t recognized. Check with your organizer.");
+      } else if (error.message === 'code_already_used_complete') {
+        setError('This code was already used. Please sign in with your email.');
+      } else {
+        setError(error.message);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -112,7 +120,7 @@ export function AuthForm() {
             </div>
             <h2 className="text-2xl font-bold text-gray-900">Enter Access Code</h2>
             <p className="text-gray-600 mt-2">
-              Use your one-time access code to join your community pool
+              Use an access code to join your community the first time. After that, sign in with your email.
             </p>
           </div>
 

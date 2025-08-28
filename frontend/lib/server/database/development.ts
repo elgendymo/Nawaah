@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import { join } from 'path';
 import { existsSync, mkdirSync } from 'fs';
 import { BaseDatabaseClient } from './base';
-import { DatabaseResult, SQLiteAccessCodeResult, SQLiteUserResult, AccessCodeData } from './types';
+import { DatabaseResult, SQLiteAccessCodeResult, SQLiteUserResult, AccessCodeData, ProfileData, UserData } from './types';
 
 export class DevelopmentDatabaseClient extends BaseDatabaseClient {
   private sqliteDb: Database.Database;
@@ -280,7 +280,7 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       return this.formatSQLiteResult(null, new Error('code_already_used_complete'));
     } catch (error) {
       console.error('SQLite markAccessCodeAsUsed error:', error);
-      return this.formatSQLiteResult(null, error as Error);
+      return this.formatSQLiteResult(null as any, error as Error);
     }
   }
 
@@ -302,7 +302,7 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       return this.formatSQLiteResult(null, new Error('Failed to create user'));
     } catch (error) {
       console.error('SQLite createUser error:', error);
-      return this.formatSQLiteResult(null, error as Error);
+      return this.formatSQLiteResult(null as any, error as Error);
     }
   }
 
@@ -338,11 +338,20 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
   async getUserById(id: string | number): Promise<DatabaseResult<any>> {
     try {
       const result = this.sqliteDb.prepare(`
-        SELECT id, email, community_pool_id, role
+        SELECT id, email, community_pool_id, role, is_active
         FROM users
         WHERE id = ?
       `).get(id) as Partial<SQLiteUserResult> | undefined;
-      return this.formatSQLiteResult(result || null);
+      const mapped = result
+        ? {
+            id: result.id,
+            email: result.email,
+            community_pool_id: result.community_pool_id,
+            role: result.role,
+            is_active: (result as any).is_active ?? 1,
+          }
+        : null;
+      return this.formatSQLiteResult(mapped);
     } catch (error) {
       console.error('SQLite getUserById error:', error);
       return this.formatSQLiteResult(null, error as Error);
@@ -402,6 +411,48 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
     } catch (error) {
       console.error('SQLite getUsersByAccessCode error:', error);
       return this.formatSQLiteArrayResult(null, error as Error);
+    }
+  }
+
+  async upsertUserOnAuth(userId: string, email: string, communityPoolId?: string): Promise<DatabaseResult<UserData>> {
+    try {
+      const stmt = this.sqliteDb.prepare(`
+        INSERT INTO users (id, email, community_pool_id, is_active, created_at, updated_at)
+        VALUES (?, ?, ?, 1, datetime('now'), datetime('now'))
+        ON CONFLICT(id) DO UPDATE SET email=excluded.email, community_pool_id=COALESCE(excluded.community_pool_id, users.community_pool_id), is_active=1, updated_at=datetime('now')
+      `);
+      stmt.run(userId, email, communityPoolId ?? null);
+      const row = this.sqliteDb.prepare(`SELECT id, email, community_pool_id FROM users WHERE id = ?`).get(userId) as any;
+      return this.formatSQLiteResult({ id: row.id, email: row.email, communityPoolId: row.community_pool_id });
+    } catch (error) {
+      console.error('SQLite upsertUserOnAuth error:', error);
+      return this.formatSQLiteResult(null as any, error as Error);
+    }
+  }
+
+  async ensureProfileExists(userId: string): Promise<DatabaseResult<ProfileData>> {
+    try {
+      const row = this.sqliteDb.prepare(`SELECT id FROM profiles WHERE user_id = ?`).get(userId) as any;
+      if (row) return this.formatSQLiteResult({ id: row.id, userId } as ProfileData);
+      const insert = this.sqliteDb.prepare(`INSERT INTO profiles (user_id, first_name, is_complete) VALUES (?, 'Unknown', 0)`);
+      insert.run(userId);
+      const inserted = this.sqliteDb.prepare(`SELECT id FROM profiles WHERE user_id = ?`).get(userId) as any;
+      return this.formatSQLiteResult({ id: inserted.id, userId } as ProfileData);
+    } catch (error) {
+      console.error('SQLite ensureProfileExists error:', error);
+      return this.formatSQLiteResult(null as any, error as Error);
+    }
+  }
+
+  async setUserActiveStatus(userId: string, isActive: boolean): Promise<DatabaseResult<{ isActive: boolean }>> {
+    try {
+      const stmt = this.sqliteDb.prepare(`UPDATE users SET is_active = ?, updated_at = datetime('now') WHERE id = ?`);
+      stmt.run(isActive ? 1 : 0, userId);
+      const row = this.sqliteDb.prepare(`SELECT is_active FROM users WHERE id = ?`).get(userId) as any;
+      return this.formatSQLiteResult({ isActive: Boolean(row.is_active) });
+    } catch (error) {
+      console.error('SQLite setUserActiveStatus error:', error);
+      return this.formatSQLiteResult(null as any, error as Error);
     }
   }
 
@@ -861,6 +912,10 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
 
   async getMatchesForSeeker(userId: string): Promise<DatabaseResult<any[]>> {
     try {
+      const user = this.sqliteDb.prepare(`SELECT is_active FROM users WHERE id = ?`).get(userId) as any;
+      if (!user || user.is_active === 0) {
+        return this.formatSQLiteArrayResult([], new Error('account_suspended'));
+      }
       const stmt = this.sqliteDb.prepare(`
         SELECT
           m.id,
