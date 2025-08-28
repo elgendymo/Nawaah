@@ -1,16 +1,16 @@
-function rpcVerifyClaimCode(store: Map<string, any>, code: string, bindUserId?: string | null, claim: boolean = false) {
+function rpcVerifyClaimCode(store: Map<string, any>, code: string, ownerUserId?: string | null, claim: boolean = false) {
   const row = store.get(code.toLowerCase());
   if (!row || row.revoked || (row.expiresAt && row.expiresAt < new Date())) {
     throw new Error('invalid_code');
   }
   if (claim) {
-    if (row.bindUserId && row.bindUserId !== bindUserId) {
+    if (row.ownerUserId && row.ownerUserId !== ownerUserId) {
       throw new Error('code_already_used');
     }
     if (!row.reusable && row.useCount > 0) {
       throw new Error('code_already_used');
     }
-    row.bindUserId = row.bindUserId || bindUserId || null;
+    row.ownerUserId = row.ownerUserId || ownerUserId || null;
     row.useCount += 1;
   }
   return { ...row };
@@ -21,11 +21,11 @@ describe('rpcVerifyClaimCode logic', () => {
 
   beforeEach(() => {
     store = new Map();
-    store.set('valid1', { code: 'valid1', useCount: 0, reusable: false, bindUserId: null, revoked: false, expiresAt: null });
-    store.set('revoked1', { code: 'revoked1', useCount: 0, reusable: false, bindUserId: null, revoked: true, expiresAt: null });
-    store.set('expired1', { code: 'expired1', useCount: 0, reusable: false, bindUserId: null, revoked: false, expiresAt: new Date(Date.now() - 1000) });
-    store.set('used1', { code: 'used1', useCount: 1, reusable: true, bindUserId: 'u1', revoked: false, expiresAt: null });
-    store.set('reuse1', { code: 'reuse1', useCount: 1, reusable: true, bindUserId: 'u2', revoked: false, expiresAt: null });
+    store.set('valid1', { code: 'valid1', useCount: 0, reusable: false, ownerUserId: null, revoked: false, expiresAt: null });
+    store.set('revoked1', { code: 'revoked1', useCount: 0, reusable: false, ownerUserId: null, revoked: true, expiresAt: null });
+    store.set('expired1', { code: 'expired1', useCount: 0, reusable: false, ownerUserId: null, revoked: false, expiresAt: new Date(Date.now() - 1000) });
+    store.set('used1', { code: 'used1', useCount: 1, reusable: true, ownerUserId: 'u1', revoked: false, expiresAt: null });
+    store.set('reuse1', { code: 'reuse1', useCount: 1, reusable: true, ownerUserId: 'u2', revoked: false, expiresAt: null });
   });
 
   it('existing valid code -> ok', () => {

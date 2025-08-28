@@ -8,6 +8,7 @@ import { secureLog } from '@/lib/server/sanitizeLog';
 export async function POST(req: NextRequest) {
   const requestId = randomUUID();
   let branch = 'unknown';
+  const cfg = envConfig();
 
   try {
     const body = await req.json();
@@ -15,7 +16,7 @@ export async function POST(req: NextRequest) {
     const normalized = rawCode.trim().toLowerCase();
     const email = typeof body.email === 'string' ? body.email.toLowerCase().trim() : '';
 
-    secureLog.info('access.verify.start', { requestId, code: normalized });
+    secureLog.info('access.verify.start', { requestId, code: normalized, hasServiceKey: !!cfg.serviceKey });
 
     const { data: row, error: codeErr } = await db.getAccessCode(normalized);
     if (codeErr || !row) {
@@ -65,7 +66,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, next: 'enter_email', requestId });
     }
 
-    const cfg = envConfig();
     if (!cfg.supabaseUrl || !cfg.serviceKey) {
       secureLog.error('access.verify.config_missing', { requestId, branch });
       return NextResponse.json({ code: 'server_error', requestId }, { status: 500 });
