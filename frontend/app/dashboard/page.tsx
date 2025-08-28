@@ -11,12 +11,14 @@ import { DashboardHeader } from '@/components/DashboardHeader';
 import { EmptyState } from '@/components/EmptyState';
 import { Match, CooldownStatus, DecisionType } from '@/types';
 import { MatchCard } from '@/components/MatchCard';
+import { SuspendedScreen } from '@/components/SuspendedScreen';
 
 export default function DashboardPage() {
   const [matches, setMatches] = useState<Match[]>([]);
   const [cooldownStatus, setCooldownStatus] = useState<CooldownStatus | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
+  const [suspended, setSuspended] = useState(false);
   const [interestCount, setInterestCount] = useState(0);
   const [loadingTimeout, setLoadingTimeout] = useState(false);
   const router = useRouter();
@@ -52,7 +54,7 @@ export default function DashboardPage() {
       } else {
         const err = error as { response?: { data?: { error?: string; code?: string }; status?: number } };
         if (err.response?.data?.code === 'account_suspended') {
-          setError('Your account is suspended. Contact your community manager.');
+          setSuspended(true);
         } else if (err.response?.data?.error) {
           setError(err.response.data.error);
         }
@@ -126,6 +128,10 @@ export default function DashboardPage() {
       setError(error.response?.data?.error || "We couldn't save your decision. Please try again.");
     }
   };
+
+  if (suspended) {
+    return <SuspendedScreen />;
+  }
 
   if (isLoading) {
     return (
