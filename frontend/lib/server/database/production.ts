@@ -108,7 +108,11 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                     return asErr('invalid_code');
                 }
                 // eslint-disable-next-line no-console
-                console.error('supabase.rpc', { status: error.status, code: error.code, message: error.message });
+                console.error('supabase.rpc', {
+                    status: (error as any).status,
+                    code: error.code,
+                    message: error.message,
+                });
                 return asErr('server_error');
             }
             if (!data) return asOk(null);
@@ -144,7 +148,11 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 if (msg.includes('invalid_code')) return asErr('invalid_code');
                 if (msg.includes('code_already_used')) return asErr('code_already_used');
                 // eslint-disable-next-line no-console
-                console.error('supabase.rpc', { status: error.status, code: error.code, message: error.message });
+                console.error('supabase.rpc', {
+                    status: (error as any).status,
+                    code: error.code,
+                    message: error.message,
+                });
                 return asErr('server_error');
             }
             const row: any = data;
@@ -181,7 +189,11 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 if (msg.includes('invalid_code')) return asErr('invalid_code');
                 if (msg.includes('code_already_used')) return asErr('code_already_used_complete');
                 // eslint-disable-next-line no-console
-                console.error('supabase.rpc', { status: error.status, code: error.code, message: error.message });
+                console.error('supabase.rpc', {
+                    status: (error as any).status,
+                    code: error.code,
+                    message: error.message,
+                });
                 return asErr('server_error');
             }
             return asOk({ success: true });

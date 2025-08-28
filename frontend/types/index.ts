@@ -216,9 +216,3 @@ export interface VerifyAccessCodeResponse {
   requestId?: string;
 }
 
-export interface AccessVerifyResponse {
-  ok: boolean;
-  next?: 'enter_email' | 'check_email';
-  code?: string;
-  requestId?: string;
-}
