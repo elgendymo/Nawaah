@@ -39,7 +39,9 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       CREATE TABLE IF NOT EXISTS access_codes (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         code TEXT UNIQUE NOT NULL CHECK (code = lower(code)),
-        bind_user_id TEXT,
+        owner_user_id TEXT,
+        is_used BOOLEAN DEFAULT 0,
+        used_at DATETIME,
         use_count INTEGER DEFAULT 0,
         reusable BOOLEAN DEFAULT 0,
         revoked BOOLEAN DEFAULT 0,
@@ -173,25 +175,35 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
   async getAccessCode(code: string): Promise<DatabaseResult<AccessCodeRow | null>> {
     try {
       const normalized = code.trim().toLowerCase();
-      const result = this.sqliteDb.prepare(
-        `SELECT id, code, bind_user_id as bindUserId, use_count as useCount, reusable, revoked, expires_at as expiresAt, last_used_at as lastUsedAt, community_pool_id as communityPoolId FROM access_codes WHERE code = ?`
-      ).get(normalized) as any;
-
-      if (!result) {
-        return this.formatSQLiteResult<AccessCodeRow | null>(null);
+      const existing = this.sqliteDb.prepare(`SELECT * FROM access_codes WHERE code = ?`).get(normalized) as any;
+      if (!existing || existing.revoked || (existing.expires_at && existing.expires_at < new Date().toISOString())) {
+        return this.formatSQLiteResult<AccessCodeRow | null>(null, new Error('invalid_code'));
       }
+
+      this.sqliteDb.prepare(`
+        UPDATE access_codes
+        SET last_used_at = datetime('now'), use_count = use_count + 1
+        WHERE id = ?
+      `).run(existing.id);
+
+      const result = this.sqliteDb.prepare(`
+        SELECT id, code, owner_user_id as ownerUserId, is_used as isUsed, used_at as usedAt,
+               use_count as useCount, reusable, revoked, expires_at as expiresAt,
+               last_used_at as lastUsedAt, community_pool_id as communityPoolId
+        FROM access_codes WHERE id = ?
+      `).get(existing.id) as any;
 
       const row: AccessCodeRow = {
         id: String(result.id),
         code: result.code,
         useCount: result.useCount,
         reusable: Boolean(result.reusable),
-        bindUserId: result.bindUserId || null,
+        ownerUserId: result.ownerUserId || null,
         revoked: Boolean(result.revoked),
         expiresAt: result.expiresAt || null,
         lastUsedAt: result.lastUsedAt || null,
         communityPoolId: result.communityPoolId ? String(result.communityPoolId) : null,
-        isUsed: result.useCount > 0,
+        isUsed: Boolean(result.isUsed),
       };
       return this.formatSQLiteResult<AccessCodeRow>(row);
     } catch (error) {
@@ -208,20 +220,21 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
         if (!existing || existing.revoked || (existing.expires_at && existing.expires_at < new Date().toISOString())) {
           throw new Error('invalid_code');
         }
-        if (existing.bind_user_id && existing.bind_user_id !== userId) {
-          throw new Error('code_already_used');
-        }
-        if (!existing.reusable && existing.use_count > 0) {
+        if (existing.is_used && (!userId || (existing.owner_user_id && existing.owner_user_id !== userId))) {
           throw new Error('code_already_used');
         }
 
         const updated = this.sqliteDb.prepare(`
           UPDATE access_codes
-          SET bind_user_id = COALESCE(bind_user_id, ?),
-              use_count = use_count + 1,
-              last_used_at = datetime('now')
+          SET is_used = 1,
+              reusable = 1,
+              owner_user_id = COALESCE(owner_user_id, ?),
+              used_at = COALESCE(used_at, datetime('now')),
+              last_used_at = datetime('now'),
+              use_count = use_count + 1
           WHERE code = ?
-          RETURNING id, code, bind_user_id as bindUserId, use_count as useCount, reusable, revoked, expires_at as expiresAt, last_used_at as lastUsedAt, community_pool_id as communityPoolId
+          RETURNING id, code, owner_user_id as ownerUserId, is_used as isUsed, used_at as usedAt,
+                   use_count as useCount, reusable, revoked, expires_at as expiresAt, last_used_at as lastUsedAt, community_pool_id as communityPoolId
         `).get(userId, normalized) as any;
 
         return {
@@ -229,12 +242,12 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
           code: updated.code,
           useCount: updated.useCount,
           reusable: Boolean(updated.reusable),
-          bindUserId: updated.bindUserId || null,
+          ownerUserId: updated.ownerUserId || null,
           revoked: Boolean(updated.revoked),
           expiresAt: updated.expiresAt || null,
           lastUsedAt: updated.lastUsedAt || null,
           communityPoolId: updated.communityPoolId ? String(updated.communityPoolId) : null,
-          isUsed: updated.useCount > 0,
+          isUsed: Boolean(updated.isUsed),
         } as AccessCodeRow;
       });
 

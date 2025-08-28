@@ -69,7 +69,7 @@ export interface AccessCodeRow {
   code: string;
   useCount: number;
   reusable: boolean;
-  bindUserId: string | null;
+  ownerUserId: string | null;
   revoked: boolean;
   expiresAt: string | null;
   lastUsedAt: string | null;

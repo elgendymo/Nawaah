@@ -118,12 +118,12 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 code: row.code,
                 useCount: row.use_count,
                 reusable: row.reusable,
-                bindUserId: row.bind_user_id,
+                ownerUserId: row.owner_user_id,
                 revoked: row.revoked,
                 expiresAt: row.expires_at,
                 lastUsedAt: row.last_used_at,
                 communityPoolId: row.community_pool_id,
-                isUsed: row.use_count > 0,
+                isUsed: row.is_used,
             };
             return asOk(result);
         } catch (e: any) {
@@ -153,12 +153,12 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 code: row.code,
                 useCount: row.use_count,
                 reusable: row.reusable,
-                bindUserId: row.bind_user_id,
+                ownerUserId: row.owner_user_id,
                 revoked: row.revoked,
                 expiresAt: row.expires_at,
                 lastUsedAt: row.last_used_at,
                 communityPoolId: row.community_pool_id,
-                isUsed: row.use_count > 0,
+                isUsed: row.is_used,
             };
             return asOk(result);
         } catch (e: any) {
@@ -172,28 +172,21 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
             // Temporary debug log
             // eslint-disable-next-line no-console
             console.log('db.markAccessCodeAsUsed', { normalized });
-            const now = new Date().toISOString();
-            const { data, error } = await this.supabaseClient
-                .from('access_codes')
-                .update({ is_used: true, used_at: now })
-                .eq('code', normalized)
-                .eq('is_used', false)
-                .select('id')
-                .maybeSingle();
-
-            if (error) return asErr(error.message);
-            if (data) return asOk({ success: true });
-
-            const { data: existing } = await this.supabaseClient
-                .from('access_codes')
-                .select('is_used')
-                .eq('code', normalized)
-                .maybeSingle();
-
-            if (!existing) return asErr('invalid_code');
-            return asErr('code_already_used_complete');
+            const { error } = await this.supabaseClient.rpc('rpc_verify_claim_code', {
+                _code: normalized,
+                _claim: true,
+            });
+            if (error) {
+                const msg = error.message || '';
+                if (msg.includes('invalid_code')) return asErr('invalid_code');
+                if (msg.includes('code_already_used')) return asErr('code_already_used_complete');
+                // eslint-disable-next-line no-console
+                console.error('supabase.rpc', { status: error.status, code: error.code, message: error.message });
+                return asErr('server_error');
+            }
+            return asOk({ success: true });
         } catch (e: any) {
-            return asErr(e.message ?? 'markAccessCodeAsUsed failed');
+            return asErr('server_error');
         }
     }
 

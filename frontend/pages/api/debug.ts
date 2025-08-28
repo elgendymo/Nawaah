@@ -53,8 +53,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
         // Simple connection test
         const { error } = await supabase
-          .from('access_codes')
-          .select('count(*)', { count: 'exact' })
+          .from('users')
+          .select('id')
           .limit(1);
 
         if (error) {
