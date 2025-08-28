@@ -3,6 +3,8 @@ export interface SQLiteAccessCodeResult {
   id: number;
   code: string;
   is_used: number; // SQLite uses 0/1 for boolean
+  created_at: string;
+  used_at: string | null;
   community_pool_id: number;
   community_pool_name: string;
   location: string;
@@ -59,10 +61,12 @@ export interface UserData {
 
 // Access code data types
 export interface AccessCodeData {
-  id: number;
+  id: string;
   code: string;
-  isUsed?: boolean;
-  usedAt?: string;
+  isUsed: boolean;
+  createdAt: string;
+  usedAt: string | null;
+  communityPoolId: string | null;
   communityPools?: {
     id: number;
     name: string;
@@ -73,13 +77,12 @@ export interface AccessCodeData {
 
 // Access code row from DB with camelCase fields
 export interface AccessCodeRow {
-  id: number;
+  id: string;
   code: string;
   isUsed: boolean;
   createdAt: string;
-  updatedAt: string;
   usedAt: string | null;
-  communityPoolId: number | null;
+  communityPoolId: string | null;
 }
 
 // Database interface
