@@ -49,7 +49,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return json(res, 400, { error: 'validation_error', details: parsed.error.flatten() });
     }
 
-    const accessCode = parsed.data.accessCode.toUpperCase();
+    const accessCode = parsed.data.accessCode.trim().toLowerCase();
+
+    // Temporary debug log to verify environment and normalization
+    // eslint-disable-next-line no-console
+    console.log('verify_code.debug', {
+      url: process.env.SUPABASE_URL,
+      hasServiceKey: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
+      normalized: accessCode,
+    });
 
     // Check database configuration
     if (!isDatabaseConfigured()) {

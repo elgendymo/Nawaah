@@ -17,10 +17,10 @@ const REFRESH_TOKEN_TTL = '7d';
 const sameSiteProd: 'none' | 'lax' | 'strict' = 'none';
 
 // Zod schema for strong validation & clean errors
-const RegisterSchema = z.object({
-  accessCode: z.string().trim().min(1, 'Access code is required').max(128),
-  email: z.string().trim().email('Valid email is required').max(320),
-});
+  const RegisterSchema = z.object({
+    accessCode: z.string().trim().min(1, 'Access code is required').max(128),
+    email: z.string().trim().email('Valid email is required').max(320),
+  });
 
 function nowMs() {
   return Number(process.hrtime.bigint() / BigInt(1e6)); // ms
@@ -36,6 +36,10 @@ function redactEmail(email: string) {
   const tld = dParts.slice(1).join('.') || '';
   const dR = domain.length <= 1 ? '*' : `${domain[0]}***`;
   return `${uR}@${dR}${tld ? '.' + tld : ''}`;
+}
+
+function redactCode(code: string) {
+  return code.length <= 2 ? '***' : `${code.substring(0, 2)}***`;
 }
 
 function json(res: NextApiResponse, status: number, body: unknown) {
@@ -90,11 +94,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     // Normalize
-    const accessCode = parsed.data.accessCode.toUpperCase();
+    const accessCode = parsed.data.accessCode.trim().toLowerCase();
     const email = parsed.data.email.toLowerCase();
 
     // Get environment configuration
     const config = getEnvironmentConfig();
+
+    // Temporary debug log to verify environment and normalization
+    // eslint-disable-next-line no-console
+    console.log('register.debug', {
+      url: config.supabaseUrl || process.env.SUPABASE_URL,
+      hasServiceKey: Boolean(config.serviceKey || process.env.SUPABASE_SERVICE_ROLE_KEY),
+      normalized: accessCode,
+    });
 
     // Database configuration check
     if (!isDatabaseConfigured()) {

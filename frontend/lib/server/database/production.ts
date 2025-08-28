@@ -84,6 +84,13 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
             throw new Error('Supabase credentials are required for production');
         }
 
+        // Temporary debug log
+        // eslint-disable-next-line no-console
+        console.log('production.supabase.init', {
+            url: supabaseUrl,
+            hasServiceKey: Boolean(supabaseKey),
+        });
+
         return createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } });
     }
 
@@ -91,7 +98,10 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
     async getAccessCode(code: string): Promise<DatabaseResult<AccessCodeData | null>> {
         try {
-            const normalized = code.trim();
+            const normalized = code.trim().toLowerCase();
+            // Temporary debug log
+            // eslint-disable-next-line no-console
+            console.log('db.getAccessCode', { normalized });
             const { data, error } = await this.supabaseClient
                 .from('access_codes')
                 .select(`
@@ -117,29 +127,16 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
     async claimAccessCode(code: string): Promise<DatabaseResult<AccessCodeData>> {
         try {
-            const normalized = code.trim();
-            const { data: found, error: findErr } = await this.supabaseClient
-                .from('access_codes')
-                .select(`
-          id, code,
-          isUsed:is_used,
-          createdAt:created_at,
-          usedAt:used_at,
-          communityPoolId:community_pool_id,
-          communityPools:community_pools ( id, name, location, description )
-        `)
-                .eq('code', normalized)
-                .maybeSingle();
-
-            if (findErr) return asErr(findErr.message);
-            if (!found) return asErr('invalid_code');
-            if (found.isUsed) return asErr('code_already_used_complete');
+            const normalized = code.trim().toLowerCase();
+            // Temporary debug log
+            // eslint-disable-next-line no-console
+            console.log('db.claimAccessCode', { normalized });
 
             const now = new Date().toISOString();
             const { data, error } = await this.supabaseClient
                 .from('access_codes')
                 .update({ is_used: true, used_at: now })
-                .eq('id', found.id)
+                .eq('code', normalized)
                 .eq('is_used', false)
                 .select(`
           id, code,
@@ -152,9 +149,16 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 .maybeSingle();
 
             if (error) return asErr(error.message);
-            if (!data) return asErr('code_already_used_complete');
+            if (data) return asOk(data as unknown as AccessCodeData);
 
-            return asOk(data as unknown as AccessCodeData);
+            const { data: existing } = await this.supabaseClient
+                .from('access_codes')
+                .select('id')
+                .eq('code', normalized)
+                .maybeSingle();
+
+            if (!existing) return asErr('invalid_code');
+            return asErr('code_already_used_complete');
         } catch (e: any) {
             return asErr(e.message ?? 'claimAccessCode failed');
         }
@@ -162,7 +166,10 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
     async markAccessCodeAsUsed(code: string): Promise<DatabaseResult<{ success: true }>> {
         try {
-            const normalized = code.trim();
+            const normalized = code.trim().toLowerCase();
+            // Temporary debug log
+            // eslint-disable-next-line no-console
+            console.log('db.markAccessCodeAsUsed', { normalized });
             const now = new Date().toISOString();
             const { data, error } = await this.supabaseClient
                 .from('access_codes')
@@ -337,7 +344,10 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
     async getUsersByAccessCode(accessCode: string): Promise<DatabaseResult<UserData[]>> {
         try {
-            const normalized = accessCode.trim();
+            const normalized = accessCode.trim().toLowerCase();
+            // Temporary debug log
+            // eslint-disable-next-line no-console
+            console.log('db.getUsersByAccessCode', { normalized });
             const { data: row, error: codeErr } = await this.supabaseClient
                 .from('access_codes')
                 .select(`
