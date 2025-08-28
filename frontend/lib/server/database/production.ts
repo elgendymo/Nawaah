@@ -98,7 +98,6 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
           id, code,
           isUsed:is_used,
           createdAt:created_at,
-          updatedAt:updated_at,
           usedAt:used_at,
           communityPoolId:community_pool_id,
           communityPools:community_pools ( id, name, location, description )
@@ -119,17 +118,33 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     async claimAccessCode(code: string): Promise<DatabaseResult<AccessCodeData>> {
         try {
             const normalized = code.trim();
+            const { data: found, error: findErr } = await this.supabaseClient
+                .from('access_codes')
+                .select(`
+          id, code,
+          isUsed:is_used,
+          createdAt:created_at,
+          usedAt:used_at,
+          communityPoolId:community_pool_id,
+          communityPools:community_pools ( id, name, location, description )
+        `)
+                .eq('code', normalized)
+                .maybeSingle();
+
+            if (findErr) return asErr(findErr.message);
+            if (!found) return asErr('invalid_code');
+            if (found.isUsed) return asErr('code_already_used_complete');
+
             const now = new Date().toISOString();
             const { data, error } = await this.supabaseClient
                 .from('access_codes')
                 .update({ is_used: true, used_at: now })
-                .eq('code', normalized)
+                .eq('id', found.id)
                 .eq('is_used', false)
                 .select(`
           id, code,
           isUsed:is_used,
           createdAt:created_at,
-          updatedAt:updated_at,
           usedAt:used_at,
           communityPoolId:community_pool_id,
           communityPools:community_pools ( id, name, location, description )
@@ -137,18 +152,9 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 .maybeSingle();
 
             if (error) return asErr(error.message);
+            if (!data) return asErr('code_already_used_complete');
 
-            if (data) return asOk(data as unknown as AccessCodeData);
-
-            // No row updated; check if code exists
-            const { data: existing } = await this.supabaseClient
-                .from('access_codes')
-                .select('is_used')
-                .eq('code', normalized)
-                .maybeSingle();
-
-            if (!existing) return asErr('invalid_code');
-            return asErr('code_already_used_complete');
+            return asOk(data as unknown as AccessCodeData);
         } catch (e: any) {
             return asErr(e.message ?? 'claimAccessCode failed');
         }
@@ -334,7 +340,13 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
             const normalized = accessCode.trim();
             const { data: row, error: codeErr } = await this.supabaseClient
                 .from('access_codes')
-                .select('communityPoolId:community_pool_id, isUsed:is_used')
+                .select(`
+          id, code,
+          isUsed:is_used,
+          createdAt:created_at,
+          usedAt:used_at,
+          communityPoolId:community_pool_id
+        `)
                 .eq('code', normalized)
                 .maybeSingle();
 

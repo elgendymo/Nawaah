@@ -50,8 +50,8 @@ export abstract class BaseDatabaseClient implements IDatabaseClient {
   }
 
   // Abstract methods that must be implemented by subclasses
-  abstract getAccessCode(code: string): Promise<DatabaseResult<any>>;
-  abstract claimAccessCode(code: string): Promise<DatabaseResult<any>>;
+  abstract getAccessCode(code: string): Promise<DatabaseResult<import('./types').AccessCodeData | null>>;
+  abstract claimAccessCode(code: string): Promise<DatabaseResult<import('./types').AccessCodeData>>;
   abstract markAccessCodeAsUsed(code: string): Promise<DatabaseResult<any>>;
   abstract createUser(email: string, communityPoolId: number | string): Promise<DatabaseResult<any>>;
   abstract createUserWithId(id: string | number, email: string, communityPoolId: number | string): Promise<DatabaseResult<any>>;

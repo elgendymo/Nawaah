@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import { join } from 'path';
 import { existsSync, mkdirSync } from 'fs';
 import { BaseDatabaseClient } from './base';
-import { DatabaseResult, SQLiteAccessCodeResult, SQLiteUserResult } from './types';
+import { DatabaseResult, SQLiteAccessCodeResult, SQLiteUserResult, AccessCodeData } from './types';
 
 export class DevelopmentDatabaseClient extends BaseDatabaseClient {
   private sqliteDb: Database.Database;
@@ -165,7 +165,7 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
     }
   }
 
-  async getAccessCode(code: string): Promise<DatabaseResult<any>> {
+  async getAccessCode(code: string): Promise<DatabaseResult<AccessCodeData | null>> {
     try {
       const normalized = code.trim();
       const result = this.sqliteDb.prepare(`
@@ -176,17 +176,20 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       `).get(normalized) as SQLiteAccessCodeResult | undefined;
 
       if (!result) {
-        return this.formatSQLiteResult(null, new Error('invalid_code'));
+        return this.formatSQLiteResult<AccessCodeData | null>(null, new Error('invalid_code'));
       }
 
       if (result.is_used) {
-        return this.formatSQLiteResult(null, new Error('code_already_used_complete'));
+        return this.formatSQLiteResult<AccessCodeData | null>(null, new Error('code_already_used_complete'));
       }
 
-      const formattedResult = {
-        id: result.id,
+      const formattedResult: AccessCodeData = {
+        id: String(result.id),
         code: result.code,
         isUsed: Boolean(result.is_used),
+        createdAt: result.created_at,
+        usedAt: result.used_at,
+        communityPoolId: result.community_pool_id ? String(result.community_pool_id) : null,
         communityPools: {
           id: result.community_pool_id,
           name: result.community_pool_name,
@@ -194,14 +197,14 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
           description: result.description
         }
       };
-      return this.formatSQLiteResult(formattedResult);
+      return this.formatSQLiteResult<AccessCodeData>(formattedResult);
     } catch (error) {
       console.error('SQLite getAccessCode error:', error);
-      return this.formatSQLiteResult(null, error as Error);
+      return this.formatSQLiteResult<AccessCodeData | null>(null, error as Error);
     }
   }
 
-  async claimAccessCode(code: string): Promise<DatabaseResult<any>> {
+  async claimAccessCode(code: string): Promise<DatabaseResult<AccessCodeData>> {
     try {
       const normalized = code.trim();
       const transaction = this.sqliteDb.transaction(() => {
@@ -231,9 +234,12 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
         const result = getStmt.get(normalized) as SQLiteAccessCodeResult;
 
         return {
-          id: result.id,
+          id: String(result.id),
           code: result.code,
           isUsed: Boolean(result.is_used),
+          createdAt: result.created_at,
+          usedAt: result.used_at,
+          communityPoolId: result.community_pool_id ? String(result.community_pool_id) : null,
           communityPools: {
             id: result.community_pool_id,
             name: result.community_pool_name,
@@ -244,10 +250,10 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       });
 
       const result = transaction();
-      return this.formatSQLiteResult(result);
+      return this.formatSQLiteResult<AccessCodeData>(result);
     } catch (error) {
       console.error('SQLite claimAccessCode error:', error);
-      return this.formatSQLiteResult(null, error as Error);
+      return this.formatSQLiteResult<AccessCodeData>(null, error as Error);
     }
   }
 
@@ -366,8 +372,9 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
     try {
       const normalized = accessCode.trim();
       const accessRow = this.sqliteDb.prepare(`
-        SELECT community_pool_id, is_used FROM access_codes WHERE code = ?
-      `).get(normalized) as { community_pool_id: number; is_used: number } | undefined;
+        SELECT id, code, is_used, created_at, used_at, community_pool_id
+        FROM access_codes WHERE code = ?
+      `).get(normalized) as SQLiteAccessCodeResult | undefined;
 
       if (!accessRow) {
         return this.formatSQLiteArrayResult(null, new Error('invalid_code'));
