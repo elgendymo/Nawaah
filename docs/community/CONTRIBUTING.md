@@ -79,7 +79,7 @@ git checkout -b feature/your-feature-name
 #### TypeScript/JavaScript
 ```typescript
 // Use descriptive names
-const getUserMatches = async (userId: string) => {
+const getSeekerMatches = async (seekerId: string) => {
   // Implementation
 };
 
@@ -92,10 +92,10 @@ interface MatchResult {
 
 // Handle errors appropriately
 try {
-  const matches = await getMatches(userId);
+  const matches = await getMatches(seekerId);
   return matches;
 } catch (error) {
-  logger.error('Failed to get matches', { userId, error });
+  logger.error('Failed to get matches', { seekerId, error });
   throw new Error('Unable to retrieve matches');
 }
 ```

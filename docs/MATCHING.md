@@ -5,7 +5,7 @@ This document describes how the matchmaking engine is triggered and how to debug
 ## Automatic triggers
 
 - **Profile completion** – when a user completes phase 2 of their profile, the backend launches the `MatchingEngine` in the background. This produces matches immediately for the new user and for existing seekers within the same community pool.
-- **Periodic cron** – Vercel hits `/api/cron/batch` every 6 hours to generate matches for all pools.
+- **Periodic cron** – Vercel hits `/api/cron/batch` once per day to generate matches for all pools. The interval (in hours) is configured in `config/deployment/cron.config`.
 
 Both triggers store matches in the database with a compatibility score and a list of reason snippets explaining the score.
 

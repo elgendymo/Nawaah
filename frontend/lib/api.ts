@@ -305,8 +305,8 @@ export class ApiClient {
   }
 
   // ===== Matches =====
-  async getMatches(userId: string): Promise<SeekerMatch[]> {
-    const { data } = await this.client.get(`/api/matches/${userId}`);
+  async getMatches(seekerId: string): Promise<SeekerMatch[]> {
+    const { data } = await this.client.get(`/api/matches/${seekerId}`);
     return (data as { matches: SeekerMatch[] }).matches;
   }
 

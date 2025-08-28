@@ -31,25 +31,25 @@ export default async function handler(
   const authResult = await authMiddleware(req, res);
   if (authResult) return;
 
-  const { userId } = req.query;
-  if (!userId || Array.isArray(userId)) {
-    return res.status(400).json({ error: 'invalid_user_id' });
+  const { seekerId } = req.query;
+  if (!seekerId || Array.isArray(seekerId)) {
+    return res.status(400).json({ error: 'invalid_seeker_id' });
   }
 
-  if (req.userId !== userId) {
+  if (req.userId !== seekerId) {
     return res.status(403).json({ error: 'forbidden' });
   }
 
   try {
-    const { data, error } = await db.getMatchesForSeeker(userId);
+    const { data, error } = await db.getMatchesForSeeker(seekerId);
     if (error) {
-      secureLog.error('matches.fetch_failed', { userId, error: error.message });
+      secureLog.error('matches.fetch_failed', { seekerId, error: error.message });
       return res.status(500).json({ error: 'failed_to_fetch_matches' });
     }
 
     return res.status(200).json({ matches: data ?? [] });
   } catch (err: any) {
-    secureLog.error('matches.fetch_error', { userId, error: err.message });
+    secureLog.error('matches.fetch_error', { seekerId, error: err.message });
     return res.status(500).json({ error: 'internal_server_error' });
   }
 }

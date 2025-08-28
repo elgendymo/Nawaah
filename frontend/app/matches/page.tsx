@@ -8,20 +8,20 @@ import type { SeekerMatch } from '@/types';
 export default function MatchesPage() {
   const [matches, setMatches] = useState<SeekerMatch[]>([]);
   const [loading, setLoading] = useState(true);
-  const [userId, setUserId] = useState<string | null>(null);
+  const [seekerId, setSeekerId] = useState<string | null>(null);
 
   const loadMatches = useCallback(async () => {
-    if (!userId) return;
-    const data = await apiClient.getMatches(userId);
+    if (!seekerId) return;
+    const data = await apiClient.getMatches(seekerId);
     setMatches(data);
     setLoading(false);
-  }, [userId]);
+  }, [seekerId]);
 
   useEffect(() => {
     const init = async () => {
       const profile = await apiClient.getProfile();
       if (profile) {
-        setUserId(profile.userId);
+        setSeekerId(profile.userId);
       } else {
         setLoading(false);
       }
@@ -30,18 +30,18 @@ export default function MatchesPage() {
   }, []);
 
   useEffect(() => {
-    if (!userId) return;
+    if (!seekerId) return;
     loadMatches();
     const channel = supabase
-      .channel(`matches-seeker-${userId}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'matches', filter: `seeker_id=eq.${userId}` }, () => {
+      .channel(`matches-seeker-${seekerId}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'matches', filter: `seeker_id=eq.${seekerId}` }, () => {
         loadMatches();
       })
       .subscribe();
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [userId, loadMatches]);
+  }, [seekerId, loadMatches]);
 
   if (loading) {
     return <div className="p-4">Loading...</div>;

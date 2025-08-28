@@ -35,10 +35,10 @@ export default function DashboardPage() {
 
       // Load profile to obtain user ID
       const profile = await apiClient.getProfile();
-      const userId = profile?.userId;
+      const seekerId = profile?.userId;
 
       const [matchesData, cooldownData] = await Promise.all([
-        userId ? apiClient.getMatches(userId) : Promise.resolve([]),
+        seekerId ? apiClient.getMatches(seekerId) : Promise.resolve([]),
         apiClient.getCooldownStatus()
       ]);
 
