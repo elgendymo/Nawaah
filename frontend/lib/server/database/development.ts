@@ -31,6 +31,7 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
         email TEXT UNIQUE NOT NULL,
         community_pool_id INTEGER,
         is_active BOOLEAN DEFAULT 1,
+        role TEXT DEFAULT 'SEEKER',
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );
@@ -283,17 +284,17 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
     }
   }
 
-  async createUser(email: string, communityPoolId: number | string): Promise<DatabaseResult<any>> {
+  async createUser(email: string, communityPoolId: number | string, role: string = 'SEEKER'): Promise<DatabaseResult<any>> {
     try {
       const stmt = this.sqliteDb.prepare(`
-        INSERT INTO users (email, community_pool_id, created_at, updated_at) 
-        VALUES (?, ?, datetime('now'), datetime('now'))
+        INSERT INTO users (email, community_pool_id, role, created_at, updated_at)
+        VALUES (?, ?, ?, datetime('now'), datetime('now'))
       `);
-      const insertResult = stmt.run(email, communityPoolId);
+      const insertResult = stmt.run(email, communityPoolId, role);
 
       if (insertResult.lastInsertRowid) {
         const user = this.sqliteDb.prepare(`
-          SELECT id, email, community_pool_id FROM users WHERE id = ?
+          SELECT id, email, community_pool_id, role FROM users WHERE id = ?
         `).get(insertResult.lastInsertRowid) as SQLiteUserResult;
 
         return this.formatSQLiteResult(user);
@@ -305,15 +306,15 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
     }
   }
 
-  async createUserWithId(id: string | number, email: string, communityPoolId: number | string): Promise<DatabaseResult<any>> {
+  async createUserWithId(id: string | number, email: string, communityPoolId: number | string, role: string = 'SEEKER'): Promise<DatabaseResult<any>> {
     // SQLite uses autoincrement, so fall back to createUser
-    return this.createUser(email, communityPoolId);
+    return this.createUser(email, communityPoolId, role);
   }
 
   async getUserByEmail(email: string): Promise<DatabaseResult<any>> {
     try {
       const result = this.sqliteDb.prepare(`
-        SELECT id, email, community_pool_id, created_at, updated_at
+        SELECT id, email, community_pool_id, role, created_at, updated_at
         FROM users
         WHERE email = ?
       `).get(email) as any;
@@ -322,6 +323,7 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
             id: result.id,
             email: result.email,
             communityPoolId: result.community_pool_id,
+            role: result.role,
             createdAt: result.created_at,
             updatedAt: result.updated_at,
           }
@@ -336,8 +338,8 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
   async getUserById(id: string | number): Promise<DatabaseResult<any>> {
     try {
       const result = this.sqliteDb.prepare(`
-        SELECT id, email 
-        FROM users 
+        SELECT id, email, community_pool_id, role
+        FROM users
         WHERE id = ?
       `).get(id) as Partial<SQLiteUserResult> | undefined;
       return this.formatSQLiteResult(result || null);
@@ -830,6 +832,17 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
     }
   }
 
+  async getAllCommunityPools(): Promise<DatabaseResult<any[]>> {
+    try {
+      const rows = this.sqliteDb.prepare(`SELECT id FROM community_pools`).all() as any[];
+      const mapped = rows.map(r => ({ id: r.id }));
+      return this.formatSQLiteArrayResult(mapped);
+    } catch (error) {
+      console.error('SQLite getAllCommunityPools error:', error);
+      return this.formatSQLiteArrayResult([], error as Error);
+    }
+  }
+
   async getActiveSeekers(): Promise<DatabaseResult<any[]>> {
     try {
       const stmt = this.sqliteDb.prepare(`
@@ -842,6 +855,37 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       return this.formatSQLiteArrayResult(results as any[]);
     } catch (error) {
       console.error('SQLite getActiveSeekers error:', error);
+      return this.formatSQLiteArrayResult([], error as Error);
+    }
+  }
+
+  async getMatchesForSeeker(userId: string): Promise<DatabaseResult<any[]>> {
+    try {
+      const stmt = this.sqliteDb.prepare(`
+        SELECT m.id, m.candidate_id, m.compatibility_score_pct, m.match_round, m.status, m.created_at,
+               p.first_name, p.last_name, p.age, p.city, p.gender
+        FROM matches m
+        JOIN profiles p ON p.user_id = m.candidate_id
+        WHERE m.seeker_id = ?
+        ORDER BY m.match_round DESC, m.compatibility_score_pct DESC
+      `);
+      const rows = stmt.all(userId) as any[];
+      const mapped = rows.map(r => ({
+        id: String(r.id),
+        candidateId: String(r.candidate_id),
+        compatibilityScorePct: r.compatibility_score_pct,
+        matchRound: r.match_round,
+        status: r.status,
+        createdAt: r.created_at,
+        firstName: r.first_name,
+        lastName: r.last_name,
+        age: r.age,
+        city: r.city,
+        gender: r.gender,
+      }));
+      return this.formatSQLiteArrayResult(mapped);
+    } catch (error) {
+      console.error('SQLite getMatchesForSeeker error:', error);
       return this.formatSQLiteArrayResult([], error as Error);
     }
   }

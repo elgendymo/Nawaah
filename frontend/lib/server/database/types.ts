@@ -15,6 +15,7 @@ export interface SQLiteUserResult {
   id: number;
   email: string;
   community_pool_id: number;
+  role?: string;
 }
 
 export interface DatabaseResult<T> {
@@ -55,6 +56,7 @@ export interface UserData {
   id: string | number;
   email: string;
   communityPoolId?: number | string;
+  role?: string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -124,6 +126,7 @@ export interface IDatabaseClient {
   insertMatchExplanation(explanation: any): Promise<DatabaseResult<any>>;
   updateMatchRound(seekerId: string, round: number): Promise<DatabaseResult<any>>;
   getActiveSeekers(): Promise<DatabaseResult<any[]>>;
+  getMatchesForSeeker(userId: string): Promise<DatabaseResult<any[]>>;
   getInactiveSeekers?(daysSinceLastMatch: number): Promise<DatabaseResult<any[]>>;
   getAllCommunityPools?(): Promise<DatabaseResult<any[]>>;
   getCurrentMatches?(seekerId: string, matchRound: number): Promise<DatabaseResult<any[]>>;

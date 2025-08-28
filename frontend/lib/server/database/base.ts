@@ -76,6 +76,7 @@ export abstract class BaseDatabaseClient implements IDatabaseClient {
   abstract insertMatchExplanation(explanation: any): Promise<DatabaseResult<any>>;
   abstract updateMatchRound(seekerId: string, round: number): Promise<DatabaseResult<any>>;
   abstract getActiveSeekers(): Promise<DatabaseResult<any[]>>;
+  abstract getMatchesForSeeker(userId: string): Promise<DatabaseResult<any[]>>;
   abstract healthCheck(): Promise<{ status: 'ok' | 'error', database: 'sqlite' | 'supabase', message?: string }>;
   abstract close(): Promise<void>;
 }

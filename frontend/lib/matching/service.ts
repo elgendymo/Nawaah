@@ -3,6 +3,7 @@ import {parsePartnerPreferences, passesConstraints} from './csp';
 import {scorePair, selectTopWithMMR} from './engine';
 import {UserProfile, PartnerPreferences, MatchCandidate, CSPFilters} from './types';
 import {randomUUID} from 'crypto';
+import { secureLog } from '@/lib/server/sanitizeLog';
 
 const DEFAULT_THRESHOLD = Number(process.env.MATCH_MIN_PCT ?? 70);
 const FALLBACK_THRESHOLD = Number(process.env.MATCH_FALLBACK_MIN_PCT ?? 50);
@@ -10,7 +11,8 @@ const EMERGENCY_THRESHOLD = Number(process.env.MATCH_EMERGENCY_MIN_PCT ?? 30);
 
 export class MatchingService {
     private db: ReturnType<typeof DatabaseFactory.createClient>;
-    public generateMatches: (seekerId: string, matchRound: number, triggeredBy?: string) => Promise<void>;
+    private lastCandidateCount = 0;
+    public generateMatches: (seekerId: string, matchRound: number, triggeredBy?: string) => Promise<{ attempted: number; persisted: number }>;
 
     constructor() {
         this.db = DatabaseFactory.createClient();
@@ -154,6 +156,13 @@ export class MatchingService {
 
         // Pull candidates
         const candidates = await this.getCandidates(filters);
+        this.lastCandidateCount = candidates.length;
+        secureLog.info('matching.candidates_fetched', {
+            seekerId,
+            round: currentRound,
+            poolId: poolRes.data,
+            candidates: candidates.length,
+        });
         if (candidates.length === 0) return [];
 
         // Score pipeline with thresholds
@@ -203,17 +212,20 @@ export class MatchingService {
     /**
      * Generate and persist matches for a single seeker.
      */
-    private async generateMatchesImpl(seekerId: string, matchRound: number, triggeredBy?: string): Promise<void> {
-        // Generate preview first
-        const matches = await this.generateMatchPreview(seekerId);
-        if (matches.length === 0) {
-            console.log(`[Matching] No suitable matches for seeker ${seekerId} (round ${matchRound}).`);
-            return;
-        }
-
-        // Get pool
+    private async generateMatchesImpl(seekerId: string, matchRound: number, triggeredBy?: string): Promise<{ attempted: number; persisted: number }> {
+        // Get pool for logging
         const poolRes = await this.db.getUserCommunityPool(seekerId);
         if (poolRes?.error || !poolRes?.data) throw new Error('Community pool not found');
+
+        secureLog.info('matching.start', { seekerId, round: matchRound, poolId: poolRes.data, triggeredBy });
+
+        // Generate preview first
+        const matches = await this.generateMatchPreview(seekerId);
+        const candidateCount = this.lastCandidateCount;
+        if (matches.length === 0) {
+            secureLog.info('matching.none', { seekerId, round: matchRound, poolId: poolRes.data, candidates: candidateCount });
+            return { attempted: 0, persisted: 0 };
+        }
 
         // Persist (tolerate duplicate constraint via DB errors)
         let persisted = 0;
@@ -234,10 +246,11 @@ export class MatchingService {
 
             if (insertRes?.error) {
                 // Skip duplicates or FK issues; log and continue
-                console.warn('[Matching] insertMatchRecord warning:', insertRes.error.message, {
+                secureLog.warn('matching.insert_match_warning', {
                     seekerId,
                     candidateId: match.user.id,
                     round: matchRound,
+                    error: insertRes.error.message,
                 });
                 continue;
             }
@@ -253,10 +266,11 @@ export class MatchingService {
             });
 
             if (expRes?.error) {
-                console.warn('[Matching] insertMatchExplanation warning:', expRes.error.message, {
+                secureLog.warn('matching.insert_explanation_warning', {
                     matchId,
                     seekerId,
                     candidateId: match.user.id,
+                    error: expRes.error.message,
                 });
             } else {
                 persisted += 1;
@@ -266,35 +280,56 @@ export class MatchingService {
         // Update the match round tracker (best-effort)
         const roundRes = await this.db.updateMatchRound(seekerId, matchRound);
         if (roundRes?.error) {
-            console.warn('[Matching] updateMatchRound warning:', roundRes.error.message, {
+            secureLog.warn('matching.update_round_warning', {
                 seekerId,
                 matchRound,
+                error: roundRes.error.message,
             });
         }
 
-        console.log(`✅ Persisted ${persisted}/${matches.length} matches for seeker ${seekerId} (round ${matchRound}).`);
+        secureLog.info('matching.end', {
+            seekerId,
+            round: matchRound,
+            poolId: poolRes.data,
+            candidates: candidateCount,
+            attempted: matches.length,
+            persisted,
+        });
+
+        return { attempted: matches.length, persisted };
     }
 
     /**
      * Generate matches for all eligible seekers (pool-agnostic list is returned by DB; we just iterate).
      */
-    async generateBatchMatches(communityPoolId: string, matchRound: number): Promise<void> {
+    async generateBatchMatches(communityPoolId: string, matchRound: number): Promise<{ attempted: number; persisted: number; seekers: number }> {
         const seekersRes = await this.db.getActiveSeekers();
         if (seekersRes?.error) throw new Error(`Error fetching seekers: ${seekersRes.error.message}`);
 
         const seekers = (seekersRes?.data ?? []) as Array<{ id: string; communityPoolId: string }>;
         const inPool = seekers.filter((s) => String(s.communityPoolId) === String(communityPoolId));
-        console.log(`[Matching] Eligible seekers in pool ${communityPoolId}: ${inPool.length}`);
+
+        secureLog.info('matching.batch_start', { poolId: communityPoolId, round: matchRound, seekers: inPool.length });
+
+        let attempted = 0;
+        let persisted = 0;
 
         for (const s of inPool) {
             try {
-                await this.generateMatches(s.id, matchRound, 'batch');
-            } catch (err) {
-                console.error(`[Matching] Error generating matches for seeker ${s.id}:`, err);
+                const res = await this.generateMatches(s.id, matchRound, 'batch');
+                attempted += res.attempted;
+                persisted += res.persisted;
+            } catch (err: any) {
+                secureLog.error('matching.batch_seeker_error', {
+                    seekerId: s.id,
+                    error: err.message,
+                });
                 // keep going
             }
         }
 
-        console.log(`🏁 Batch generation finished for pool ${communityPoolId}, round ${matchRound}.`);
+        secureLog.info('matching.batch_end', { poolId: communityPoolId, round: matchRound, seekers: inPool.length, attempted, persisted });
+
+        return { attempted, persisted, seekers: inPool.length };
     }
 }

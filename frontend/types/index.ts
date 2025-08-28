@@ -102,6 +102,20 @@ export interface Match {
   createdAt: string;
 }
 
+export interface SeekerMatch {
+  id: string;
+  candidateId: string;
+  compatibilityScorePct: number;
+  matchRound: number;
+  status: string;
+  createdAt: string;
+  firstName: string;
+  lastName: string;
+  age: number;
+  city: string;
+  gender: string;
+}
+
 export interface MatchCandidate {
   id: string;
   firstName: string;

@@ -2,7 +2,8 @@ import type { NextApiResponse } from 'next';
 import { z } from 'zod';
 import { db } from '@/lib/server/database';
 import { corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware, authMiddleware, AuthenticatedRequest } from '@/lib/server/middleware';
-import { matchingTriggers } from '@/lib/matching/triggers';
+import { MatchingService } from '@/lib/matching/service';
+import { secureLog } from '@/lib/server/sanitizeLog';
 
 const Phase2Schema = z.object({
   deenRank: z.number().int().min(1).max(5),
@@ -116,29 +117,22 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
     // Trigger automatic matching if profile is now complete
     if (profile?.isComplete) {
       try {
-        // Get user's profile to determine gender
-        const { data: fullProfile } = await db.getProfileByUserId(req.userId!);
-        
-        if (fullProfile?.gender) {
-          console.log('🎯 Phase2 Profile API - Triggering automatic matching', {
-            userId: req.userId,
-            gender: fullProfile.gender,
-            profileComplete: true
-          });
+        const { data: poolId } = await db.getUserCommunityPool(req.userId!);
+        const { data: maxRound } = await db.getMaxMatchRound(req.userId!);
+        const nextRound = (maxRound || 0) + 1;
 
-          // Trigger matching asynchronously (don't wait for completion)
-          matchingTriggers.onProfileCompleted(req.userId!, fullProfile.gender as 'MALE' | 'FEMALE')
-            .catch(error => {
-              console.error('❌ Phase2 Profile API - Matching trigger failed', {
-                userId: req.userId,
-                error: error.message
-              });
-            });
-        }
-      } catch (error) {
-        console.error('❌ Phase2 Profile API - Failed to trigger matching', {
-          userId: req.userId,
-          error: error instanceof Error ? error.message : 'Unknown error'
+        const svc = new MatchingService();
+        await svc.generateMatches(req.userId!, nextRound, 'profile_complete');
+
+        secureLog.info('profile.matching_triggered', {
+          seekerId: req.userId,
+          poolId,
+          round: nextRound,
+        });
+      } catch (error: any) {
+        secureLog.warn('profile.matching_failed', {
+          seekerId: req.userId,
+          error: error.message,
         });
         // Don't fail the profile completion if matching fails
       }

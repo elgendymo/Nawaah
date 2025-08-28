@@ -78,10 +78,10 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     private initializeSupabaseConnection(): SupabaseClient {
         const cfg = envConfig();
         const supabaseUrl = cfg.supabaseUrl || process.env.SUPABASE_URL;
-        const supabaseKey = cfg.serviceKey || process.env.SUPABASE_SERVICE_ROLE_KEY;
+        const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
         if (!supabaseUrl || !supabaseKey) {
-            throw new Error('Supabase credentials are required for production');
+            throw new Error('SUPABASE_SERVICE_ROLE_KEY is required for production');
         }
 
         // Temporary debug log
@@ -197,15 +197,16 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
     /** ---------- Users ---------- **/
 
-    async createUser(email: string, communityPoolId: number | string): Promise<DatabaseResult<UserData>> {
+    async createUser(email: string, communityPoolId: number | string, role: string = 'SEEKER'): Promise<DatabaseResult<UserData>> {
         try {
             const now = new Date().toISOString();
             const { data, error } = await this.supabaseClient
                 .from('users')
-                .insert({ email, community_pool_id: communityPoolId, created_at: now, updated_at: now })
+                .insert({ email, community_pool_id: communityPoolId, role, created_at: now, updated_at: now })
                 .select(`
           id, email,
           communityPoolId:community_pool_id,
+          role,
           createdAt:created_at,
           updatedAt:updated_at
         `)
@@ -222,16 +223,18 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     async createUserWithId(
         id: string | number,
         email: string,
-        communityPoolId: number | string
+        communityPoolId: number | string,
+        role: string = 'SEEKER'
     ): Promise<DatabaseResult<UserData>> {
         try {
             const now = new Date().toISOString();
             const { data, error } = await this.supabaseClient
                 .from('users')
-                .insert({ id, email, community_pool_id: communityPoolId, created_at: now, updated_at: now })
+                .insert({ id, email, community_pool_id: communityPoolId, role, created_at: now, updated_at: now })
                 .select(`
           id, email,
           communityPoolId:community_pool_id,
+          role,
           createdAt:created_at,
           updatedAt:updated_at
         `)
@@ -297,12 +300,20 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         try {
             const { data, error } = await this.supabaseClient
                 .from('users')
-                .select('id, email')
+                .select('id, email, role, community_pool_id')
                 .eq('email', email)
                 .maybeSingle();
 
             if (error) return asErr(error.message);
-            return asOk((data as UserData) ?? null);
+            if (data) {
+                return asOk({
+                    id: data.id,
+                    email: data.email,
+                    role: data.role,
+                    communityPoolId: data.community_pool_id,
+                } as UserData);
+            }
+            return asOk(null);
         } catch (e: any) {
             return asErr(e.message ?? 'getUserByEmail failed');
         }
@@ -312,12 +323,20 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         try {
             const { data, error } = await this.supabaseClient
                 .from('users')
-                .select('id, email')
+                .select('id, email, role, community_pool_id')
                 .eq('id', id)
                 .maybeSingle();
 
             if (error) return asErr(error.message);
-            return asOk((data as UserData) ?? null);
+            if (data) {
+                return asOk({
+                    id: data.id,
+                    email: data.email,
+                    role: data.role,
+                    communityPoolId: data.community_pool_id,
+                } as UserData);
+            }
+            return asOk(null);
         } catch (e: any) {
             return asErr(e.message ?? 'getUserById failed');
         }
@@ -911,6 +930,19 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         }
     }
 
+    async getAllCommunityPools(): Promise<DatabaseResult<any[]>> {
+        try {
+            const { data, error } = await this.supabaseClient
+                .from('community_pools')
+                .select('id');
+
+            if (error) return asErr(error.message);
+            return asOk(data ?? []);
+        } catch (e: any) {
+            return asErr(e.message ?? 'getAllCommunityPools failed');
+        }
+    }
+
     async getActiveSeekers(): Promise<DatabaseResult<any[]>> {
         try {
             const { data, error } = await this.supabaseClient
@@ -927,6 +959,51 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
             return asOk(data ?? []);
         } catch (e: any) {
             return asErr(e.message ?? 'getActiveSeekers failed');
+        }
+    }
+
+    async getMatchesForSeeker(userId: string): Promise<DatabaseResult<any[]>> {
+        try {
+            const { data, error } = await this.supabaseClient
+                .from('matches')
+                .select(`
+          id,
+          candidateId:candidate_id,
+          compatibilityScorePct:compatibility_score_pct,
+          matchRound:match_round,
+          status,
+          createdAt:created_at,
+          profiles:profiles!matches_candidate_id_fkey (
+            firstName:first_name,
+            lastName:last_name,
+            age,
+            city,
+            gender
+          )
+        `)
+                .eq('seeker_id', userId)
+                .order('match_round', { ascending: false })
+                .order('compatibility_score_pct', { ascending: false });
+
+            if (error) return asErr(error.message);
+
+            const matches = (data ?? []).map((row: any) => ({
+                id: row.id,
+                candidateId: row.candidateId,
+                compatibilityScorePct: row.compatibilityScorePct,
+                matchRound: row.matchRound,
+                status: row.status,
+                createdAt: row.createdAt,
+                firstName: row.profiles?.firstName,
+                lastName: row.profiles?.lastName,
+                age: row.profiles?.age,
+                city: row.profiles?.city,
+                gender: row.profiles?.gender,
+            }));
+
+            return asOk(matches);
+        } catch (e: any) {
+            return asErr(e.message ?? 'getMatchesForSeeker failed');
         }
     }
 
