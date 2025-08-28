@@ -103,7 +103,7 @@ export interface IDatabaseClient {
   getProfileForMatching(userId: string): Promise<DatabaseResult<any>>;
   getCandidatePreferences(userIds: string[]): Promise<DatabaseResult<any[]>>;
   getCandidatePreferencesSingle(userId: string): Promise<DatabaseResult<any>>;
-  insertMatchHistory(match: { id: string; seekerId: string; candidateId: string; score: number; reasons: string; timestamp: string }): Promise<DatabaseResult<any>>;
+  insertMatchHistory(match: { id: string; seekerId: string; candidateId: string; matchRound: number; score: number; reasons: string; timestamp: string }): Promise<DatabaseResult<any>>;
   getMaxMatchRound(seekerId: string): Promise<DatabaseResult<number>>;
   getUserCommunityPool(userId: string): Promise<DatabaseResult<string>>;
   insertMatchRecord(match: any): Promise<DatabaseResult<any>>;
