@@ -167,28 +167,34 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
 
   async getAccessCode(code: string): Promise<DatabaseResult<any>> {
     try {
+      const normalized = code.trim();
       const result = this.sqliteDb.prepare(`
         SELECT ac.*, cp.name as community_pool_name, cp.location, cp.description
         FROM access_codes ac
         LEFT JOIN community_pools cp ON ac.community_pool_id = cp.id
-        WHERE ac.code = ? AND ac.is_used = 0
-      `).get(code) as SQLiteAccessCodeResult | undefined;
+        WHERE ac.code = ?
+      `).get(normalized) as SQLiteAccessCodeResult | undefined;
 
-      if (result) {
-        const formattedResult = {
-          id: result.id,
-          code: result.code,
-          isUsed: Boolean(result.is_used),
-          communityPools: {
-            id: result.community_pool_id,
-            name: result.community_pool_name,
-            location: result.location,
-            description: result.description
-          }
-        };
-        return this.formatSQLiteResult(formattedResult);
+      if (!result) {
+        return this.formatSQLiteResult(null, new Error('invalid_code'));
       }
-      return this.formatSQLiteResult(null);
+
+      if (result.is_used) {
+        return this.formatSQLiteResult(null, new Error('code_already_used_complete'));
+      }
+
+      const formattedResult = {
+        id: result.id,
+        code: result.code,
+        isUsed: Boolean(result.is_used),
+        communityPools: {
+          id: result.community_pool_id,
+          name: result.community_pool_name,
+          location: result.location,
+          description: result.description
+        }
+      };
+      return this.formatSQLiteResult(formattedResult);
     } catch (error) {
       console.error('SQLite getAccessCode error:', error);
       return this.formatSQLiteResult(null, error as Error);
@@ -197,28 +203,32 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
 
   async claimAccessCode(code: string): Promise<DatabaseResult<any>> {
     try {
-      // Use a transaction for atomic operation
+      const normalized = code.trim();
       const transaction = this.sqliteDb.transaction(() => {
-        // First, try to claim the code atomically
         const claimStmt = this.sqliteDb.prepare(`
-          UPDATE access_codes 
-          SET is_used = 1, used_at = datetime('now') 
+          UPDATE access_codes
+          SET is_used = 1, used_at = datetime('now')
           WHERE code = ? AND is_used = 0
         `);
-        const claimResult = claimStmt.run(code);
+        const claimResult = claimStmt.run(normalized);
 
         if (claimResult.changes === 0) {
-          throw new Error('Access code not found or already used');
+          const existing = this.sqliteDb
+            .prepare(`SELECT is_used FROM access_codes WHERE code = ?`)
+            .get(normalized) as { is_used: number } | undefined;
+          if (!existing) {
+            throw new Error('invalid_code');
+          }
+          throw new Error('code_already_used_complete');
         }
 
-        // Get the claimed code with community pool info
         const getStmt = this.sqliteDb.prepare(`
           SELECT ac.*, cp.name as community_pool_name, cp.location, cp.description
           FROM access_codes ac
           LEFT JOIN community_pools cp ON ac.community_pool_id = cp.id
           WHERE ac.code = ?
         `);
-        const result = getStmt.get(code) as SQLiteAccessCodeResult;
+        const result = getStmt.get(normalized) as SQLiteAccessCodeResult;
 
         return {
           id: result.id,
@@ -241,18 +251,26 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
     }
   }
 
-  async markAccessCodeAsUsed(codeId: number): Promise<DatabaseResult<any>> {
+  async markAccessCodeAsUsed(code: string): Promise<DatabaseResult<any>> {
     try {
+      const normalized = code.trim();
       const stmt = this.sqliteDb.prepare(`
-        UPDATE access_codes 
-        SET is_used = 1, used_at = datetime('now') 
-        WHERE id = ? AND is_used = 0
+        UPDATE access_codes
+        SET is_used = 1, used_at = datetime('now')
+        WHERE code = ? AND is_used = 0
       `);
-      const result = stmt.run(codeId);
-      return this.formatSQLiteResult({
-        success: result.changes > 0,
-        changes: result.changes
-      });
+      const result = stmt.run(normalized);
+      if (result.changes > 0) {
+        return this.formatSQLiteResult({ success: true, changes: result.changes });
+      }
+
+      const existing = this.sqliteDb
+        .prepare(`SELECT is_used FROM access_codes WHERE code = ?`)
+        .get(normalized) as { is_used: number } | undefined;
+      if (!existing) {
+        return this.formatSQLiteResult(null, new Error('invalid_code'));
+      }
+      return this.formatSQLiteResult(null, new Error('code_already_used_complete'));
     } catch (error) {
       console.error('SQLite markAccessCodeAsUsed error:', error);
       return this.formatSQLiteResult(null, error as Error);
@@ -346,12 +364,24 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
 
   async getUsersByAccessCode(accessCode: string): Promise<DatabaseResult<any[]>> {
     try {
+      const normalized = accessCode.trim();
+      const accessRow = this.sqliteDb.prepare(`
+        SELECT community_pool_id, is_used FROM access_codes WHERE code = ?
+      `).get(normalized) as { community_pool_id: number; is_used: number } | undefined;
+
+      if (!accessRow) {
+        return this.formatSQLiteArrayResult(null, new Error('invalid_code'));
+      }
+      if (accessRow.is_used) {
+        return this.formatSQLiteArrayResult(null, new Error('code_already_used_complete'));
+      }
+
       const rows = this.sqliteDb.prepare(`
-        SELECT u.id, u.email, u.community_pool_id, u.created_at, u.updated_at
-        FROM users u
-        JOIN access_codes ac ON u.community_pool_id = ac.community_pool_id
-        WHERE ac.code = ? AND ac.is_used = 1
-      `).all(accessCode) as any[];
+        SELECT id, email, community_pool_id, created_at, updated_at
+        FROM users
+        WHERE community_pool_id = ?
+      `).all(accessRow.community_pool_id) as any[];
+
       const mapped = rows.map(r => ({
         id: r.id,
         email: r.email,
