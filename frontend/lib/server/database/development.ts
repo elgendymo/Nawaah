@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import { join } from 'path';
 import { existsSync, mkdirSync } from 'fs';
 import { BaseDatabaseClient } from './base';
-import { DatabaseResult, SQLiteAccessCodeResult, SQLiteUserResult, AccessCodeData, ProfileData, UserData, AccessCodeRow } from './types';
+import { DatabaseResult, ProfileData, UserData, AccessCodeRow } from './types';
 
 export class DevelopmentDatabaseClient extends BaseDatabaseClient {
   private sqliteDb: Database.Database;
@@ -38,9 +38,13 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
 
       CREATE TABLE IF NOT EXISTS access_codes (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        code TEXT UNIQUE NOT NULL,
-        is_used BOOLEAN DEFAULT FALSE,
-        used_at DATETIME,
+        code TEXT UNIQUE NOT NULL CHECK (code = lower(code)),
+        bind_user_id TEXT,
+        use_count INTEGER DEFAULT 0,
+        reusable BOOLEAN DEFAULT 0,
+        revoked BOOLEAN DEFAULT 0,
+        expires_at DATETIME,
+        last_used_at DATETIME,
         community_pool_id INTEGER,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );
@@ -170,7 +174,7 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
     try {
       const normalized = code.trim().toLowerCase();
       const result = this.sqliteDb.prepare(
-        `SELECT id, code, is_used as isUsed, created_at as createdAt, used_at as usedAt, community_pool_id as communityPoolId FROM access_codes WHERE code = ?`
+        `SELECT id, code, bind_user_id as bindUserId, use_count as useCount, reusable, revoked, expires_at as expiresAt, last_used_at as lastUsedAt, community_pool_id as communityPoolId FROM access_codes WHERE code = ?`
       ).get(normalized) as any;
 
       if (!result) {
@@ -180,10 +184,14 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       const row: AccessCodeRow = {
         id: String(result.id),
         code: result.code,
-        isUsed: Boolean(result.isUsed),
-        createdAt: result.createdAt,
-        usedAt: result.usedAt,
+        useCount: result.useCount,
+        reusable: Boolean(result.reusable),
+        bindUserId: result.bindUserId || null,
+        revoked: Boolean(result.revoked),
+        expiresAt: result.expiresAt || null,
+        lastUsedAt: result.lastUsedAt || null,
         communityPoolId: result.communityPoolId ? String(result.communityPoolId) : null,
+        isUsed: result.useCount > 0,
       };
       return this.formatSQLiteResult<AccessCodeRow>(row);
     } catch (error) {
@@ -192,56 +200,49 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
     }
   }
 
-  async claimAccessCode(code: string): Promise<DatabaseResult<AccessCodeData>> {
+  async claimAccessCode(code: string, userId: string): Promise<DatabaseResult<AccessCodeRow>> {
     try {
       const normalized = code.trim().toLowerCase();
       const transaction = this.sqliteDb.transaction(() => {
-        const claimStmt = this.sqliteDb.prepare(`
-          UPDATE access_codes
-          SET is_used = 1, used_at = datetime('now')
-          WHERE code = ? AND is_used = 0
-        `);
-        const claimResult = claimStmt.run(normalized);
-
-        if (claimResult.changes === 0) {
-          const existing = this.sqliteDb
-            .prepare(`SELECT is_used FROM access_codes WHERE code = ?`)
-            .get(normalized) as { is_used: number } | undefined;
-          if (!existing) {
-            throw new Error('invalid_code');
-          }
-          throw new Error('code_already_used_complete');
+        const existing = this.sqliteDb.prepare(`SELECT * FROM access_codes WHERE code = ?`).get(normalized) as any;
+        if (!existing || existing.revoked || (existing.expires_at && existing.expires_at < new Date().toISOString())) {
+          throw new Error('invalid_code');
+        }
+        if (existing.bind_user_id && existing.bind_user_id !== userId) {
+          throw new Error('code_already_used');
+        }
+        if (!existing.reusable && existing.use_count > 0) {
+          throw new Error('code_already_used');
         }
 
-        const getStmt = this.sqliteDb.prepare(`
-          SELECT ac.*, cp.name as community_pool_name, cp.location, cp.description
-          FROM access_codes ac
-          LEFT JOIN community_pools cp ON ac.community_pool_id = cp.id
-          WHERE ac.code = ?
-        `);
-        const result = getStmt.get(normalized) as SQLiteAccessCodeResult;
+        const updated = this.sqliteDb.prepare(`
+          UPDATE access_codes
+          SET bind_user_id = COALESCE(bind_user_id, ?),
+              use_count = use_count + 1,
+              last_used_at = datetime('now')
+          WHERE code = ?
+          RETURNING id, code, bind_user_id as bindUserId, use_count as useCount, reusable, revoked, expires_at as expiresAt, last_used_at as lastUsedAt, community_pool_id as communityPoolId
+        `).get(userId, normalized) as any;
 
         return {
-          id: String(result.id),
-          code: result.code,
-          isUsed: Boolean(result.is_used),
-          createdAt: result.created_at,
-          usedAt: result.used_at,
-          communityPoolId: result.community_pool_id ? String(result.community_pool_id) : null,
-          communityPools: {
-            id: result.community_pool_id,
-            name: result.community_pool_name,
-            location: result.location,
-            description: result.description
-          }
-        };
+          id: String(updated.id),
+          code: updated.code,
+          useCount: updated.useCount,
+          reusable: Boolean(updated.reusable),
+          bindUserId: updated.bindUserId || null,
+          revoked: Boolean(updated.revoked),
+          expiresAt: updated.expiresAt || null,
+          lastUsedAt: updated.lastUsedAt || null,
+          communityPoolId: updated.communityPoolId ? String(updated.communityPoolId) : null,
+          isUsed: updated.useCount > 0,
+        } as AccessCodeRow;
       });
 
       const result = transaction();
-      return this.formatSQLiteResult<AccessCodeData>(result);
+      return this.formatSQLiteResult<AccessCodeRow>(result);
     } catch (error) {
       console.error('SQLite claimAccessCode error:', error);
-      return this.formatSQLiteResult<AccessCodeData>(null, error as Error);
+      return this.formatSQLiteResult<AccessCodeRow>(null, error as Error);
     }
   }
 
@@ -282,7 +283,7 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       if (insertResult.lastInsertRowid) {
         const user = this.sqliteDb.prepare(`
           SELECT id, email, community_pool_id, role FROM users WHERE id = ?
-        `).get(insertResult.lastInsertRowid) as SQLiteUserResult;
+        `).get(insertResult.lastInsertRowid) as any;
 
         return this.formatSQLiteResult(user);
       }
@@ -328,7 +329,7 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
         SELECT id, email, community_pool_id, role, is_active
         FROM users
         WHERE id = ?
-      `).get(id) as Partial<SQLiteUserResult> | undefined;
+      `).get(id) as any;
       const mapped = result
         ? {
             id: result.id,
@@ -370,15 +371,15 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
     try {
       const normalized = accessCode.trim().toLowerCase();
       const accessRow = this.sqliteDb.prepare(`
-        SELECT id, code, is_used, created_at, used_at, community_pool_id
+        SELECT use_count, revoked, expires_at, community_pool_id
         FROM access_codes WHERE code = ?
-      `).get(normalized) as SQLiteAccessCodeResult | undefined;
+      `).get(normalized) as any;
 
-      if (!accessRow) {
+      if (!accessRow || accessRow.revoked || (accessRow.expires_at && accessRow.expires_at < new Date().toISOString())) {
         return this.formatSQLiteArrayResult(null, new Error('invalid_code'));
       }
-      if (accessRow.is_used) {
-        return this.formatSQLiteArrayResult(null, new Error('code_already_used_complete'));
+      if (accessRow.use_count > 0) {
+        return this.formatSQLiteArrayResult(null, new Error('code_already_used'));
       }
 
       const rows = this.sqliteDb.prepare(`

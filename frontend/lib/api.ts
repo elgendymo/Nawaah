@@ -248,7 +248,12 @@ export class ApiClient {
   // ===== Auth =====
 
   async verifyAccess(code: string): Promise<AccessVerifyResponse> {
-    const response = await this.client.post<AccessVerifyResponse>('/api/access/verify', { code });
+    const normalized = code.trim().toLowerCase();
+    const response = await this.client.post<AccessVerifyResponse>('/api/access/verify', { code: normalized });
+    if (process.env.NODE_ENV === 'development') {
+      // eslint-disable-next-line no-console
+      console.debug('verifyAccess', { code: normalized, requestId: response.data.requestId });
+    }
     return response.data;
   }
 

@@ -81,10 +81,11 @@ async function main() {
       VALUES (?, ?, FALSE)
     `);
 
-    const codes = ['TEST001', 'TEST002', 'TEST003', 'DEMO123', 'MATCH001'];
+    const codes = ['test001', 'test002', 'test003', 'demo123', 'match001'];
     for (const code of codes) {
-      insertCode.run(code, poolId);
-      console.log(`✅ Created/updated access code: ${code}`);
+      const normalized = code.trim().toLowerCase();
+      insertCode.run(normalized, poolId);
+      console.log(`✅ Created/updated access code: ${normalized}`);
     }
 
     // Verify data

@@ -53,10 +53,11 @@ try {
   `);
 
   // Insert test access codes
-  const testCodes = ['DEV123', 'TEST456', 'LOCAL789', 'WELCOME001', 'WELCOME002', 'DEMO999'];
+  const testCodes = ['dev123', 'test456', 'local789', 'welcome001', 'welcome002', 'demo999'];
   testCodes.forEach(code => {
-    insertCode.run(code);
-    console.log(`✅ Added access code: ${code}`);
+    const normalized = code.trim().toLowerCase();
+    insertCode.run(normalized);
+    console.log(`✅ Added access code: ${normalized}`);
   });
 
   // Verify the data

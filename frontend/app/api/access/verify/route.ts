@@ -17,10 +17,10 @@ export async function POST(req: NextRequest) {
 
     secureLog.info('access.verify.start', { requestId, code: normalized });
 
-    const { data: row } = await db.getAccessCode(normalized);
-    if (!row) {
+    const { data: row, error: codeErr } = await db.getAccessCode(normalized);
+    if (codeErr || !row) {
       secureLog.warn('access.verify.invalid', { requestId, code: normalized });
-      return NextResponse.json({ code: 'invalid_code' }, { status: 400 });
+      return NextResponse.json({ code: 'invalid_code', requestId }, { status: 400 });
     }
 
     // Check for existing session via Supabase cookie
@@ -38,65 +38,58 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    if (row.isUsed) {
-      if (sessionUser) {
-        branch = 'resume_with_session';
-        await db.upsertUserOnAuth(sessionUser.id, sessionUser.email || '', row.communityPoolId || undefined);
-        await db.ensureProfileExists(sessionUser.id);
-        secureLog.info('access.verify.success', { requestId, code: normalized, branch, success: true });
-        return NextResponse.json({ ok: true, resume: true, communityPoolId: row.communityPoolId });
+    if (sessionUser) {
+      const { error: claimErr } = await db.claimAccessCode(normalized, sessionUser.id);
+      if (claimErr) {
+        if (claimErr.message === 'invalid_code') {
+          secureLog.warn('access.verify.invalid', { requestId, code: normalized });
+          return NextResponse.json({ code: 'invalid_code', requestId }, { status: 400 });
+        }
+        if (claimErr.message === 'code_already_used') {
+          secureLog.warn('access.verify.used_other', { requestId, code: normalized });
+          return NextResponse.json({ code: 'code_already_used', requestId }, { status: 400 });
+        }
+        secureLog.error('access.verify.claim_failed', { requestId, err: claimErr.message });
+        return NextResponse.json({ code: 'server_error', requestId }, { status: 500 });
       }
-
-      // No session, need email
-      if (!email) {
-        branch = 'resume_email';
-        secureLog.info('access.verify.need_email', { requestId, code: normalized, branch });
-        return NextResponse.json({ ok: false, next: 'enter_email' });
-      }
-
-      const cfg = envConfig();
-      if (!cfg.supabaseUrl || !cfg.serviceKey) {
-        secureLog.error('access.verify.config_missing', { requestId, branch });
-        return NextResponse.json({ ok: false }, { status: 500 });
-      }
-      const supabaseAdmin = createClient(cfg.supabaseUrl, cfg.serviceKey);
-      const redirectTo = `${req.nextUrl.origin}/api/auth/callback?pool=${row.communityPoolId}`;
-      const { error } = await supabaseAdmin.auth.signInWithOtp({
-        email,
-        options: { emailRedirectTo: redirectTo },
-      });
-      if (error) {
-        secureLog.error('access.verify.magiclink_failed', { requestId, code: normalized, branch, err: error.message });
-        return NextResponse.json({ ok: false }, { status: 500 });
-      }
-      secureLog.info('access.verify.magiclink_sent', { requestId, code: normalized, branch, success: true });
-      return NextResponse.json({ ok: true, next: 'check_email' });
+      branch = 'resume_with_session';
+      await db.upsertUserOnAuth(sessionUser.id, sessionUser.email || '', row.communityPoolId || undefined);
+      await db.ensureProfileExists(sessionUser.id);
+      secureLog.info('access.verify.success', { requestId, code: normalized, branch, success: true });
+      return NextResponse.json({ ok: true, resume: row.useCount > 0, communityPoolId: row.communityPoolId, requestId });
     }
-
-    // First-time join, require email
+    // No session, need email
     if (!email) {
-      branch = 'first_time';
+      branch = row.useCount > 0 ? 'resume_email' : 'first_time';
       secureLog.info('access.verify.need_email', { requestId, code: normalized, branch });
-      return NextResponse.json({ ok: false, next: 'enter_email' });
+      return NextResponse.json({ ok: false, next: 'enter_email', requestId });
     }
 
     const cfg = envConfig();
     if (!cfg.supabaseUrl || !cfg.serviceKey) {
       secureLog.error('access.verify.config_missing', { requestId, branch });
-      return NextResponse.json({ ok: false }, { status: 500 });
+      return NextResponse.json({ code: 'server_error', requestId }, { status: 500 });
     }
+    secureLog.info('access.verify.supabase_admin_init', { requestId, hasServiceKey: !!cfg.serviceKey });
     const supabaseAdmin = createClient(cfg.supabaseUrl, cfg.serviceKey);
-    const redirectTo = `${req.nextUrl.origin}/api/auth/callback?codeId=${row.id}&pool=${row.communityPoolId}`;
+    const redirectTo = `${req.nextUrl.origin}/api/auth/callback?code=${normalized}&pool=${row.communityPoolId}`;
     const { error } = await supabaseAdmin.auth.signInWithOtp({
       email,
       options: { emailRedirectTo: redirectTo },
     });
     if (error) {
+      const msg = error.message.toLowerCase();
       secureLog.error('access.verify.magiclink_failed', { requestId, code: normalized, branch, err: error.message });
-      return NextResponse.json({ ok: false }, { status: 500 });
+      if (msg.includes('suspend')) {
+        return NextResponse.json({ code: 'account_suspended', requestId }, { status: 400 });
+      }
+      if (msg.includes('rate limit')) {
+        return NextResponse.json({ code: 'rate_limited', requestId }, { status: 429 });
+      }
+      return NextResponse.json({ code: 'server_error', requestId }, { status: 500 });
     }
     secureLog.info('access.verify.magiclink_sent', { requestId, code: normalized, branch, success: true });
-    return NextResponse.json({ ok: true, next: 'check_email' });
+    return NextResponse.json({ ok: true, next: 'check_email', requestId });
   } catch (err: any) {
     secureLog.error('access.verify.error', { requestId, branch, err: err.message });
     return NextResponse.json({ ok: false }, { status: 500 });

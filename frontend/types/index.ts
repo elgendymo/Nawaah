@@ -218,6 +218,7 @@ export interface VerifyAccessCodeResponse {
 
 export interface AccessVerifyResponse {
   ok: boolean;
-  next?: 'collect_contact';
+  next?: 'enter_email' | 'check_email';
   code?: string;
+  requestId?: string;
 }
