@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS match_history (
   compatibility_score REAL, -- Raw compatibility score
   match_round INTEGER, -- Round when this match was attempted
   reasons TEXT, -- JSON array of compatibility reasons
-  timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_match_history_seeker FOREIGN KEY (seeker_id) REFERENCES users (id) ON DELETE CASCADE,
   CONSTRAINT fk_match_history_candidate FOREIGN KEY (candidate_id) REFERENCES users (id) ON DELETE CASCADE
 );
@@ -94,7 +94,7 @@ CREATE INDEX IF NOT EXISTS idx_matches_round ON matches (match_round);
 CREATE INDEX IF NOT EXISTS idx_match_history_seeker_id ON match_history (seeker_id);
 CREATE INDEX IF NOT EXISTS idx_match_history_candidate_id ON match_history (candidate_id);
 CREATE INDEX IF NOT EXISTS idx_match_history_round ON match_history (match_round);
-CREATE INDEX IF NOT EXISTS idx_match_history_timestamp ON match_history (timestamp);
+CREATE INDEX IF NOT EXISTS idx_match_history_created_at ON match_history (created_at);
 
 CREATE INDEX IF NOT EXISTS idx_match_decisions_match_id ON match_decisions (match_id);
 CREATE INDEX IF NOT EXISTS idx_match_decisions_user_id ON match_decisions (user_id);

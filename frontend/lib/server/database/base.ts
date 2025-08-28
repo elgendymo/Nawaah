@@ -69,7 +69,7 @@ export abstract class BaseDatabaseClient implements IDatabaseClient {
   abstract getProfileForMatching(userId: string): Promise<DatabaseResult<any>>;
   abstract getCandidatePreferences(userIds: string[]): Promise<DatabaseResult<any[]>>;
   abstract getCandidatePreferencesSingle(userId: string): Promise<DatabaseResult<any>>;
-  abstract insertMatchHistory(match: { id: string; seekerId: string; candidateId: string; score: number; reasons: string; timestamp: string }): Promise<DatabaseResult<any>>;
+  abstract insertMatchHistory(match: { id: string; seekerId: string; candidateId: string; matchRound: number; score: number; reasons: string; timestamp: string }): Promise<DatabaseResult<any>>;
   abstract getMaxMatchRound(seekerId: string): Promise<DatabaseResult<number>>;
   abstract getUserCommunityPool(userId: string): Promise<DatabaseResult<string>>;
   abstract insertMatchRecord(match: any): Promise<DatabaseResult<any>>;

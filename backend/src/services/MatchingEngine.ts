@@ -1,4 +1,5 @@
-import { PrismaClient, Prisma } from '@prisma/client';
+import { PrismaClient } from '@prisma/client';
+import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 import { logger } from '../utils/logger';
 
 // Define the enums as const objects instead of types so they can be used as values
@@ -192,7 +193,7 @@ export class MatchingEngine {
           }
         });
       } catch (error: unknown) {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        if (error instanceof PrismaClientKnownRequestError && error.code === 'P2002') {
           logger.info('Duplicate match detected, skipping');
         } else {
           logger.error('Failed to create match', error);

@@ -686,17 +686,18 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
     }
   }
 
-  async insertMatchHistory(match: { id: string; seekerId: string; candidateId: string; score: number; reasons: string; timestamp: string }): Promise<DatabaseResult<any>> {
+  async insertMatchHistory(match: { id: string; seekerId: string; candidateId: string; matchRound: number; score: number; reasons: string; timestamp: string }): Promise<DatabaseResult<any>> {
     try {
       const stmt = this.sqliteDb.prepare(`
-        INSERT INTO match_history (id, seeker_id, candidate_id, compatibility_score, reasons, created_at)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO match_history (id, seeker_id, candidate_id, match_round, compatibility_score, reasons, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
       `);
       
       const result = stmt.run(
         match.id,
         match.seekerId,
         match.candidateId,
+        match.matchRound,
         match.score,
         match.reasons,
         match.timestamp

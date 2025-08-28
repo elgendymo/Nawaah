@@ -843,6 +843,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         id: string;
         seekerId: string;
         candidateId: string;
+        matchRound: number;
         score: number;
         reasons: string;
         timestamp: string;
@@ -854,6 +855,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                     id: match.id,
                     seeker_id: match.seekerId,
                     candidate_id: match.candidateId,
+                    match_round: match.matchRound,
                     compatibility_score: match.score,
                     reasons: match.reasons,
                     created_at: match.timestamp,
