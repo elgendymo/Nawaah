@@ -154,11 +154,11 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
           INSERT OR IGNORE INTO access_codes (code, community_pool_id) 
           VALUES (?, ?)
         `);
-        insertCode.run('DEV123', 1);
-        insertCode.run('TEST456', 1);
-        insertCode.run('LOCAL789', 1);
-        insertCode.run('WELCOME001', 1);
-        insertCode.run('WELCOME002', 1);
+        insertCode.run('dev123', 1);
+        insertCode.run('test456', 1);
+        insertCode.run('local789', 1);
+        insertCode.run('welcome001', 1);
+        insertCode.run('welcome002', 1);
       }
     } catch (error) {
       console.warn('Error initializing default data:', error);
@@ -167,7 +167,7 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
 
   async getAccessCode(code: string): Promise<DatabaseResult<AccessCodeData | null>> {
     try {
-      const normalized = code.trim();
+      const normalized = code.trim().toLowerCase();
       const result = this.sqliteDb.prepare(`
         SELECT ac.*, cp.name as community_pool_name, cp.location, cp.description
         FROM access_codes ac
@@ -206,7 +206,7 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
 
   async claimAccessCode(code: string): Promise<DatabaseResult<AccessCodeData>> {
     try {
-      const normalized = code.trim();
+      const normalized = code.trim().toLowerCase();
       const transaction = this.sqliteDb.transaction(() => {
         const claimStmt = this.sqliteDb.prepare(`
           UPDATE access_codes
@@ -259,7 +259,7 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
 
   async markAccessCodeAsUsed(code: string): Promise<DatabaseResult<any>> {
     try {
-      const normalized = code.trim();
+      const normalized = code.trim().toLowerCase();
       const stmt = this.sqliteDb.prepare(`
         UPDATE access_codes
         SET is_used = 1, used_at = datetime('now')
@@ -370,7 +370,7 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
 
   async getUsersByAccessCode(accessCode: string): Promise<DatabaseResult<any[]>> {
     try {
-      const normalized = accessCode.trim();
+      const normalized = accessCode.trim().toLowerCase();
       const accessRow = this.sqliteDb.prepare(`
         SELECT id, code, is_used, created_at, used_at, community_pool_id
         FROM access_codes WHERE code = ?
