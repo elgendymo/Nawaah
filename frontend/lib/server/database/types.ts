@@ -64,36 +64,24 @@ export interface UserData {
 }
 
 // Access code data types
-export interface AccessCodeData {
-  id: string;
-  code: string;
-  isUsed: boolean;
-  createdAt: string;
-  usedAt: string | null;
-  communityPoolId: string | null;
-  communityPools?: {
-    id: number;
-    name: string;
-    location?: string;
-    description?: string;
-  };
-}
-
-// Access code row from DB with camelCase fields
 export interface AccessCodeRow {
   id: string;
   code: string;
-  isUsed: boolean;
-  createdAt: string;
-  usedAt: string | null;
+  useCount: number;
+  reusable: boolean;
+  bindUserId: string | null;
+  revoked: boolean;
+  expiresAt: string | null;
+  lastUsedAt: string | null;
   communityPoolId: string | null;
+  isUsed: boolean;
 }
 
 // Database interface
 export interface IDatabaseClient {
   // Access code operations
   getAccessCode(code: string): Promise<DatabaseResult<AccessCodeRow | null>>;
-  claimAccessCode(code: string): Promise<DatabaseResult<AccessCodeData>>;
+  claimAccessCode(code: string, userId: string): Promise<DatabaseResult<AccessCodeRow>>;
   markAccessCodeAsUsed(code: string): Promise<DatabaseResult<any>>;
 
   // User operations

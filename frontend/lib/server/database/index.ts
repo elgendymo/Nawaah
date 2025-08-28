@@ -5,9 +5,7 @@ export type {
   DatabaseResult,
   ProfileData,
   UserData,
-  AccessCodeData,
-  SQLiteAccessCodeResult,
-  SQLiteUserResult
+  AccessCodeRow
 } from './types';
 export { BaseDatabaseClient } from './base';
 export { DevelopmentDatabaseClient } from './development';

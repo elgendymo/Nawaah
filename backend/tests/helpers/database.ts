@@ -47,12 +47,12 @@ export const seedTestData = async () => {
   await prisma.accessCode.createMany({
     data: [
       {
-        code: 'TEST123',
+        code: 'test123',
         communityPoolId: testPool.id,
         isUsed: false
       },
       {
-        code: 'USED123',
+        code: 'used123',
         communityPoolId: testPool.id,
         isUsed: true
       }

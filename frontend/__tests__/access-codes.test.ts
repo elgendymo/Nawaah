@@ -19,18 +19,17 @@ describe('Access code flow', () => {
     if (existsSync(dbPath)) unlinkSync(dbPath);
   });
 
-  it('claims access code and sets usedAt', async () => {
-    const code = 'DEV123';
+  it('claims access code and prevents reuse', async () => {
+    const code = 'dev123';
+    const userId = 'user1';
 
     const { data: fresh } = await db.getAccessCode(code);
     expect(fresh?.isUsed).toBe(false);
-    expect(fresh?.usedAt).toBeNull();
 
-    const { data: claimed } = await db.claimAccessCode(code);
+    const { data: claimed } = await db.claimAccessCode(code, userId);
     expect(claimed?.isUsed).toBe(true);
-    expect(claimed?.usedAt).toBeTruthy();
 
-    const { error: secondErr } = await db.claimAccessCode(code);
-    expect(secondErr?.message).toBe('code_already_used_complete');
+    const { error: secondErr } = await db.claimAccessCode(code, userId);
+    expect(secondErr?.message).toBe('code_already_used');
   });
 });

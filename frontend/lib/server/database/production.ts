@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { BaseDatabaseClient } from './base';
-import { DatabaseResult, AccessCodeData, UserData, AccessCodeRow, ProfileData } from './types';
+import { DatabaseResult, UserData, AccessCodeRow, ProfileData } from './types';
 import { envConfig } from '../envConfig';
 import { randomUUID } from 'crypto';
 
@@ -99,59 +99,70 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     async getAccessCode(code: string): Promise<DatabaseResult<AccessCodeRow | null>> {
         try {
             const normalized = code.trim().toLowerCase();
-            // Temporary debug log
-            // eslint-disable-next-line no-console
-            console.log('db.getAccessCode', { normalized });
-            const { data, error } = await this.supabaseClient
-                .from('access_codes')
-                .select('id, code, is_used as isUsed, community_pool_id as communityPoolId')
-                .eq('code', normalized)
-                .maybeSingle();
-
-            if (error) return asErr(error.message);
+            const { data, error } = await this.supabaseClient.rpc('rpc_verify_claim_code', {
+                _code: normalized,
+                _claim: false,
+            });
+            if (error) {
+                if (error.message?.includes('invalid_code')) {
+                    return asErr('invalid_code');
+                }
+                // eslint-disable-next-line no-console
+                console.error('supabase.rpc', { status: error.status, code: error.code, message: error.message });
+                return asErr('server_error');
+            }
             if (!data) return asOk(null);
-            return asOk(data as unknown as AccessCodeRow);
+            const row: any = data;
+            const result: AccessCodeRow = {
+                id: row.id,
+                code: row.code,
+                useCount: row.use_count,
+                reusable: row.reusable,
+                bindUserId: row.bind_user_id,
+                revoked: row.revoked,
+                expiresAt: row.expires_at,
+                lastUsedAt: row.last_used_at,
+                communityPoolId: row.community_pool_id,
+                isUsed: row.use_count > 0,
+            };
+            return asOk(result);
         } catch (e: any) {
-            return asErr(e.message ?? 'getAccessCode failed');
+            return asErr('server_error');
         }
     }
 
-    async claimAccessCode(code: string): Promise<DatabaseResult<AccessCodeData>> {
+    async claimAccessCode(code: string, userId: string): Promise<DatabaseResult<AccessCodeRow>> {
         try {
             const normalized = code.trim().toLowerCase();
-            // Temporary debug log
-            // eslint-disable-next-line no-console
-            console.log('db.claimAccessCode', { normalized });
-
-            const now = new Date().toISOString();
-            const { data, error } = await this.supabaseClient
-                .from('access_codes')
-                .update({ is_used: true, used_at: now })
-                .eq('code', normalized)
-                .eq('is_used', false)
-                .select(`
-          id, code,
-          isUsed:is_used,
-          createdAt:created_at,
-          usedAt:used_at,
-          communityPoolId:community_pool_id,
-          communityPools:community_pools ( id, name, location, description )
-        `)
-                .maybeSingle();
-
-            if (error) return asErr(error.message);
-            if (data) return asOk(data as unknown as AccessCodeData);
-
-            const { data: existing } = await this.supabaseClient
-                .from('access_codes')
-                .select('id')
-                .eq('code', normalized)
-                .maybeSingle();
-
-            if (!existing) return asErr('invalid_code');
-            return asErr('code_already_used_complete');
+            const { data, error } = await this.supabaseClient.rpc('rpc_verify_claim_code', {
+                _code: normalized,
+                _bind_user_id: userId,
+                _claim: true,
+            });
+            if (error) {
+                const msg = error.message || '';
+                if (msg.includes('invalid_code')) return asErr('invalid_code');
+                if (msg.includes('code_already_used')) return asErr('code_already_used');
+                // eslint-disable-next-line no-console
+                console.error('supabase.rpc', { status: error.status, code: error.code, message: error.message });
+                return asErr('server_error');
+            }
+            const row: any = data;
+            const result: AccessCodeRow = {
+                id: row.id,
+                code: row.code,
+                useCount: row.use_count,
+                reusable: row.reusable,
+                bindUserId: row.bind_user_id,
+                revoked: row.revoked,
+                expiresAt: row.expires_at,
+                lastUsedAt: row.last_used_at,
+                communityPoolId: row.community_pool_id,
+                isUsed: row.use_count > 0,
+            };
+            return asOk(result);
         } catch (e: any) {
-            return asErr(e.message ?? 'claimAccessCode failed');
+            return asErr('server_error');
         }
     }
 
@@ -359,22 +370,15 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
             // Temporary debug log
             // eslint-disable-next-line no-console
             console.log('db.getUsersByAccessCode', { normalized });
-            const { data: row, error: codeErr } = await this.supabaseClient
-                .from('access_codes')
-                .select(`
-          id, code,
-          isUsed:is_used,
-          createdAt:created_at,
-          usedAt:used_at,
-          communityPoolId:community_pool_id
-        `)
-                .eq('code', normalized)
-                .maybeSingle();
+            const { data: row, error: codeErr } = await this.supabaseClient.rpc('rpc_verify_claim_code', {
+                _code: normalized,
+                _claim: false,
+            });
 
             if (codeErr) return asErr(codeErr.message);
             if (!row) return asErr('invalid_code');
-            const accessCodeData = row as AccessCodeRow;
-            if (accessCodeData.isUsed) return asErr('code_already_used_complete');
+            const accessCodeData: any = row;
+            if (accessCodeData.use_count > 0) return asErr('code_already_used');
 
             const { data, error } = await this.supabaseClient
                 .from('users')
@@ -384,7 +388,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
           createdAt:created_at,
           updatedAt:updated_at
         `)
-                .eq('community_pool_id', accessCodeData.communityPoolId);
+                .eq('community_pool_id', accessCodeData.community_pool_id);
 
             if (error) return asErr(error.message);
             return asOk(((data ?? []) as unknown) as UserData[]);

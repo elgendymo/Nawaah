@@ -142,28 +142,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       database: config.useSupabase ? 'supabase' : 'sqlite',
     });
 
-    // --- ATOMICALLY CLAIM ACCESS CODE ---
+    // --- VALIDATE ACCESS CODE ---
     let claimedCode: any = null;
-
-    if (typeof (db as any).claimAccessCode === 'function') {
-      const { data, error } = await (db as any).claimAccessCode(accessCode);
-      if (error || !data) {
-        secureLog.warn('register.access_code_invalid_or_used', { requestId });
-        return json(res, 400, { error: 'invalid_or_used_access_code' });
+    const { data: validCode, error: codeErr } = await db.getAccessCode(accessCode);
+    if (codeErr || !validCode) {
+      secureLog.warn('register.access_code_invalid_or_used', { requestId });
+      return json(res, 400, { error: 'invalid_or_used_access_code' });
+    }
+    claimedCode = validCode;
+    if (validCode.communityPoolId) {
+      const { data: pool } = await db.getCommunityPoolById(validCode.communityPoolId);
+      if (pool) {
+        claimedCode.communityPools = pool;
       }
-      claimedCode = data;
-    } else {
-      const { data: validCode, error: codeErr } = await db.getAccessCode(accessCode);
-      if (codeErr || !validCode) {
-        secureLog.warn('register.access_code_invalid_or_used', { requestId });
-        return json(res, 400, { error: 'invalid_or_used_access_code' });
-      }
-      const { error: markErr } = await db.markAccessCodeAsUsed(accessCode);
-      if (markErr) {
-        secureLog.warn('register.access_code_race', { requestId });
-        return json(res, 400, { error: 'invalid_or_used_access_code' });
-      }
-      claimedCode = validCode;
     }
 
     // --- USER CREATION: Environment-specific logic ---
@@ -238,6 +229,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     // --- Issue JWTs ---
+    if (typeof (db as any).claimAccessCode === 'function') {
+      const { error: claimErr } = await (db as any).claimAccessCode(accessCode, authUser.id);
+      if (claimErr) {
+        secureLog.warn('register.access_code_race', { requestId });
+        return json(res, 400, { error: 'invalid_or_used_access_code' });
+      }
+    }
+
     const accessToken = jwt.sign(
       { userId: authUser.id, type: 'access' },
       config.jwtSecret!,

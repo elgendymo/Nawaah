@@ -28,21 +28,17 @@ export async function GET(req: NextRequest) {
     }
 
     const params = req.nextUrl.searchParams;
-    const codeId = params.get('codeId');
+    const code = params.get('code');
     const pool = params.get('pool') || undefined;
 
     await db.upsertUserOnAuth(user.id, user.email || '', pool || undefined);
     await db.ensureProfileExists(user.id);
 
-    if (codeId) {
-      const supabaseAdmin = createClient(cfg.supabaseUrl, cfg.serviceKey, { auth: { persistSession: false } });
-      await supabaseAdmin
-        .from('access_codes')
-        .update({ is_used: true, used_at: new Date().toISOString() })
-        .eq('id', codeId);
+    if (code) {
+      await db.claimAccessCode(code, user.id);
     }
 
-    secureLog.info('auth.callback.success', { requestId, userId: user.id, codeId, pool });
+    secureLog.info('auth.callback.success', { requestId, userId: user.id, code, pool });
     return NextResponse.redirect(new URL('/dashboard', req.nextUrl));
   } catch (err: any) {
     secureLog.error('auth.callback.error', { requestId, err: err.message });
