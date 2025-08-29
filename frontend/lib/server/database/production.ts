@@ -99,14 +99,18 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     async getAccessCode(code: string): Promise<DatabaseResult<AccessCodeRow | null>> {
         try {
             const normalized = code.trim().toLowerCase();
-            const { data, error } = await this.supabaseClient.rpc('rpc_verify_claim_code', {
-                _code: normalized,
-                _claim: false,
+            const args = { _code: normalized, _claim: false };
+            // Temporary debug log
+            // eslint-disable-next-line no-console
+            console.log('rpc_verify_claim_code', {
+                keys: Object.keys(args),
+                hasServiceKey: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
             });
+            const { data, error } = await this.supabaseClient.rpc('rpc_verify_claim_code', args);
             if (error) {
-                if (error.message?.includes('invalid_code')) {
-                    return asErr('invalid_code');
-                }
+                const msg = error.message || '';
+                if (msg.includes('invalid_code')) return asErr('invalid_code');
+                if (msg.includes('code_already_used')) return asErr('code_already_used');
                 // eslint-disable-next-line no-console
                 console.error('supabase.rpc', {
                     status: (error as any).status,
@@ -138,11 +142,14 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     async claimAccessCode(code: string, userId: string): Promise<DatabaseResult<AccessCodeRow>> {
         try {
             const normalized = code.trim().toLowerCase();
-            const { data, error } = await this.supabaseClient.rpc('rpc_verify_claim_code', {
-                _code: normalized,
-                _bind_user_id: userId,
-                _claim: true,
+            const args = { _code: normalized, _bind_user_id: userId, _claim: true };
+            // Temporary debug log
+            // eslint-disable-next-line no-console
+            console.log('rpc_verify_claim_code', {
+                keys: Object.keys(args),
+                hasServiceKey: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
             });
+            const { data, error } = await this.supabaseClient.rpc('rpc_verify_claim_code', args);
             if (error) {
                 const msg = error.message || '';
                 if (msg.includes('invalid_code')) return asErr('invalid_code');
@@ -177,17 +184,18 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     async markAccessCodeAsUsed(code: string): Promise<DatabaseResult<{ success: true }>> {
         try {
             const normalized = code.trim().toLowerCase();
+            const args = { _code: normalized, _claim: true };
             // Temporary debug log
             // eslint-disable-next-line no-console
-            console.log('db.markAccessCodeAsUsed', { normalized });
-            const { error } = await this.supabaseClient.rpc('rpc_verify_claim_code', {
-                _code: normalized,
-                _claim: true,
+            console.log('rpc_verify_claim_code', {
+                keys: Object.keys(args),
+                hasServiceKey: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
             });
+            const { error } = await this.supabaseClient.rpc('rpc_verify_claim_code', args);
             if (error) {
                 const msg = error.message || '';
                 if (msg.includes('invalid_code')) return asErr('invalid_code');
-                if (msg.includes('code_already_used')) return asErr('code_already_used_complete');
+                if (msg.includes('code_already_used')) return asErr('code_already_used');
                 // eslint-disable-next-line no-console
                 console.error('supabase.rpc', {
                     status: (error as any).status,

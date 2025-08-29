@@ -1,11 +1,9 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { SuspendedScreen } from '@/components/SuspendedScreen';
-
-const baseUrl =
-  process.env.NEXT_PUBLIC_API_BASE_URL ||
-  process.env.NEXT_PUBLIC_FRONTEND_URL ||
-  'http://localhost:3000';
+import jwt from 'jsonwebtoken';
+import { envConfig } from '@/lib/server/envConfig';
+import { db } from '@/lib/server/database';
 
 export default async function DashboardLayout({
   children,
@@ -13,32 +11,34 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }) {
   const cookieStore = cookies();
-  const cookieHeader = cookieStore.toString();
+  const token = cookieStore.get('auth_token')?.value;
 
-  const authRes = await fetch(`${baseUrl}/api/auth/check`, {
-    headers: { Cookie: cookieHeader },
-    cache: 'no-store',
-  });
-  const authJson = await authRes.json();
-  if (!authJson.authenticated) {
+  if (!token) {
     redirect('/login');
   }
 
-  const meRes = await fetch(`${baseUrl}/api/me`, {
-    headers: { Cookie: cookieHeader },
-    cache: 'no-store',
-  });
-
-  if (meRes.status === 403) {
-    return <SuspendedScreen />;
-  }
-
-  const meJson = meRes.ok ? await meRes.json() : null;
-  if (!meRes.ok || !meJson?.user) {
+  const cfg = envConfig();
+  const jwtSecret = cfg.jwtSecret;
+  if (!jwtSecret) {
     redirect('/login');
   }
 
-  if (!meJson.user.isActive) {
+  let decoded: { userId: string; type: string };
+  try {
+    decoded = jwt.verify(token, jwtSecret) as { userId: string; type: string };
+    if (decoded.type !== 'access') {
+      redirect('/login');
+    }
+  } catch {
+    redirect('/login');
+  }
+
+  const { data: user, error } = await db.getUserById(decoded.userId);
+  if (error || !user) {
+    redirect('/login');
+  }
+
+  if (!user.isActive) {
     return <SuspendedScreen />;
   }
 
