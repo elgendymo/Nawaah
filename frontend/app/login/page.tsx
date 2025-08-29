@@ -22,7 +22,7 @@ export default function LoginPage() {
         onClick={async () => {
           setErr(null);
           const res = await verifyAccess(code);
-          if ('error' in res) { setErr(res.errorMessage!); return; }
+          if ('error' in res) { setErr(res.errorMessage || "An unknown error occurred."); return; }
           switch (res.next) {
             case 'collect_contact': router.push('/onboarding/contact'); break;
             case 'dashboard': router.push('/dashboard'); break;
