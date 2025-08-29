@@ -4,6 +4,7 @@ import {scorePair, selectTopWithMMR} from './engine';
 import {UserProfile, PartnerPreferences, MatchCandidate, CSPFilters} from './types';
 import {randomUUID} from 'crypto';
 import { secureLog } from '@/lib/server/sanitizeLog';
+import { logger } from '@/lib/logging';
 
 const DEFAULT_THRESHOLD = Number(process.env.MATCH_MIN_PCT ?? 70);
 const FALLBACK_THRESHOLD = Number(process.env.MATCH_FALLBACK_MIN_PCT ?? 50);
@@ -41,14 +42,17 @@ export class MatchingService {
             });
 
             if (res?.error) {
-                console.error('[Matching] getMatchingCandidates error:', res.error.message);
+                logger.error('[Matching] getMatchingCandidates error', { error: res.error.message });
                 return [];
             }
 
             const candidates = res?.data ?? [];
-            console.log(
-                `🎯 Seeker ${filters.seekerId} (${seekerProfile.gender}) → target ${targetGender}. Candidates: ${candidates.length}`
-            );
+            logger.info('Matching candidates found', {
+                seekerId: filters.seekerId,
+                seekerGender: seekerProfile.gender,
+                targetGender,
+                candidateCount: candidates.length
+            });
 
             // Normalize to UserProfile (DB already aliases to camelCase; keep fallbacks)
             return candidates.map((it: any) => ({
@@ -70,7 +74,6 @@ export class MatchingService {
                 isComplete: it.isComplete ?? it.is_complete,
             })) as UserProfile[];
         } catch (error) {
-            console.error('[Matching] getCandidates exception:', error);
             return [];
         }
     }
@@ -122,7 +125,6 @@ export class MatchingService {
             const res = await this.db.getCandidatePreferencesSingle(candidateId);
             return parsePartnerPreferences(res?.data ?? null);
         } catch (error) {
-            console.error('[Matching] getCandidatePreferences exception:', error);
             return null;
         }
     }
@@ -169,12 +171,10 @@ export class MatchingService {
         const scored = await this.scoreCandidates(seekerProfile, seekerPrefs, candidates, DEFAULT_THRESHOLD);
 
         if (scored.length === 0 && candidates.length > 0) {
-            console.log(`⚠️ No matches >= ${DEFAULT_THRESHOLD}%. Retrying with ${FALLBACK_THRESHOLD}%.`);
             const retry = await this.scoreCandidates(seekerProfile, seekerPrefs, candidates, FALLBACK_THRESHOLD);
 
             if (retry.length) return selectTopWithMMR(retry);
 
-            console.log(`⚠️ Still no matches >= ${FALLBACK_THRESHOLD}%. Emergency try with ${EMERGENCY_THRESHOLD}%.`);
             const emergency = await this.scoreCandidates(seekerProfile, seekerPrefs, candidates, EMERGENCY_THRESHOLD);
             return selectTopWithMMR(emergency);
         }
@@ -205,7 +205,6 @@ export class MatchingService {
             }
         }
 
-        console.log(`📊 ${out.length}/${candidates.length} candidates scored >= ${minPct}%`);
         return out;
     }
 
@@ -319,10 +318,10 @@ export class MatchingService {
                 const res = await this.generateMatches(s.id, matchRound, 'batch');
                 attempted += res.attempted;
                 persisted += res.persisted;
-            } catch (err: any) {
+            } catch (err: unknown) {
                 secureLog.error('matching.batch_seeker_error', {
                     seekerId: s.id,
-                    error: err.message,
+                    error: String(err),
                 });
                 // keep going
             }

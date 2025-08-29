@@ -5,6 +5,11 @@ import { corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware, authMid
 import { MatchingService } from '@/lib/matching/service';
 import { secureLog } from '@/lib/server/sanitizeLog';
 
+export const config = {
+  runtime: 'nodejs',
+  maxDuration: 30,
+};
+
 const Phase2Schema = z.object({
   deenRank: z.number().int().min(1).max(5),
   familyRank: z.number().int().min(1).max(5),
@@ -15,7 +20,7 @@ const Phase2Schema = z.object({
 
 export default async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
   const startTime = Date.now();
-  console.log('📝 Phase2 Profile API - Request started', {
+  secureLog.info('📝 Phase2 Profile API - Request started', {
     method: req.method,
     userId: req.userId || 'undefined',
     timestamp: new Date().toISOString(),
@@ -28,30 +33,30 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
     securityHeadersMiddleware(req, res);
 
     if (corsMiddleware(req, res)) {
-      console.log('❌ Phase2 Profile API - CORS failed');
+      secureLog.info('❌ Phase2 Profile API - CORS failed');
       return;
     }
 
     // Rate limiting
     if (rateLimitMiddleware(req, res, {windowMs: 15 * 60 * 1000, max: 100})) {
-      console.log('⚠️ Phase2 Profile API - Rate limit exceeded for user:', req.userId);
+      secureLog.info('⚠️ Phase2 Profile API - Rate limit exceeded for user:', req.userId);
       return;
     }
 
     // Authenticate user
     const authResult = await authMiddleware(req, res);
     if (authResult) {
-      console.log('🔒 Phase2 Profile API - Authentication failed');
+      secureLog.info('🔒 Phase2 Profile API - Authentication failed');
       return;
     }
 
     if (req.method !== 'POST') {
-      console.log('❌ Phase2 Profile API - Invalid method:', req.method);
+      secureLog.info('❌ Phase2 Profile API - Invalid method:', req.method);
       res.setHeader('Allow', ['POST']);
       return res.status(405).json({ error: 'Method not allowed' });
     }
 
-    console.log('🔍 Phase2 Profile API - Validating payload', {
+    secureLog.info('🔍 Phase2 Profile API - Validating payload', {
       userId: req.userId,
       payloadKeys: Object.keys(req.body || {}),
       payload: req.body
@@ -62,7 +67,7 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
     const uniqueRanks = new Set(ranks.filter(r => r !== undefined));
     
     if (ranks.length === 5 && uniqueRanks.size !== 5) {
-      console.error('❌ Phase2 Profile API - Duplicate ranks detected', {
+      secureLog.error('❌ Phase2 Profile API - Duplicate ranks detected', {
         userId: req.userId,
         ranks,
         uniqueCount: uniqueRanks.size
@@ -76,7 +81,7 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
 
     const parsed = Phase2Schema.safeParse(req.body);
     if (!parsed.success) {
-      console.error('❌ Phase2 Profile API - Validation failed', {
+      secureLog.error('❌ Phase2 Profile API - Validation failed', {
         userId: req.userId,
         errors: parsed.error.flatten(),
         receivedData: req.body
@@ -88,7 +93,7 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
       });
     }
 
-    console.log('✅ Phase2 Profile API - Validation passed, saving to database', {
+    secureLog.info('✅ Phase2 Profile API - Validation passed, saving to database', {
       userId: req.userId,
       rankings: parsed.data
     });
@@ -96,7 +101,7 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
     const { data: profile, error } = await db.upsertProfilePhase2(req.userId!, parsed.data);
     
     if (error) {
-      console.error('❌ Phase2 Profile API - Database error', {
+      secureLog.error('❌ Phase2 Profile API - Database error', {
         userId: req.userId,
         error: error.message || error,
         duration: Date.now() - startTime
@@ -107,7 +112,7 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
       });
     }
 
-    console.log('✅ Phase2 Profile API - Success', {
+    secureLog.info('✅ Phase2 Profile API - Success', {
       userId: req.userId,
       profileId: profile?.id,
       isComplete: profile?.isComplete,
@@ -140,7 +145,7 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
 
     return res.status(200).json({ success: true, profile });
   } catch (error) {
-    console.error('💥 Phase2 Profile API - Unexpected error', {
+    secureLog.error('💥 Phase2 Profile API - Unexpected error', {
       userId: req.userId,
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,

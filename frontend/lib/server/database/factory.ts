@@ -9,19 +9,14 @@ export class DatabaseFactory {
 
     // Determine which database to use based on environment
     if (cfg.isProd && cfg.useSupabase) {
-      console.log('🚀 Production environment detected - using Supabase');
       return new ProductionDatabaseClient();
     } else if (cfg.useSQLite || (!cfg.useSupabase && !cfg.isProd)) {
-      console.log('🔧 Development environment detected - using SQLite');
       return new DevelopmentDatabaseClient();
     } else {
       // Fallback logic
       try {
-        console.log('🔄 Attempting Supabase connection...');
         return new ProductionDatabaseClient();
       } catch (error) {
-        console.warn('⚠️ Supabase connection failed, falling back to SQLite');
-        console.warn('Error:', error instanceof Error ? error.message : 'Unknown error');
         return new DevelopmentDatabaseClient();
       }
     }

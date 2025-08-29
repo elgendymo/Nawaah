@@ -25,7 +25,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const cfg = envConfig();
     const jwtSecret = cfg.jwtSecret;
     if (!jwtSecret) {
-      console.error('JWT secret not configured');
       return res.status(200).json({ authenticated: false });
     }
 
@@ -49,7 +48,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   } catch (error) {
     // Log the error for debugging but don't expose it to client
     if (process.env.NODE_ENV === 'development') {
-      console.error('Auth check error:', error);
     }
     return res.status(200).json({ authenticated: false });
   }

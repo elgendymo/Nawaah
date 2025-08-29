@@ -4,7 +4,7 @@ import { Star, Heart, Users, Briefcase, DollarSign, Home, CheckCircle } from 'lu
 import { useForm } from 'react-hook-form';
 import { useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
-import { apiClient } from '@/lib/api';
+import { apiFetchClient } from '@/lib/net/apiFetch.client';
 import { Phase2FormData, ValueRanking } from '@/types';
 
 const VALUES: ValueRanking[] = [
@@ -61,8 +61,9 @@ export default function ProfileCompletePage() {
 	useEffect(() => {
 		const loadProfile = async () => {
 			try {
-				const profile = await apiClient.getProfile();
-				if (profile) {
+				const response = await apiFetchClient('/api/profile');
+				if (response.ok) {
+					const profile = await response.json();
 					setProfileName(`${profile.firstName} ${profile.lastName}`);
 
 					// Load existing rankings if profile exists
@@ -85,7 +86,6 @@ export default function ProfileCompletePage() {
 					setRankings(existingRankings.sort((a, b) => a.rank - b.rank));
 				}
 			} catch (err) {
-				console.error('Failed to load profile');
 			}
 		};
 
@@ -112,7 +112,9 @@ export default function ProfileCompletePage() {
 
 		// Remove dragged item and insert at new position
 		const [removed] = newRankings.splice(draggedIndex, 1);
-		newRankings.splice(targetIndex, 0, removed);
+		if (removed) {
+			newRankings.splice(targetIndex, 0, removed);
+		}
 
 		// Update ranks
 		const updatedRankings = newRankings.map((item, index) => ({
@@ -131,7 +133,11 @@ export default function ProfileCompletePage() {
 		if (toIndex < 0 || toIndex >= newRankings.length) return;
 
 		// Swap items
-		[newRankings[fromIndex], newRankings[toIndex]] = [newRankings[toIndex], newRankings[fromIndex]];
+		const fromItem = newRankings[fromIndex];
+		const toItem = newRankings[toIndex];
+		if (fromItem && toItem) {
+			[newRankings[fromIndex], newRankings[toIndex]] = [toItem, fromItem];
+		}
 
 		// Update ranks
 		const updatedRankings = newRankings.map((item, index) => ({
@@ -161,7 +167,16 @@ export default function ProfileCompletePage() {
 				lifestyleRank: getRankByValueId('lifestyle'),
 			};
 
-			await apiClient.savePhase2Profile(formData);
+			const response = await apiFetchClient('/api/profile/phase2', {
+				method: 'POST',
+				body: formData,
+			});
+			
+			if (!response.ok) {
+				const errorData = await response.json();
+				throw new Error(errorData.message || 'Failed to complete profile');
+			}
+			
 			router.push('/dashboard');
 		} catch (err: unknown) {
 			const errorMessage =

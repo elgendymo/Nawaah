@@ -51,7 +51,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const cfg = envConfig();
     const jwtSecret = cfg.jwtSecret;
     if (!jwtSecret) {
-      console.error('JWT secret not configured');
       return res.status(500).json({ error: 'Server configuration error' });
     }
 
@@ -70,7 +69,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     // Check if database is properly configured
     if (!isDatabaseConfigured()) {
-      console.error('Database is not configured - cannot verify user for token refresh');
       return res.status(500).json({
         error: 'Database configuration error. Please contact support.'
       });

@@ -1,17 +1,7 @@
 import axios, { AxiosError, AxiosInstance, AxiosRequestConfig } from 'axios';
 import { resolveAppOrigin } from '@/config/origin';
 import {
-  AuthResponse,
-  Profile,
-  ProfileStatus,
-  Phase1FormData,
-  Phase2FormData,
-  Match,
-  MatchDecision,
-  CooldownStatus,
-  CommunityPool,
-  VerifyAccessCodeResponse,
-  SeekerMatch,
+  AuthResponse
 } from '@/types';
 import { VerifyAccessResult, VerifyAccessNext } from '@/lib/api/types';
 
@@ -57,7 +47,7 @@ export class ApiClient {
         const method = (config.method || 'get').toUpperCase();
         const base = (config.baseURL || '') + (config.url || '');
         // eslint-disable-next-line no-console
-        console.log(`→ ${method} ${base}`);
+        console.log(`${method} ${base}`);
       }
       return config;
     });
@@ -82,7 +72,7 @@ export class ApiClient {
           (cfg.headers as Record<string, string>)['X-CSRF-Token'] = this.csrfToken;
         } else if (process.env.NODE_ENV === 'development') {
           // eslint-disable-next-line no-console
-          console.warn(`Proceeding without CSRF for ${url}`);
+          console.warn('CSRF token not available for request:', url);
         }
       }
       return cfg;
@@ -94,7 +84,7 @@ export class ApiClient {
           if (process.env.NODE_ENV === 'development') {
             const method = (response.config.method || 'get').toUpperCase();
             // eslint-disable-next-line no-console
-            console.log(`← ${response.status} ${method} ${response.config.url}`);
+            console.log(`${method} ${response.config.url} - ${response.status}`);
           }
           return response;
         },
@@ -103,7 +93,7 @@ export class ApiClient {
 
           if (process.env.NODE_ENV === 'development') {
             // eslint-disable-next-line no-console
-            console.error('API Error:', {
+            console.error('API Error Details:', {
               message: error.message,
               url: cfg.url,
               method: cfg.method,
@@ -158,7 +148,7 @@ export class ApiClient {
     if (this.csrfAttempts >= this.maxCSRFAttempts) {
       if (process.env.NODE_ENV === 'development') {
         // eslint-disable-next-line no-console
-        console.warn(`Max CSRF attempts (${this.maxCSRFAttempts}) reached`);
+        console.warn(`Max CSRF token attempts (${this.maxCSRFAttempts}) reached`);
       }
       this.csrfToken = null;
       return;
@@ -181,17 +171,18 @@ export class ApiClient {
         this.csrfAttempts = 0;
         if (process.env.NODE_ENV === 'development') {
           // eslint-disable-next-line no-console
-          console.log('CSRF token fetched');
+          console.log('CSRF token obtained successfully');
         }
         return;
       }
       if (process.env.NODE_ENV === 'development') {
-        console.warn('Invalid CSRF response format');
+        // eslint-disable-next-line no-console
+        console.warn('CSRF token response invalid:', { token, responseData: res.data });
       }
     } catch (e) {
       if (process.env.NODE_ENV === 'development') {
         // eslint-disable-next-line no-console
-        console.warn(
+        console.error(
             `CSRF fetch attempt ${this.csrfAttempts}/${this.maxCSRFAttempts} failed:`,
             e instanceof Error ? e.message : 'Unknown error'
         );
@@ -244,7 +235,7 @@ export class ApiClient {
     }
     if (process.env.NODE_ENV === 'development') {
       // eslint-disable-next-line no-console
-      console.debug('verifyAccess', { code: normalized, next: json?.next });
+      console.log('Access verification result:', { next: json?.next, userId: json?.userId });
     }
     return {
       ok: true,
@@ -253,11 +244,6 @@ export class ApiClient {
       message: json?.message,
       errorCode: json?.errorCode,
     };
-  }
-
-  async verifyAccessCode(accessCode: string): Promise<VerifyAccessCodeResponse> {
-    const response = await this.client.post<VerifyAccessCodeResponse>('/api/auth/verify-code', { accessCode });
-    return response.data;
   }
 
   async register(accessCode: string, email: string): Promise<AuthResponse> {
@@ -272,15 +258,6 @@ export class ApiClient {
     return response.data;
   }
 
-  async isAuthenticated(): Promise<boolean> {
-    try {
-      const { data } = await this.client.get('/api/auth/check');
-      return Boolean((data as Json).authenticated);
-    } catch {
-      return false;
-    }
-  }
-
   async logout(): Promise<void> {
     try {
       await this.client.post('/api/auth/logout');
@@ -289,60 +266,6 @@ export class ApiClient {
         window.location.href = '/';
       }
     }
-  }
-
-  // ===== Profile =====
-
-  async getProfile(): Promise<Profile | null> {
-    const { data } = await this.client.get('/api/profile');
-    return (data as { profile: Profile | null }).profile;
-  }
-
-  async getProfileStatus(): Promise<ProfileStatus> {
-    const { data } = await this.client.get('/api/profile/status');
-    return data as ProfileStatus;
-  }
-
-  async savePhase1Profile(payload: Phase1FormData): Promise<Profile> {
-    const { data } = await this.client.post('/api/profile/phase1', payload);
-    return (data as { profile: Profile }).profile;
-  }
-
-  async savePhase2Profile(payload: Phase2FormData): Promise<Profile> {
-    const { data } = await this.client.post('/api/profile/phase2', payload);
-    return (data as { profile: Profile }).profile;
-  }
-
-  // ===== Matches =====
-  async getMatches(): Promise<SeekerMatch[]> {
-    const { data } = await this.client.get('/api/matches/me');
-    return (data as { matches: SeekerMatch[] }).matches;
-  }
-
-  async getMe(): Promise<{ id: string; email: string; isActive: boolean }> {
-    const { data } = await this.client.get('/api/me');
-    return (data as { user: { id: string; email: string; isActive: boolean } }).user;
-  }
-
-  async makeMatchDecision(matchId: string, decision: MatchDecision): Promise<Json> {
-    const { data } = await this.client.post(`/api/matches/${matchId}/decision`, decision);
-    return data as Json;
-  }
-
-  async getMatchHistory(): Promise<Match[]> {
-    const { data } = await this.client.get('/api/matches/history');
-    return (data as { history: Match[] }).history;
-  }
-
-  async getCooldownStatus(): Promise<CooldownStatus> {
-    const { data } = await this.client.get('/api/matches/cooldown');
-    return data as CooldownStatus;
-  }
-
-  // ===== Community =====
-  async getCommunityPool(): Promise<CommunityPool> {
-    const { data } = await this.client.get('/api/community/my-pool');
-    return (data as { pool: CommunityPool }).pool;
   }
 }
 

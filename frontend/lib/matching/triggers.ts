@@ -40,10 +40,10 @@ export class MatchingTriggerService {
         // Re-generate matches for existing female seekers who might now match with this new male candidate
         await this.regenerateMatchesForExistingSeekers(userId, communityPoolId);
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       secureLog.error('matching_trigger.profile_completion_error', {
         userId,
-        error: error.message
+        error: String(error)
       });
     }
   }
@@ -66,10 +66,10 @@ export class MatchingTriggerService {
         communityPoolId,
         matchRound: nextRound
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       secureLog.error('matching_trigger.seeker_generation_error', {
         seekerId,
-        error: error.message
+        error: String(error)
       });
     }
   }
@@ -123,19 +123,19 @@ export class MatchingTriggerService {
               matchRound: nextRound
             });
           }
-        } catch (error: any) {
+        } catch (error: unknown) {
           secureLog.error('matching_trigger.regeneration_error', {
             seekerId: seeker.id,
             newCandidateId,
-            error: error.message
+            error: String(error)
           });
         }
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       secureLog.error('matching_trigger.batch_regeneration_error', {
         newCandidateId,
         communityPoolId,
-        error: error.message
+        error: String(error)
       });
     }
   }
@@ -159,18 +159,18 @@ export class MatchingTriggerService {
           
           // Step 2: Generate new match round for all seekers who haven't had matches in the last 7 days
           await this.generateMatchesForInactiveSeekers(pool.id);
-        } catch (error: any) {
+        } catch (error: unknown) {
           secureLog.error('matching_trigger.pool_optimization_error', {
             poolId: pool.id,
-            error: error.message
+            error: String(error)
           });
         }
       }
 
       secureLog.info('matching_trigger.daily_optimization_completed');
-    } catch (error: any) {
+    } catch (error: unknown) {
       secureLog.error('matching_trigger.daily_optimization_error', {
-        error: error.message
+        error: String(error)
       });
     }
   }
@@ -205,10 +205,10 @@ export class MatchingTriggerService {
         communityPoolId,
         ...result
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       secureLog.error('matching_trigger.score_comparison_error', {
         communityPoolId,
-        error: error.message
+        error: String(error)
       });
     }
   }
@@ -243,17 +243,17 @@ export class MatchingTriggerService {
             seekerId: seeker.id,
             matchRound: nextRound
           });
-        } catch (error: any) {
+        } catch (error: unknown) {
           secureLog.error('matching_trigger.inactive_refresh_error', {
             seekerId: seeker.id,
-            error: error.message
+            error: String(error)
           });
         }
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       secureLog.error('matching_trigger.inactive_seekers_error', {
         communityPoolId,
-        error: error.message
+        error: String(error)
       });
     }
   }

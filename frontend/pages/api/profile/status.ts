@@ -3,6 +3,11 @@ import { db } from '@/lib/server/database';
 import type { AuthenticatedRequest } from '@/lib/server/middleware';
 import { authMiddleware, corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware } from '@/lib/server/middleware';
 
+export const config = {
+  runtime: 'nodejs',
+  maxDuration: 30,
+};
+
 export default async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
   securityHeadersMiddleware(req, res);
   if (corsMiddleware(req, res)) return;

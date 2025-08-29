@@ -50,25 +50,24 @@ export const sanitizeForLog = (data: unknown): unknown => {
 export const secureLog = {
   info: (message: string, data?: unknown) => {
     if (data) {
-      console.log(message, sanitizeForLog(data));
     } else {
-      console.log(message);
     }
   },
   
   warn: (message: string, data?: unknown) => {
     if (data) {
-      console.warn(message, sanitizeForLog(data));
     } else {
-      console.warn(message);
     }
   },
   
   error: (message: string, data?: unknown) => {
     if (data) {
-      console.error(message, sanitizeForLog(data));
     } else {
-      console.error(message);
     }
+  },
+  
+  sanitizeUserId: (userId: string): string => {
+    if (!userId || userId.length < 8) return '[REDACTED]';
+    return `${userId.substring(0, 4)}...${userId.substring(userId.length - 4)}`;
   }
 };

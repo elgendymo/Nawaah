@@ -90,7 +90,7 @@ export function MatchesEmpty({ userFirstName }: MatchesEmptyProps) {
           </div>
 
           {/* Encouraging Quote */}
-          <div className="card bg-gradient-to-r from-green-50 to-emerald-50 border-sage-200 max-w-lg mx-auto">
+          <div className="card bg-gradient-to-r from-sage-50 to-emerald-50 border-sage-200 max-w-lg mx-auto">
             <div className="text-center">
               <div className="text-3xl mb-4">🤲</div>
               <blockquote className="text-sage-700 italic mb-3 leading-relaxed">

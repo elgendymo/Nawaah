@@ -1,13 +1,16 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { apiClient } from '@/lib/api';
+import { apiFetchClient } from '@/lib/net/apiFetch.client';
 
 export function SuspendedScreen() {
   const router = useRouter();
 
   const handleSignOut = async () => {
-    await apiClient.logout();
+    try {
+      await apiFetchClient('/api/auth/logout', { method: 'POST' });
+    } catch (error) {
+    }
     router.push('/login');
   };
 

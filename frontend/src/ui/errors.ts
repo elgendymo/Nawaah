@@ -1,7 +1,22 @@
+import { ErrorMessages, ErrorCode, ErrorFactory } from '@/lib/errors';
+
+// Legacy error copy - use centralized ErrorMessages instead
+// @deprecated - Use ErrorMessages from @/lib/errors
 export const AccessErrorCopy: Record<string, string> = {
-  invalid_code: "That code doesn’t look right. Please try again.",
-  code_used: "This code was already used. If you’ve been here before, go to your dashboard.",
-  suspended: "Your account is currently suspended. Contact your community organizer.",
-  rate_limited: "Too many attempts. Please wait a moment and try again.",
-  server_error: "We ran into a problem. Please try again.",
+  invalid_code: ErrorMessages[ErrorCode.INVALID_CODE],
+  code_used: ErrorMessages[ErrorCode.CODE_USED],
+  code_already_used: ErrorMessages[ErrorCode.CODE_ALREADY_USED],
+  account_suspended: ErrorMessages[ErrorCode.ACCOUNT_SUSPENDED],
+  suspended: ErrorMessages[ErrorCode.ACCOUNT_SUSPENDED],
+  rate_limited: ErrorMessages[ErrorCode.RATE_LIMITED],
+  server_error: ErrorMessages[ErrorCode.SERVER_ERROR],
+  network_error: ErrorMessages[ErrorCode.NETWORK_ERROR],
+  unauthorized: ErrorMessages[ErrorCode.UNAUTHORIZED],
+  validation_error: ErrorMessages[ErrorCode.VALIDATION_ERROR],
+  invalid_input: ErrorMessages[ErrorCode.INVALID_INPUT],
 };
+
+// Helper function to get error message by code
+export function getErrorMessage(errorCode: string): string {
+  return ErrorFactory.getMessage(ErrorFactory.mapLegacyErrorCode(errorCode));
+}

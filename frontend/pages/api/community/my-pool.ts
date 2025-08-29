@@ -6,6 +6,11 @@ import { secureLog } from '@/lib/server/sanitizeLog';
 import { envConfig } from '@/lib/server/envConfig';
 import jwt from 'jsonwebtoken';
 
+export const config = {
+  runtime: 'nodejs',
+  maxDuration: 30,
+};
+
 function json(res: NextApiResponse, status: number, body: unknown) {
   res.status(status).json(body);
 }
@@ -54,7 +59,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }
     } catch (err) {
       if (err instanceof Error) {
-        secureLog.warn('community.invalid_token', { requestId, error: err.message });
+        secureLog.warn('community.invalid_token', { requestId, error: String(err) });
       } else {
         secureLog.warn('community.invalid_token', { requestId, error: String(err) });
       }

@@ -2,6 +2,7 @@ import type { NextApiResponse } from 'next';
 import { z } from 'zod';
 import { db } from '@/lib/server/database';
 import { corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware, authMiddleware, AuthenticatedRequest } from '@/lib/server/middleware';
+import { secureLog } from '@/lib/server/sanitizeLog';
 
 const PreferencesSchema = z.object({
   acceptCities: z.array(z.string()).optional(),
@@ -19,7 +20,7 @@ const PreferencesSchema = z.object({
 
 export default async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
   const startTime = Date.now();
-  console.log('📝 Preferences API - Request started', {
+  secureLog.info('📝 Preferences API - Request started', {
     method: req.method,
     userId: req.userId || 'undefined',
     timestamp: new Date().toISOString(),
@@ -32,30 +33,30 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
     securityHeadersMiddleware(req, res);
 
     if (corsMiddleware(req, res)) {
-      console.log('❌ Preferences API - CORS failed');
+      secureLog.info('❌ Preferences API - CORS failed');
       return;
     }
 
     // Rate limiting
     if (rateLimitMiddleware(req, res, {windowMs: 15 * 60 * 1000, max: 100})) {
-      console.log('⚠️ Preferences API - Rate limit exceeded for user:', req.userId);
+      secureLog.info('⚠️ Preferences API - Rate limit exceeded for user:', req.userId);
       return;
     }
 
     // Authenticate user
     const authResult = await authMiddleware(req, res);
     if (authResult) {
-      console.log('🔒 Preferences API - Authentication failed');
+      secureLog.info('🔒 Preferences API - Authentication failed');
       return;
     }
 
     if (req.method === 'GET') {
-      console.log('🔍 Preferences API GET - Fetching preferences for user:', req.userId);
+      secureLog.info('🔍 Preferences API GET - Fetching preferences for user:', req.userId);
 
       const { data: preferences, error } = await db.getPartnerPreferences(req.userId!);
       
       if (error) {
-        console.error('❌ Preferences API GET - Database error', {
+        secureLog.error('❌ Preferences API GET - Database error', {
           userId: req.userId,
           error: error.message,
           duration: Date.now() - startTime
@@ -66,7 +67,7 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
         });
       }
 
-      console.log('✅ Preferences API GET - Success', {
+      secureLog.info('✅ Preferences API GET - Success', {
         userId: req.userId,
         hasPreferences: !!preferences,
         duration: Date.now() - startTime
@@ -76,7 +77,7 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
     }
 
     if (req.method === 'POST') {
-      console.log('🔍 Preferences API POST - Validating payload', {
+      secureLog.info('🔍 Preferences API POST - Validating payload', {
         userId: req.userId,
         payloadKeys: Object.keys(req.body || {}),
         hasAgeRange: !!(req.body?.ageMin || req.body?.ageMax),
@@ -85,7 +86,7 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
 
       // Validate age range
       if (req.body?.ageMin && req.body?.ageMax && req.body.ageMin > req.body.ageMax) {
-        console.error('❌ Preferences API POST - Invalid age range', {
+        secureLog.error('❌ Preferences API POST - Invalid age range', {
           userId: req.userId,
           ageMin: req.body.ageMin,
           ageMax: req.body.ageMax
@@ -99,7 +100,7 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
       // Validate age values
       const { ageMin, ageMax } = req.body || {};
       if ((ageMin && (ageMin < 18 || ageMin > 100)) || (ageMax && (ageMax < 18 || ageMax > 100))) {
-        console.error('❌ Preferences API POST - Age out of valid range', {
+        secureLog.error('❌ Preferences API POST - Age out of valid range', {
           userId: req.userId,
           ageMin,
           ageMax
@@ -112,7 +113,7 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
 
       const parsed = PreferencesSchema.safeParse(req.body);
       if (!parsed.success) {
-        console.error('❌ Preferences API POST - Validation failed', {
+        secureLog.error('❌ Preferences API POST - Validation failed', {
           userId: req.userId,
           errors: parsed.error.flatten(),
           receivedData: req.body
@@ -124,14 +125,14 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
         });
       }
 
-      console.log('✅ Preferences API POST - Validation passed, saving to database', {
+      secureLog.info('✅ Preferences API POST - Validation passed, saving to database', {
         userId: req.userId
       });
 
       const { data: savedPreferences, error } = await db.upsertPartnerPreferences(req.userId!, parsed.data);
       
       if (error) {
-        console.error('❌ Preferences API POST - Database error', {
+        secureLog.error('❌ Preferences API POST - Database error', {
           userId: req.userId,
           error: error.message,
           duration: Date.now() - startTime
@@ -142,7 +143,7 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
         });
       }
 
-      console.log('✅ Preferences API POST - Success', {
+      secureLog.info('✅ Preferences API POST - Success', {
         userId: req.userId,
         preferencesId: savedPreferences?.id,
         duration: Date.now() - startTime
@@ -156,12 +157,12 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
     }
 
     // Method not allowed
-    console.log('❌ Preferences API - Invalid method:', req.method);
+    secureLog.info('❌ Preferences API - Invalid method:', req.method);
     res.setHeader('Allow', ['GET', 'POST']);
     return res.status(405).json({ error: 'Method not allowed' });
 
   } catch (error) {
-    console.error('💥 Preferences API - Unexpected error', {
+    secureLog.error('💥 Preferences API - Unexpected error', {
       userId: req.userId,
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,
