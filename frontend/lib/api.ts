@@ -21,7 +21,7 @@ const isBrowser = typeof window !== 'undefined';
  * On the server (SSR), fall back to explicit envs:
  * - NEXT_PUBLIC_API_BASE_URL (best)
  * - VERCEL_URL / NEXT_PUBLIC_FRONTEND_URL (as absolute https://host)
- * - localhost:3000 for dev
+ * - process.env.LOCALHOST or http://localhost:3000 for dev
  */
 function getApiBaseUrl(): string {
   if (isBrowser) return ''; // relative
@@ -38,7 +38,8 @@ function getApiBaseUrl(): string {
     return 'https://nawaah.vercel.app';
   }
 
-  return 'http://localhost:3000';
+  const local = process.env.LOCALHOST;
+  return (local ? local.replace(/\/+$/, '') : 'http://localhost:3000');
 }
 
 const API_BASE_URL = getApiBaseUrl();

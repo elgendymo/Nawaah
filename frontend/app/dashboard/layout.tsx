@@ -11,7 +11,18 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     redirect('/login');
   }
 
-  const meRes = await fetch('/api/me', { cache: 'no-store' });
+  const baseUrl =
+    process.env.NEXT_PUBLIC_BASE_URL ||
+    process.env.BASE_URL ||
+    process.env.LOCALHOST ||
+    'http://localhost:3000';
+
+  const meRes = await fetch(`${baseUrl}/api/me`, {
+    cache: 'no-store',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
   if (meRes.ok) {
     const me = await meRes.json();
     if (!me.active) {

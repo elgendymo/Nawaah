@@ -54,17 +54,18 @@ app.use(helmet({
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
 }));
 
+const localOrigin = process.env.LOCALHOST || 'http://localhost:3000';
 app.use(cors({
   origin: [
-    'http://localhost:3000',
+    localOrigin,
     'https://nawaah.vercel.app',
     'https://nawaah.vercel.app/',
-    process.env.FRONTEND_URL || ''
+    process.env.FRONTEND_URL || '',
   ].filter((origin): origin is string => Boolean(origin) && origin !== ''),
   credentials: true, // Required for cookies
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
-  optionsSuccessStatus: 200
+  optionsSuccessStatus: 200,
 }));
 
 // Apply general rate limiting to all API routes
