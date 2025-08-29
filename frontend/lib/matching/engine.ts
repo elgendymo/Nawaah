@@ -210,7 +210,6 @@ export function scorePair(
           note: note
         };
       } catch (error) {
-        console.warn(`Error generating reason note for ${c.feature}:`, error);
         return {
           feature: c.feature,
           contribution: c.w * c.s,
@@ -277,7 +276,6 @@ function generateReasonNote(feature: Feature, seeker: UserProfile, candidate: Us
   
   // Ensure we never return undefined
   if (result === undefined || result === null) {
-    console.warn(`generateReasonNote returned ${result} for feature ${feature}, similarity ${similarity}`);
     return `Compatible in ${feature}`;
   }
   
@@ -307,7 +305,9 @@ export function selectTopWithMMR(
 
   // Sort by score
   const byScore = [...scored].sort((a, b) => b.pct - a.pct);
-  const chosen: MatchCandidate[] = [{ ...byScore[0], label: 'BEST' }];
+  const firstCandidate = byScore[0];
+  if (!firstCandidate?.user) return [];
+  const chosen: MatchCandidate[] = [{ ...firstCandidate, label: 'BEST' }];
   const pool = byScore.slice(1);
 
   // MMR selection for diversity
@@ -319,12 +319,12 @@ export function selectTopWithMMR(
       const candidate = pool[i];
 
       // Calculate max redundancy with already chosen
-      const redundancy = Math.max(
-        ...chosen.map(match => candidateSimilarity(candidate.user, match.user))
-      );
+      const redundancy = candidate?.user ? Math.max(
+        ...chosen.map(match => candidateSimilarity(candidate.user!, match.user))
+      ) : 0;
 
       // MMR score: balance quality vs diversity
-      const mmrValue = lambda * candidate.pct - (1 - lambda) * redundancy * 100;
+      const mmrValue = lambda * (candidate?.pct || 0) - (1 - lambda) * redundancy * 100;
 
       if (mmrValue > bestValue) {
         bestValue = mmrValue;
@@ -333,7 +333,9 @@ export function selectTopWithMMR(
     }
 
     const selected = pool.splice(bestIdx, 1)[0];
-    chosen.push({ ...selected, label: 'POTENTIAL' });
+    if (selected?.user) {
+      chosen.push({ ...selected, label: 'POTENTIAL' });
+    }
   }
 
   return chosen;

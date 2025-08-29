@@ -1,4 +1,5 @@
 import { CSPFilters, UserProfile, PartnerPreferences } from './types';
+import { logger } from '@/lib/logging';
 
 /**
  * Generate SQL query for CSP-based candidate filtering
@@ -177,7 +178,7 @@ export function parsePartnerPreferences(raw: any): PartnerPreferences | null {
         : undefined,
     };
   } catch (error) {
-    console.error('Error parsing partner preferences:', error);
+    logger.error('Error parsing partner preferences', {}, error);
     return null;
   }
 }
@@ -192,7 +193,7 @@ export function passesConstraints(
 ): boolean {
   // If no preferences are set, allow all candidates
   if (!seekerPrefs?.dealBreakers) {
-    console.log(`✅ No deal-breakers set for candidate ${candidate.id}, allowing match`);
+    logger.debug('No deal-breakers set, allowing match', { candidateId: candidate.id });
     return true;
   }
 
@@ -201,14 +202,12 @@ export function passesConstraints(
   // Only check deal-breakers if they are explicitly set and preferences exist
   if (dealBreakers.prayerFrequency && seekerPrefs.acceptPrayer && seekerPrefs.acceptPrayer.length > 0) {
     if (!seekerPrefs.acceptPrayer.includes(candidate.prayerFrequency)) {
-      console.log(`❌ Prayer frequency deal-breaker: ${candidate.prayerFrequency} not in ${seekerPrefs.acceptPrayer}`);
       return false;
     }
   }
 
   if (dealBreakers.children && seekerPrefs.acceptWantsChildren && seekerPrefs.acceptWantsChildren.length > 0) {
     if (!seekerPrefs.acceptWantsChildren.includes(candidate.wantsChildren)) {
-      console.log(`❌ Wants children deal-breaker: ${candidate.wantsChildren} not in ${seekerPrefs.acceptWantsChildren}`);
       return false;
     }
   }
@@ -216,32 +215,27 @@ export function passesConstraints(
   // Check hasChildren deal-breaker
   if (dealBreakers.children && seekerPrefs.acceptHasChildren && seekerPrefs.acceptHasChildren.length > 0) {
     if (!seekerPrefs.acceptHasChildren.includes(candidate.hasChildren)) {
-      console.log(`❌ Has children deal-breaker: ${candidate.hasChildren} not in ${seekerPrefs.acceptHasChildren}`);
       return false;
     }
   }
 
   if (dealBreakers.smokingView && seekerPrefs.acceptSmoking && seekerPrefs.acceptSmoking.length > 0) {
     if (!seekerPrefs.acceptSmoking.includes(candidate.smokingView)) {
-      console.log(`❌ Smoking view deal-breaker: ${candidate.smokingView} not in ${seekerPrefs.acceptSmoking}`);
       return false;
     }
   }
 
   if (dealBreakers.educationLevel && seekerPrefs.acceptEducation && seekerPrefs.acceptEducation.length > 0) {
     if (!seekerPrefs.acceptEducation.includes(candidate.educationLevel)) {
-      console.log(`❌ Education deal-breaker: ${candidate.educationLevel} not in ${seekerPrefs.acceptEducation}`);
       return false;
     }
   }
 
   if (dealBreakers.city && seekerPrefs.acceptCities && seekerPrefs.acceptCities.length > 0) {
     if (!seekerPrefs.acceptCities.includes(candidate.city)) {
-      console.log(`❌ City deal-breaker: ${candidate.city} not in ${seekerPrefs.acceptCities}`);
       return false;
     }
   }
 
-  console.log(`✅ Candidate ${candidate.id} passes all constraint checks`);
   return true;
 }

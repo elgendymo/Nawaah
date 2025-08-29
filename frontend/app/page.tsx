@@ -43,7 +43,6 @@ export default function HomePage() {
           setIsAuthenticated(false);
         }
       } catch (error: unknown) {
-        console.log('Authentication check failed:', error);
         setIsAuthenticated(false);
         setAuthError('Authentication session expired. Please sign in again.');
       } finally {

@@ -1,44 +1,73 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { apiFetchClient } from '@/lib/net/apiFetch.client';
+import { apiPost } from '@/lib/net/apiFetch.client';
+import { Phase1ProfileRequestSchema, Phase1ProfileResponseSchema, type Phase1ProfileRequest, type Phase1ProfileResponse } from '@/contracts/profile';
+import { getErrorMessage } from '@/lib/ui/errorMap';
+
+type RouteMap = Record<'phase1' | 'phase2' | 'dashboard', string>;
 
 export default function Phase1Form() {
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [age, setAge] = useState('');
-  const [city, setCity] = useState('');
-  const [gender, setGender] = useState('');
-  const [error, setError] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const [firstName, setFirstName] = useState<string>('');
+  const [lastName, setLastName] = useState<string>('');
+  const [age, setAge] = useState<string>('');
+  const [city, setCity] = useState<string>('');
+  const [gender, setGender] = useState<string>('');
+  const [error, setError] = useState<string>('');
+  const [isLoading, setIsLoading] = useState<boolean>(false);
   const router = useRouter();
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setIsLoading(true);
     setError('');
     
     try {
-      const response = await apiFetchClient('/api/profile/phase1', {
-        method: 'POST',
-        body: {
-          firstName,
-          lastName,
-          age: parseInt(age),
-          city,
-          gender,
-        },
-      });
+      // Validate gender as enum type
+      if (!['male', 'female', 'other'].includes(gender)) {
+        setError('Please select a valid gender');
+        setIsLoading(false);
+        return;
+      }
+      
+      const requestData: Phase1ProfileRequest = {
+        firstName,
+        lastName,
+        age: parseInt(age, 10),
+        city,
+        gender: gender as 'male' | 'female' | 'other',
+      };
+      
+      // Validate request data
+      const validationResult = Phase1ProfileRequestSchema.safeParse(requestData);
+      if (!validationResult.success) {
+        setError(getErrorMessage('invalid_input'));
+        setIsLoading(false);
+        return;
+      }
+      
+      const response = await apiPost<Phase1ProfileRequest, Phase1ProfileResponse>(
+        '/api/profile/phase1',
+        requestData,
+        Phase1ProfileResponseSchema
+      );
 
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to save profile');
+        setError(getErrorMessage(response.errorCode ?? 'phase1_save_failed'));
+        setIsLoading(false);
+        return;
       }
+      
+      const routeMap: RouteMap = {
+        phase1: '/onboarding/phase1',
+        phase2: '/onboarding/phase2',
+        dashboard: '/dashboard'
+      };
 
-      router.push('/onboarding/phase2');
-    } catch (error) {
-      console.error('Phase1 form error:', error);
-      setError(error instanceof Error ? error.message : 'Failed to save your information. Please try again.');
+      router.push(routeMap[response.next] ?? '/onboarding/phase2');
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : getErrorMessage('phase1_save_failed');
+      setError(errorMessage);
       setIsLoading(false);
     }
   };
@@ -62,7 +91,7 @@ export default function Phase1Form() {
           required
           className="input-field"
           value={firstName}
-          onChange={e => setFirstName(e.target.value)}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFirstName(e.target.value)}
         />
       </div>
 
@@ -76,7 +105,7 @@ export default function Phase1Form() {
           required
           className="input-field"
           value={lastName}
-          onChange={e => setLastName(e.target.value)}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLastName(e.target.value)}
         />
       </div>
 
@@ -92,7 +121,7 @@ export default function Phase1Form() {
           max="100"
           className="input-field"
           value={age}
-          onChange={e => setAge(e.target.value)}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setAge(e.target.value)}
         />
       </div>
 
@@ -106,7 +135,7 @@ export default function Phase1Form() {
           required
           className="input-field"
           value={city}
-          onChange={e => setCity(e.target.value)}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCity(e.target.value)}
         />
       </div>
 
@@ -119,11 +148,12 @@ export default function Phase1Form() {
           required
           className="input-field"
           value={gender}
-          onChange={e => setGender(e.target.value)}
+          onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setGender(e.target.value)}
         >
           <option value="">Select gender</option>
           <option value="male">Male</option>
           <option value="female">Female</option>
+          <option value="other">Other</option>
         </select>
       </div>
 

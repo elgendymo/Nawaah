@@ -147,8 +147,8 @@ describe('MatchingService', () => {
       expect(result.length).toBeLessThanOrEqual(4);
 
       if (result.length > 0) {
-        expect(result[0].label).toBe('BEST');
-        expect(result[0].pct).toBeGreaterThanOrEqual(50); // Updated from 70% to 50%
+        expect(result[0]?.label).toBe('BEST');
+        expect(result[0]?.pct).toBeGreaterThanOrEqual(50); // Updated from 70% to 50%
       }
     });
 

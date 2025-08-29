@@ -59,7 +59,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }
     } catch (err) {
       if (err instanceof Error) {
-        secureLog.warn('community.invalid_token', { requestId, error: err.message });
+        secureLog.warn('community.invalid_token', { requestId, error: String(err) });
       } else {
         secureLog.warn('community.invalid_token', { requestId, error: String(err) });
       }

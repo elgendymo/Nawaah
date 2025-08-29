@@ -54,7 +54,7 @@ describe('Matching Engine - Similarity Scoring', () => {
 
       expect(result.pct).toBe(100);
       expect(result.reasons).toHaveLength(3);
-      expect(result.reasons[0].contribution).toBeGreaterThan(0);
+      expect(result.reasons[0]?.contribution).toBeGreaterThan(0);
     });
 
     test('high compatibility with minor differences should score 85-95%', () => {
@@ -214,7 +214,7 @@ describe('Matching Engine - Similarity Scoring', () => {
       
       // Verify reasons are generated correctly
       expect(result.reasons).toHaveLength(3);
-      expect(result.reasons[0].contribution).toBeGreaterThan(0);
+      expect(result.reasons[0]?.contribution).toBeGreaterThan(0);
     });
 
     test('different cities without relocation flexibility should score 0', () => {
@@ -261,7 +261,7 @@ describe('Matching Engine - Similarity Scoring', () => {
           const prevCandidate = createUserProfile({
             id: `candidate-${index-1}`,
             gender: 'MALE',
-            prayerFrequency: candidates[index-1].freq as any
+            prayerFrequency: candidates[index-1]?.freq as any
           });
           const prevResult = scorePair(baseSeeker, null, prevCandidate, null);
           expect(result.pct).toBeLessThanOrEqual(prevResult.pct);
@@ -370,9 +370,9 @@ describe('Matching Engine - Similarity Scoring', () => {
       const result = scorePair(seeker, null, candidate, null);
 
       expect(result.reasons).toHaveLength(3);
-      expect(result.reasons[0].feature).toBeDefined();
-      expect(result.reasons[0].note).toBeDefined();
-      expect(result.reasons[0].contribution).toBeGreaterThan(0);
+      expect(result.reasons[0]?.feature).toBeDefined();
+      expect(result.reasons[0]?.note).toBeDefined();
+      expect(result.reasons[0]?.contribution).toBeGreaterThan(0);
 
       // Verify that all reasons have valid notes
       for (const reason of result.reasons) {
@@ -391,9 +391,10 @@ describe('Matching Engine - Similarity Scoring', () => {
       );
 
       for (let i = 1; i < result.reasons.length; i++) {
-        expect(result.reasons[i-1].contribution).toBeGreaterThanOrEqual(
-          result.reasons[i].contribution
-        );
+        const prevIndex = i - 1;
+        const prevContrib = result.reasons[prevIndex]?.contribution || 0;
+        const currContrib = result.reasons[i]?.contribution || 0;
+        expect(prevContrib).toBeGreaterThanOrEqual(currContrib);
       }
     });
   });
@@ -433,9 +434,9 @@ describe('Matching Engine - MMR Diversity Selection', () => {
 
       const result = selectTopWithMMR(candidates);
 
-      expect(result[0].user.id).toBe('candidate-2');
-      expect(result[0].label).toBe('BEST');
-      expect(result[0].pct).toBe(85);
+      expect(result[0]?.user.id).toBe('candidate-2');
+      expect(result[0]?.label).toBe('BEST');
+      expect(result[0]?.pct).toBe(85);
     });
 
     test('should limit selection to maximum 4 candidates', () => {
@@ -446,7 +447,7 @@ describe('Matching Engine - MMR Diversity Selection', () => {
       const result = selectTopWithMMR(candidates);
 
       expect(result).toHaveLength(4);
-      expect(result[0].label).toBe('BEST');
+      expect(result[0]?.label).toBe('BEST');
       expect(result.slice(1).every(m => m.label === 'POTENTIAL')).toBe(true);
     });
 
@@ -460,7 +461,7 @@ describe('Matching Engine - MMR Diversity Selection', () => {
       const result = selectTopWithMMR(candidates);
 
       expect(result).toHaveLength(1);
-      expect(result[0].label).toBe('BEST');
+      expect(result[0]?.label).toBe('BEST');
     });
   });
 
@@ -476,7 +477,7 @@ describe('Matching Engine - MMR Diversity Selection', () => {
 
       const result = selectTopWithMMR(candidates, 0.8); // Higher lambda = more quality focused
 
-      expect(result[0].user.id).toBe('similar-1'); // Best score
+      expect(result[0]?.user.id).toBe('similar-1'); // Best score
       expect(result).toHaveLength(3);
 
       // Should include the diverse candidate
@@ -531,7 +532,7 @@ describe('Matching Engine - MMR Diversity Selection', () => {
 
       const result = selectTopWithMMR(candidates);
 
-      expect(result[0].user.id).toBe('identical'); // Best score
+      expect(result[0]?.user.id).toBe('identical'); // Best score
       expect(result).toHaveLength(3);
 
       // The different candidate should be more likely to be selected than similar
@@ -567,7 +568,7 @@ describe('Matching Engine - MMR Diversity Selection', () => {
       const result = selectTopWithMMR(candidates);
 
       expect(result).toHaveLength(4);
-      expect(result[0].label).toBe('BEST');
+      expect(result[0]?.label).toBe('BEST');
       expect(result.slice(1).every(m => m.label === 'POTENTIAL')).toBe(true);
     });
   });
@@ -709,7 +710,7 @@ describe('Integration Tests - Full Matching Pipeline', () => {
     const finalMatches = selectTopWithMMR(qualifiedCandidates);
 
     expect(finalMatches.length).toBeGreaterThan(0);
-    expect(finalMatches[0].label).toBe('BEST');
-    expect(finalMatches[0].user.id).toBe('perfect-match');
+    expect(finalMatches[0]?.label).toBe('BEST');
+    expect(finalMatches[0]?.user.id).toBe('perfect-match');
   });
 });

@@ -86,7 +86,6 @@ export default function ProfileCompletePage() {
 					setRankings(existingRankings.sort((a, b) => a.rank - b.rank));
 				}
 			} catch (err) {
-				console.error('Failed to load profile');
 			}
 		};
 
@@ -113,7 +112,9 @@ export default function ProfileCompletePage() {
 
 		// Remove dragged item and insert at new position
 		const [removed] = newRankings.splice(draggedIndex, 1);
-		newRankings.splice(targetIndex, 0, removed);
+		if (removed) {
+			newRankings.splice(targetIndex, 0, removed);
+		}
 
 		// Update ranks
 		const updatedRankings = newRankings.map((item, index) => ({
@@ -132,7 +133,11 @@ export default function ProfileCompletePage() {
 		if (toIndex < 0 || toIndex >= newRankings.length) return;
 
 		// Swap items
-		[newRankings[fromIndex], newRankings[toIndex]] = [newRankings[toIndex], newRankings[fromIndex]];
+		const fromItem = newRankings[fromIndex];
+		const toItem = newRankings[toIndex];
+		if (fromItem && toItem) {
+			[newRankings[fromIndex], newRankings[toIndex]] = [toItem, fromItem];
+		}
 
 		// Update ranks
 		const updatedRankings = newRankings.map((item, index) => ({

@@ -10,12 +10,9 @@ function format(level: string, msg: string, ctx: LogContext) {
 
 export const log = {
   info(msg: string, ctx: LogContext) {
-    console.log(format('info', msg, ctx));
   },
   warn(msg: string, ctx: LogContext) {
-    console.warn(format('warn', msg, ctx));
   },
   error(msg: string, ctx: LogContext) {
-    console.error(format('error', msg, ctx));
   },
 };

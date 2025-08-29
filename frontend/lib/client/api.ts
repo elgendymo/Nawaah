@@ -1,37 +1,32 @@
-import { apiFetchClient } from '@/lib/net/apiFetch.client';
-import { json } from '@/lib/net/apiFetch.helpers';
-import { VerifyAccessResult, VerifyAccessNext } from '@/lib/api/types';
+import { apiPost } from '@/lib/net/apiFetch.client';
+import { VerifyAccessResponseSchema, VerifyAccessRequestSchema } from '@/src/contracts/access';
+import { ContactUpsertResponseSchema } from '@/src/contracts/contact';
+import type { VerifyAccessResponse, VerifyAccessNext } from '@/src/contracts/access';
 
-export async function verifyAccess(code: string): Promise<VerifyAccessResult> {
+export async function verifyAccess(code: string): Promise<VerifyAccessResponse> {
   try {
     const normalizedCode = code.trim().toLowerCase();
-    const res = await apiFetchClient('/api/access/verify', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ code: normalizedCode }),
-    });
-    return await json<VerifyAccessResult>(res);
+    return await apiPost(
+      '/api/access/verify',
+      { code: normalizedCode },
+      VerifyAccessResponseSchema
+    );
   } catch {
-    return { ok: false, next: 'collect_contact', errorCode: 'network_error' };
+    return { ok: false, next: 'collect_contact', errorCode: 'server_error', traceId: '' };
   }
 }
 
 export async function saveContact(payload: {
   email: string;
   phone?: string;
-}): Promise<{ ok: boolean; next: VerifyAccessNext; errorCode?: string }> {
+}): Promise<{ ok: boolean; next: VerifyAccessNext; errorCode?: string; traceId: string }> {
   try {
-    const res = await apiFetchClient('/api/onboarding/contact', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
-    return await json<{ ok: boolean; next: VerifyAccessNext; errorCode?: string }>(res);
+    return await apiPost(
+      '/api/onboarding/contact',
+      payload,
+      ContactUpsertResponseSchema
+    );
   } catch {
-    return { ok: false, next: 'collect_contact', errorCode: 'network_error' };
+    return { ok: false, next: 'collect_contact', errorCode: 'server_error', traceId: '' };
   }
 }

@@ -5,7 +5,6 @@ const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
 
 if (!supabaseUrl || !supabaseKey) {
   if (typeof window !== 'undefined') {
-    console.error('Missing Supabase environment variables');
   }
 }
 

@@ -52,7 +52,7 @@ export default async function handler(
     const { data, error } = await db.getMatchesForSeeker(seekerId);
     const durationMs = Date.now() - start;
     if (error) {
-      secureLog.error('matches.fetch_failed', { seekerId, error: error.message, durationMs });
+      secureLog.error('matches.fetch_failed', { seekerId, error: String(error), durationMs });
       return res.status(500).json({ error: 'failed_to_fetch_matches' });
     }
 
@@ -63,7 +63,7 @@ export default async function handler(
     });
     return res.status(200).json({ matches: data ?? [] });
   } catch (err: any) {
-    secureLog.error('matches.fetch_error', { seekerId, error: err.message });
+    secureLog.error('matches.fetch_error', { seekerId, error: String(err) });
     return res.status(500).json({ error: 'internal_server_error' });
   }
 }

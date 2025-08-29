@@ -155,17 +155,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         }
         
         results.processedSeekers++;
-      } catch (error: any) {
+      } catch (error: unknown) {
         results.failedSeekers++;
         results.errors.push({
           seekerId: seeker.id,
-          error: error.message
+          error: String(error)
         });
         
         secureLog.error('admin.backfill.seeker_error', {
           requestId,
           seekerId: seeker.id,
-          error: error.message
+          error: String(error)
         });
       }
     }
@@ -184,18 +184,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       results
     });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     secureLog.error('admin.backfill.error', {
       requestId,
       communityPoolId,
-      error: error.message,
+      error: String(error),
     });
 
     return res.status(500).json({
       error: 'internal_server_error',
       message: 'Backfill operation failed',
       requestId,
-      details: process.env.NODE_ENV === 'development' ? error.message : undefined
+      details: process.env.NODE_ENV === 'development' ? String(error) : undefined
     });
   }
 }

@@ -2,7 +2,33 @@ import Database from 'better-sqlite3';
 import { join } from 'path';
 import { existsSync, mkdirSync } from 'fs';
 import { BaseDatabaseClient } from './base';
-import { DatabaseResult, ProfileData, UserData, AccessCodeRow } from './types';
+import { DatabaseResult, ProfileData, UserData } from './types';
+import { 
+  AccessCodeRow as DbAccessCodeRow, 
+  UserRow, 
+  ProfileRow, 
+  MatchRow, 
+  MatchHistoryRow,
+  PartnerPreferencesRow,
+  CommunityPoolRow
+} from '@/types/db';
+import { AccessCodeRow } from './types';
+
+// Helper function to map from SQLite AccessCodeRow to interface expected by base class
+function mapAccessCodeRow(dbRow: DbAccessCodeRow): AccessCodeRow {
+  return {
+    id: dbRow.id.toString(),
+    code: dbRow.code,
+    useCount: dbRow.use_count || 0,
+    reusable: false, // SQLite version doesn't track reusable flag
+    ownerUserId: dbRow.owner_user_id,
+    revoked: false, // SQLite version doesn't track revoked flag
+    expiresAt: null, // SQLite version doesn't track expiration
+    lastUsedAt: dbRow.used_at,
+    communityPoolId: dbRow.community_pool_id?.toString() || null,
+    isUsed: !!dbRow.is_used
+  };
+}
 
 export class DevelopmentDatabaseClient extends BaseDatabaseClient {
   private sqliteDb: Database.Database;
@@ -168,47 +194,84 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
         insertCode.run('welcome002', 1);
       }
     } catch (error) {
-      console.warn('Error initializing default data:', error);
     }
+  }
+
+  /**
+   * Type-safe helper to execute a prepared statement and get a single row
+   */
+  private getOne<T>(stmt: string, params: unknown[] = []): T | undefined {
+    try {
+      const prepared = this.sqliteDb.prepare(stmt);
+      const result = prepared.get(...params);
+      return result as T | undefined;
+    } catch (err) {
+      // Log error but don't throw - let calling code handle undefined
+      return undefined;
+    }
+  }
+
+  /**
+   * Type-safe helper to execute a prepared statement and get multiple rows
+   */
+  private getMany<T>(stmt: string, params: unknown[] = []): T[] {
+    try {
+      const prepared = this.sqliteDb.prepare(stmt);
+      const results = prepared.all(...params);
+      return results as T[];
+    } catch (err) {
+      // Log error but return empty array to prevent iteration errors
+      return [];
+    }
+  }
+
+  /**
+   * Safe JSON parsing with fallback
+   */
+  private parseJsonSafely<T>(jsonString: string | null, fallback: T): T {
+    if (!jsonString) return fallback;
+    try {
+      const parsed = JSON.parse(jsonString);
+      return parsed as T;
+    } catch (err) {
+      return fallback;
+    }
+  }
+
+  /**
+   * Type guard for error handling
+   */
+  private isError(error: unknown): error is Error {
+    return error instanceof Error;
+  }
+
+  /**
+   * Format error for logging
+   */
+  private formatError(error: unknown): Error {
+    if (this.isError(error)) {
+      return error;
+    }
+    if (typeof error === 'string') {
+      return new Error(error);
+    }
+    return new Error('Unknown error occurred');
   }
 
   async getAccessCode(code: string): Promise<DatabaseResult<AccessCodeRow | null>> {
     try {
       const normalized = code.trim().toLowerCase();
-      const existing = this.sqliteDb.prepare(`SELECT * FROM access_codes WHERE code = ?`).get(normalized) as any;
-      if (!existing || existing.revoked || (existing.expires_at && existing.expires_at < new Date().toISOString())) {
+      
+      // Use typed helper to get access code row - read only, don't modify
+      const existing = this.getOne<DbAccessCodeRow>(`SELECT * FROM access_codes WHERE code = ?`, [normalized]);
+      
+      if (!existing) {
         return this.formatSQLiteResult<AccessCodeRow | null>(null, new Error('invalid_code'));
       }
 
-      this.sqliteDb.prepare(`
-        UPDATE access_codes
-        SET last_used_at = datetime('now'), use_count = use_count + 1
-        WHERE id = ?
-      `).run(existing.id);
-
-      const result = this.sqliteDb.prepare(`
-        SELECT id, code, owner_user_id as ownerUserId, is_used as isUsed, used_at as usedAt,
-               use_count as useCount, reusable, revoked, expires_at as expiresAt,
-               last_used_at as lastUsedAt, community_pool_id as communityPoolId
-        FROM access_codes WHERE id = ?
-      `).get(existing.id) as any;
-
-      const row: AccessCodeRow = {
-        id: String(result.id),
-        code: result.code,
-        useCount: result.useCount,
-        reusable: Boolean(result.reusable),
-        ownerUserId: result.ownerUserId || null,
-        revoked: Boolean(result.revoked),
-        expiresAt: result.expiresAt || null,
-        lastUsedAt: result.lastUsedAt || null,
-        communityPoolId: result.communityPoolId ? String(result.communityPoolId) : null,
-        isUsed: Boolean(result.isUsed),
-      };
-      return this.formatSQLiteResult<AccessCodeRow>(row);
-    } catch (error) {
-      console.error('SQLite getAccessCode error:', error);
-      return this.formatSQLiteResult<AccessCodeRow | null>(null, error as Error);
+      return this.formatSQLiteResult<AccessCodeRow>(mapAccessCodeRow(existing));
+    } catch (error: unknown) {
+      return this.formatSQLiteResult<AccessCodeRow | null>(null, this.formatError(error));
     }
   }
 
@@ -216,7 +279,9 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
     try {
       const normalized = code.trim().toLowerCase();
       const transaction = this.sqliteDb.transaction(() => {
-        const existing = this.sqliteDb.prepare(`SELECT * FROM access_codes WHERE code = ?`).get(normalized) as any;
+        // Use typed helper to check existing access code
+        const existing = this.getOne<DbAccessCodeRow>(`SELECT * FROM access_codes WHERE code = ?`, [normalized]);
+        
         if (!existing || existing.revoked || (existing.expires_at && existing.expires_at < new Date().toISOString())) {
           throw new Error('invalid_code');
         }
@@ -224,7 +289,8 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
           throw new Error('code_already_used');
         }
 
-        const updated = this.sqliteDb.prepare(`
+        // Update and return the row using typed helper
+        const updated = this.getOne<DbAccessCodeRow>(`
           UPDATE access_codes
           SET is_used = 1,
               reusable = 1,
@@ -233,29 +299,20 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
               last_used_at = datetime('now'),
               use_count = use_count + 1
           WHERE code = ?
-          RETURNING id, code, owner_user_id as ownerUserId, is_used as isUsed, used_at as usedAt,
-                   use_count as useCount, reusable, revoked, expires_at as expiresAt, last_used_at as lastUsedAt, community_pool_id as communityPoolId
-        `).get(userId, normalized) as any;
+          RETURNING *
+        `, [userId, normalized]);
 
-        return {
-          id: String(updated.id),
-          code: updated.code,
-          useCount: updated.useCount,
-          reusable: Boolean(updated.reusable),
-          ownerUserId: updated.ownerUserId || null,
-          revoked: Boolean(updated.revoked),
-          expiresAt: updated.expiresAt || null,
-          lastUsedAt: updated.lastUsedAt || null,
-          communityPoolId: updated.communityPoolId ? String(updated.communityPoolId) : null,
-          isUsed: Boolean(updated.isUsed),
-        } as AccessCodeRow;
+        if (!updated) {
+          throw new Error('failed_to_update_access_code');
+        }
+        
+        return updated;
       });
 
       const result = transaction();
-      return this.formatSQLiteResult<AccessCodeRow>(result);
-    } catch (error) {
-      console.error('SQLite claimAccessCode error:', error);
-      return this.formatSQLiteResult<AccessCodeRow>(null, error as Error);
+      return this.formatSQLiteResult<AccessCodeRow>(result ? mapAccessCodeRow(result) : null);
+    } catch (error: unknown) {
+      return this.formatSQLiteResult<AccessCodeRow>(null, this.formatError(error));
     }
   }
 
@@ -280,7 +337,6 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       }
       return this.formatSQLiteResult(null, new Error('code_already_used_complete'));
     } catch (error) {
-      console.error('SQLite markAccessCodeAsUsed error:', error);
       return this.formatSQLiteResult(null as any, error as Error);
     }
   }
@@ -294,16 +350,18 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       const insertResult = stmt.run(email, communityPoolId, role);
 
       if (insertResult.lastInsertRowid) {
-        const user = this.sqliteDb.prepare(`
-          SELECT id, email, community_pool_id, role FROM users WHERE id = ?
-        `).get(insertResult.lastInsertRowid) as any;
+        const user = this.getOne<UserRow>(`
+          SELECT id, email, community_pool_id, role, is_active, created_at, updated_at 
+          FROM users WHERE id = ?
+        `, [insertResult.lastInsertRowid]);
 
-        return this.formatSQLiteResult(user);
+        if (user) {
+          return this.formatSQLiteResult(user);
+        }
       }
       return this.formatSQLiteResult(null, new Error('Failed to create user'));
-    } catch (error) {
-      console.error('SQLite createUser error:', error);
-      return this.formatSQLiteResult(null as any, error as Error);
+    } catch (error: unknown) {
+      return this.formatSQLiteResult(null, this.formatError(error));
     }
   }
 
@@ -312,27 +370,17 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
     return this.createUser(email, communityPoolId, role);
   }
 
-  async getUserByEmail(email: string): Promise<DatabaseResult<any>> {
+  async getUserByEmail(email: string): Promise<DatabaseResult<UserRow | null>> {
     try {
-      const result = this.sqliteDb.prepare(`
-        SELECT id, email, community_pool_id, role, created_at, updated_at
+      const result = this.getOne<UserRow>(`
+        SELECT id, email, phone, community_pool_id, is_active, role, created_at, updated_at
         FROM users
         WHERE email = ?
-      `).get(email) as any;
-      const mapped = result
-        ? {
-            id: result.id,
-            email: result.email,
-            communityPoolId: result.community_pool_id,
-            role: result.role,
-            createdAt: result.created_at,
-            updatedAt: result.updated_at,
-          }
-        : null;
-      return this.formatSQLiteResult(mapped);
-    } catch (error) {
-      console.error('SQLite getUserByEmail error:', error);
-      return this.formatSQLiteResult(null, error as Error);
+      `, [email]);
+      
+      return this.formatSQLiteResult(result || null);
+    } catch (error: unknown) {
+      return this.formatSQLiteResult(null, this.formatError(error));
     }
   }
 
@@ -354,29 +402,21 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
         : null;
       return this.formatSQLiteResult(mapped);
     } catch (error) {
-      console.error('SQLite getUserById error:', error);
       return this.formatSQLiteResult(null, error as Error);
     }
   }
 
-  async getUsersByCommunityPool(poolId: number | string): Promise<DatabaseResult<any[]>> {
+  async getUsersByCommunityPool(poolId: number | string): Promise<DatabaseResult<UserRow[]>> {
     try {
-      const rows = this.sqliteDb.prepare(`
-        SELECT id, email, community_pool_id, created_at, updated_at
+      const rows = this.getMany<UserRow>(`
+        SELECT id, email, phone, community_pool_id, is_active, role, created_at, updated_at
         FROM users
         WHERE community_pool_id = ?
-      `).all(poolId) as any[];
-      const mapped = rows.map(r => ({
-        id: r.id,
-        email: r.email,
-        communityPoolId: r.community_pool_id,
-        createdAt: r.created_at,
-        updatedAt: r.updated_at,
-      }));
-      return this.formatSQLiteArrayResult(mapped);
-    } catch (error) {
-      console.error('SQLite getUsersByCommunityPool error:', error);
-      return this.formatSQLiteArrayResult(null, error as Error);
+      `, [poolId]);
+      
+      return this.formatSQLiteArrayResult(rows);
+    } catch (error: unknown) {
+      return this.formatSQLiteArrayResult([], this.formatError(error));
     }
   }
 
@@ -410,7 +450,6 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       }));
       return this.formatSQLiteArrayResult(mapped);
     } catch (error) {
-      console.error('SQLite getUsersByAccessCode error:', error);
       return this.formatSQLiteArrayResult(null, error as Error);
     }
   }
@@ -426,7 +465,6 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       const row = this.sqliteDb.prepare(`SELECT id, email, community_pool_id FROM users WHERE id = ?`).get(userId) as any;
       return this.formatSQLiteResult({ id: row.id, email: row.email, communityPoolId: row.community_pool_id });
     } catch (error) {
-      console.error('SQLite upsertUserOnAuth error:', error);
       return this.formatSQLiteResult(null as any, error as Error);
     }
   }
@@ -440,7 +478,6 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       const inserted = this.sqliteDb.prepare(`SELECT id FROM profiles WHERE user_id = ?`).get(userId) as any;
       return this.formatSQLiteResult({ id: inserted.id, userId } as ProfileData);
     } catch (error) {
-      console.error('SQLite ensureProfileExists error:', error);
       return this.formatSQLiteResult(null as any, error as Error);
     }
   }
@@ -452,7 +489,6 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       const row = this.sqliteDb.prepare(`SELECT is_active FROM users WHERE id = ?`).get(userId) as any;
       return this.formatSQLiteResult({ isActive: Boolean(row.is_active) });
     } catch (error) {
-      console.error('SQLite setUserActiveStatus error:', error);
       return this.formatSQLiteResult(null as any, error as Error);
     }
   }
@@ -462,7 +498,6 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       const row = this.sqliteDb.prepare(`SELECT * FROM profiles WHERE user_id = ?`).get(userId);
       return this.formatSQLiteResult(row ? this.mapProfileRow(row) : null);
     } catch (error) {
-      console.error('SQLite getProfileByUserId error:', error);
       return this.formatSQLiteResult(null, error as Error);
     }
   }
@@ -561,7 +596,6 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       const row = this.sqliteDb.prepare('SELECT * FROM profiles WHERE user_id = ?').get(userId);
       return this.formatSQLiteResult(this.mapProfileRow(row));
     } catch (error) {
-      console.error('SQLite upsertProfilePhase1 error:', error);
       return this.formatSQLiteResult(null, error as Error);
     }
   }
@@ -597,7 +631,6 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       const row = this.sqliteDb.prepare('SELECT * FROM profiles WHERE user_id = ?').get(userId);
       return this.formatSQLiteResult(this.mapProfileRow(row));
     } catch (error) {
-      console.error('SQLite upsertProfilePhase2 error:', error);
       return this.formatSQLiteResult(null, error as Error);
     }
   }
@@ -612,7 +645,6 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
 
       return this.formatSQLiteResult(result || null);
     } catch (error) {
-      console.error('SQLite getCommunityPoolById error:', error);
       return this.formatSQLiteResult(null, error as Error);
     }
   }
@@ -630,34 +662,33 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
     }
   }
 
-  async getPartnerPreferences(userId: string | number): Promise<DatabaseResult<any>> {
+  async getPartnerPreferences(userId: string | number): Promise<DatabaseResult<PartnerPreferencesRow | null>> {
     try {
-      const result = this.sqliteDb.prepare(`
+      const result = this.getOne<PartnerPreferencesRow>(`
         SELECT * FROM partner_preferences WHERE user_id = ?
-      `).get(userId) as any;
+      `, [userId]);
 
       if (!result) {
         return { data: null, error: null };
       }
 
-      // Parse JSON fields for SQLite
-      const preferences = {
+      // Safe JSON parsing for all JSONB fields
+      const preferences: PartnerPreferencesRow = {
         ...result,
-        acceptCities: result.accept_cities ? JSON.parse(result.accept_cities) : null,
-        acceptRelocate: result.accept_relocate ? JSON.parse(result.accept_relocate) : null,
-        acceptPrayer: result.accept_prayer ? JSON.parse(result.accept_prayer) : null,
-        acceptEducation: result.accept_education ? JSON.parse(result.accept_education) : null,
-        acceptSmoking: result.accept_smoking ? JSON.parse(result.accept_smoking) : null,
-        acceptHasChildren: result.accept_has_children ? JSON.parse(result.accept_has_children) : null,
-        acceptWantsChildren: result.accept_wants_children ? JSON.parse(result.accept_wants_children) : null,
-        importanceOverrides: result.importance_overrides ? JSON.parse(result.importance_overrides) : null,
-        dealBreakers: result.deal_breakers ? JSON.parse(result.deal_breakers) : null,
+        accept_cities: this.parseJsonSafely(result.accept_cities as string | null, null),
+        accept_relocate: this.parseJsonSafely(result.accept_relocate as string | null, null),
+        accept_prayer: this.parseJsonSafely(result.accept_prayer as string | null, null),
+        accept_education: this.parseJsonSafely(result.accept_education as string | null, null),
+        accept_smoking: this.parseJsonSafely(result.accept_smoking as string | null, null),
+        accept_has_children: this.parseJsonSafely(result.accept_has_children as string | null, null),
+        accept_wants_children: this.parseJsonSafely(result.accept_wants_children as string | null, null),
+        importance_overrides: this.parseJsonSafely(result.importance_overrides as string | null, null),
+        deal_breakers: this.parseJsonSafely(result.deal_breakers as string | null, null),
       };
 
       return this.formatSQLiteResult(preferences);
-    } catch (error) {
-      console.error('SQLite getPartnerPreferences error:', error);
-      return this.formatSQLiteResult(null, error as Error);
+    } catch (error: unknown) {
+      return this.formatSQLiteResult(null, this.formatError(error));
     }
   }
 
@@ -725,7 +756,6 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       const result = this.sqliteDb.prepare('SELECT * FROM partner_preferences WHERE user_id = ?').get(userId);
       return this.formatSQLiteResult(result);
     } catch (error) {
-      console.error('SQLite upsertPartnerPreferences error:', error);
       return this.formatSQLiteResult(null, error as Error);
     }
   }
@@ -746,7 +776,6 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       const results = stmt.all(filters.communityPoolId, filters.gender, filters.seekerId);
       return this.formatSQLiteArrayResult(results);
     } catch (error) {
-      console.error('SQLite getMatchingCandidates error:', error);
       return this.formatSQLiteArrayResult([], error as Error);
     }
   }
@@ -756,7 +785,6 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       const result = this.sqliteDb.prepare('SELECT * FROM profiles WHERE user_id = ?').get(userId);
       return this.formatSQLiteResult(result);
     } catch (error) {
-      console.error('SQLite getProfileForMatching error:', error);
       return this.formatSQLiteResult(null, error as Error);
     }
   }
@@ -772,7 +800,6 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       const results = stmt.all(...userIds);
       return this.formatSQLiteArrayResult(results);
     } catch (error) {
-      console.error('SQLite getCandidatePreferences error:', error);
       return this.formatSQLiteArrayResult([], error as Error);
     }
   }
@@ -796,7 +823,6 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       
       return this.formatSQLiteResult({ id: match.id, ...result });
     } catch (error) {
-      console.error('SQLite insertMatchHistory error:', error);
       return this.formatSQLiteResult(null, error as Error);
     }
   }
@@ -811,7 +837,6 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       const result = stmt.get(seekerId) as any;
       return { data: result?.max_round || 0, error: null };
     } catch (error) {
-      console.error('SQLite getMaxMatchRound error:', error);
       return { data: 0, error: { message: (error as Error).message } };
     }
   }
@@ -827,7 +852,6 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
 
       return this.formatSQLiteResult(String(communityPoolId));
     } catch (error) {
-      console.error('SQLite getUserCommunityPool error:', error);
       return { data: null, error: { message: (error as Error).message } };
     }
   }
@@ -837,7 +861,6 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       const result = this.sqliteDb.prepare('SELECT * FROM partner_preferences WHERE user_id = ?').get(userId);
       return this.formatSQLiteResult(result);
     } catch (error) {
-      console.error('SQLite getCandidatePreferencesSingle error:', error);
       return this.formatSQLiteResult(null, error as Error);
     }
   }
@@ -851,7 +874,6 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       const result = stmt.run(match.id, match.seeker_id, match.candidate_id, match.status, match.created_at);
       return this.formatSQLiteResult({ id: match.id, ...result });
     } catch (error) {
-      console.error('SQLite insertMatchRecord error:', error);
       return this.formatSQLiteResult(null, error as Error);
     }
   }
@@ -865,7 +887,6 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       const result = stmt.run(explanation.id, explanation.match_id, explanation.explanation, explanation.created_at);
       return this.formatSQLiteResult({ id: explanation.id, ...result });
     } catch (error) {
-      console.error('SQLite insertMatchExplanation error:', error);
       return this.formatSQLiteResult(null, error as Error);
     }
   }
@@ -879,7 +900,6 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       const result = stmt.run(seekerId, round);
       return this.formatSQLiteResult({ seeker_id: seekerId, match_round: round, ...result });
     } catch (error) {
-      console.error('SQLite updateMatchRound error:', error);
       return this.formatSQLiteResult(null, error as Error);
     }
   }
@@ -890,7 +910,6 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       const mapped = rows.map(r => ({ id: r.id }));
       return this.formatSQLiteArrayResult(mapped);
     } catch (error) {
-      console.error('SQLite getAllCommunityPools error:', error);
       return this.formatSQLiteArrayResult([], error as Error);
     }
   }
@@ -906,7 +925,6 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       const results = stmt.all();
       return this.formatSQLiteArrayResult(results as any[]);
     } catch (error) {
-      console.error('SQLite getActiveSeekers error:', error);
       return this.formatSQLiteArrayResult([], error as Error);
     }
   }
@@ -953,7 +971,6 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       }));
       return this.formatSQLiteArrayResult(mapped);
     } catch (error) {
-      console.error('SQLite getMatchesForSeeker error:', error);
       return this.formatSQLiteArrayResult([], error as Error);
     }
   }

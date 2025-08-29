@@ -9,7 +9,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-export async function GET(req: NextRequest) {
+export async function GET(req: NextRequest): Promise<NextResponse> {
   const requestId = randomUUID();
   const cfg = envConfig();
 
@@ -42,10 +42,16 @@ export async function GET(req: NextRequest) {
       await db.claimAccessCode(code, user.id);
     }
 
-    secureLog.info('auth.callback.success', { requestId, userId: user.id, code, pool });
+    secureLog.info('auth.callback.success', { 
+      requestId, 
+      userId: user.id ? 'provided' : 'missing', 
+      code: code ? 'provided' : 'missing', 
+      pool: pool ? 'provided' : 'missing' 
+    });
     return NextResponse.redirect(new URL('/dashboard', req.nextUrl));
-  } catch (err: any) {
-    secureLog.error('auth.callback.error', { requestId, err: err.message });
+  } catch (error: unknown) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    secureLog.error('auth.callback.error', { requestId, err: errorMessage });
     return NextResponse.redirect(new URL('/login', req.nextUrl));
   }
 }

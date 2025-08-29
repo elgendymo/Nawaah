@@ -33,7 +33,6 @@ export function DashboardHeader() {
           setUserName(profileData.name || 'User');
         }
       } catch (err) {
-        console.error('Failed to load user data');
       }
     };
 
@@ -45,7 +44,6 @@ export function DashboardHeader() {
           await loadUserData();
         }
       } catch (error) {
-        console.error('Auth check failed:', error);
       }
     };
     
@@ -57,7 +55,6 @@ export function DashboardHeader() {
       await apiFetchClient('/api/auth/logout', { method: 'POST' });
       router.push('/');
     } catch (error) {
-      console.error('Logout failed:', error);
       // Force redirect even if logout fails
       router.push('/');
     }

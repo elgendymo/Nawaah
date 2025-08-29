@@ -2,6 +2,7 @@ import type { NextApiResponse } from 'next';
 import { z } from 'zod';
 import { db } from '@/lib/server/database';
 import { corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware, authMiddleware, AuthenticatedRequest } from '@/lib/server/middleware';
+import { secureLog } from '@/lib/server/sanitizeLog';
 
 export const config = {
   runtime: 'nodejs',
@@ -49,7 +50,7 @@ const Phase1Schema = z.object({
 
 export default async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
   const startTime = Date.now();
-  console.log('📝 Phase1 Profile API - Request started', {
+  secureLog.info('📝 Phase1 Profile API - Request started', {
     method: req.method,
     timestamp: new Date().toISOString(),
     userAgent: req.headers['user-agent'],
@@ -61,36 +62,36 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
     securityHeadersMiddleware(req, res);
 
     if (corsMiddleware(req, res)) {
-      console.log('❌ Phase1 Profile API - CORS failed');
+      secureLog.info('❌ Phase1 Profile API - CORS failed');
       return;
     }
 
     // Rate limiting
     if (rateLimitMiddleware(req, res, {windowMs: 15 * 60 * 1000, max: 100})) {
-      console.log('⚠️ Phase1 Profile API - Rate limit exceeded');
+      secureLog.info('⚠️ Phase1 Profile API - Rate limit exceeded');
       return;
     }
 
     // Authenticate user
     const authResult = await authMiddleware(req, res);
     if (authResult) {
-      console.log('🔒 Phase1 Profile API - Authentication failed for user:', req.userId || 'unknown');
+      secureLog.info('🔒 Phase1 Profile API - Authentication failed for user:', req.userId || 'unknown');
       return;
     }
 
     // Now we can safely log the authenticated user ID
-    console.log('✅ Phase1 Profile API - User authenticated', {
+    secureLog.info('✅ Phase1 Profile API - User authenticated', {
       userId: req.userId,
       method: req.method
     });
 
     if (req.method !== 'POST') {
-      console.log('❌ Phase1 Profile API - Invalid method:', req.method);
+      secureLog.info('❌ Phase1 Profile API - Invalid method:', req.method);
       res.setHeader('Allow', ['POST']);
       return res.status(405).json({ error: 'Method not allowed' });
     }
 
-    console.log('🔍 Phase1 Profile API - Validating payload', {
+    secureLog.info('🔍 Phase1 Profile API - Validating payload', {
       userId: req.userId,
       payloadKeys: Object.keys(req.body || {}),
       payloadSample: {
@@ -106,7 +107,7 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
 
     const parsed = Phase1Schema.safeParse(req.body);
     if (!parsed.success) {
-      console.error('❌ Phase1 Profile API - Validation failed', {
+      secureLog.error('❌ Phase1 Profile API - Validation failed', {
         userId: req.userId,
         errors: parsed.error.flatten(),
         receivedData: req.body
@@ -118,14 +119,14 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
       });
     }
 
-    console.log('✅ Phase1 Profile API - Validation passed, saving to database', {
+    secureLog.info('✅ Phase1 Profile API - Validation passed, saving to database', {
       userId: req.userId
     });
 
     const { data: profile, error } = await db.upsertProfilePhase1(req.userId!, parsed.data);
     
     if (error) {
-      console.error('❌ Phase1 Profile API - Database error', {
+      secureLog.error('❌ Phase1 Profile API - Database error', {
         userId: req.userId,
         error: error.message || error,
         duration: Date.now() - startTime
@@ -136,7 +137,7 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
       });
     }
 
-    console.log('✅ Phase1 Profile API - Success', {
+    secureLog.info('✅ Phase1 Profile API - Success', {
       userId: req.userId,
       profileId: profile?.id,
       duration: Date.now() - startTime
@@ -144,7 +145,7 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
 
     return res.status(200).json({ success: true, profile });
   } catch (error) {
-    console.error('💥 Phase1 Profile API - Unexpected error', {
+    secureLog.error('💥 Phase1 Profile API - Unexpected error', {
       userId: req.userId,
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,

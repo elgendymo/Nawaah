@@ -1,5 +1,6 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import { envConfig } from '@/lib/server/envConfig';
+import { secureLog } from '@/lib/server/sanitizeLog';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -31,7 +32,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     };
 
     // eslint-disable-next-line no-console
-    console.log('🔍 Environment check:', envCheck);
+    secureLog.info('🔍 Environment check:', envCheck);
 
     if (config.useSupabase && (!config.supabaseUrl || !config.serviceKey)) {
       return res.status(500).json({
@@ -59,7 +60,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
         if (error) {
           // eslint-disable-next-line no-console
-          console.error('❌ Supabase query error:', error);
+          secureLog.error('❌ Supabase query error:', error);
           return res.status(500).json({
             error: 'Supabase connection failed',
             details: error.message,
@@ -78,7 +79,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
       } catch (connectionError) {
         // eslint-disable-next-line no-console
-        console.error('❌ Supabase connection error:', connectionError);
+        secureLog.error('❌ Supabase connection error:', connectionError);
         return res.status(500).json({
           error: 'Supabase connection failed',
           details: connectionError instanceof Error ? connectionError.message : 'Connection error',
@@ -99,7 +100,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   } catch (error) {
     // eslint-disable-next-line no-console
-    console.error('❌ Debug endpoint error:', error);
+    secureLog.error('❌ Debug endpoint error:', error);
     return res.status(500).json({
       error: 'Debug endpoint failed',
       details: error instanceof Error ? error.message : 'Unknown error',

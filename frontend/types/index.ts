@@ -224,3 +224,61 @@ export interface VerifyAccessCodeResponse {
   requestId?: string;
 }
 
+// Database Types - Re-export from dedicated modules
+export * from './db';
+export * from './schemas';
+
+// Database table definitions for type-safe operations
+export interface DatabaseTables {
+  community_pools: {
+    Row: import('./db').CommunityPoolRow;
+    Insert: import('./schemas').CommunityPool;
+    Update: Partial<import('./schemas').CommunityPool>;
+  };
+  access_codes: {
+    Row: import('./db').AccessCodeRow;
+    Insert: import('./schemas').AccessCodeInput;
+    Update: Partial<import('./schemas').AccessCodeInput>;
+  };
+  users: {
+    Row: import('./db').UserRow;
+    Insert: import('./schemas').UserInput;
+    Update: Partial<import('./schemas').UserInput>;
+  };
+  profiles: {
+    Row: import('./db').ProfileRow;
+    Insert: import('./schemas').ProfileInput;
+    Update: import('./schemas').ProfileUpdate;
+  };
+  partner_preferences: {
+    Row: import('./db').PartnerPreferencesRow;
+    Insert: import('./schemas').PartnerPreferencesInput;
+    Update: import('./schemas').PartnerPreferencesUpdate;
+  };
+  matches: {
+    Row: import('./db').MatchRow;
+    Insert: import('./schemas').MatchInput;
+    Update: import('./schemas').MatchUpdate;
+  };
+  match_explanations: {
+    Row: import('./db').MatchExplanationRow;
+    Insert: import('./schemas').MatchExplanationInput;
+    Update: Partial<import('./schemas').MatchExplanationInput>;
+  };
+  match_history: {
+    Row: import('./db').MatchHistoryRow;
+    Insert: import('./schemas').MatchHistoryInput;
+    Update: Partial<import('./schemas').MatchHistoryInput>;
+  };
+  match_rounds: {
+    Row: import('./db').MatchRoundRow;
+    Insert: import('./schemas').MatchRound;
+    Update: Partial<import('./schemas').MatchRound>;
+  };
+}
+
+// Helper types for database operations
+export type TableRow<T extends keyof DatabaseTables> = DatabaseTables[T]['Row'];
+export type TableInsert<T extends keyof DatabaseTables> = DatabaseTables[T]['Insert'];
+export type TableUpdate<T extends keyof DatabaseTables> = DatabaseTables[T]['Update'];
+

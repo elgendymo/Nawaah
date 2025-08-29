@@ -64,13 +64,13 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
         algorithmVersion: '2.0'
       }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     secureLog.error('matches.preview_error', {
       userId,
-      error: error.message,
+      error: String(error),
     });
 
-    if (error.message.includes('incomplete')) {
+    if (String(error).includes('incomplete')) {
       return res.status(400).json({
         error: 'profile_incomplete',
         message: 'Please complete your profile before viewing matches'

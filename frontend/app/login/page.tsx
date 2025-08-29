@@ -16,7 +16,7 @@ export default function LoginPage() {
     const res = await verifyAccess(code);
     if (!res.ok) {
       setError(
-        res.errorCode === 'network_error'
+        res.errorCode === 'server_error'
           ? 'We\u2019re having trouble reaching the server. Please retry.'
           : 'Invalid code'
       );

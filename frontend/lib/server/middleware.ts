@@ -3,6 +3,11 @@ import jwt from 'jsonwebtoken';
 import { db } from './database';
 import { secureLog } from './sanitizeLog';
 import { envConfig } from './envConfig';
+import { UserRow } from '@/types/db';
+
+interface UserMetadata {
+  communityPoolId?: string | null;
+}
 
 export interface AuthenticatedRequest extends NextApiRequest {
   userId?: string;
@@ -44,8 +49,8 @@ export const authMiddleware = async (
     // Lookup user via database client (uses service key in prod)
     const { data: user, error } = await db.getUserById(decoded.userId);
     if (error || !user) {
-      console.log('🔍 User not found in database, attempting self-heal', {
-        userId: decoded.userId,
+      secureLog.warn('auth.user_not_found_attempting_heal', {
+        userId: secureLog.sanitizeUserId(decoded.userId),
         error: error?.message
       });
 
@@ -55,54 +60,62 @@ export const authMiddleware = async (
           const { createClient } = await import('@supabase/supabase-js');
           const supabaseAdmin = createClient(cfg.supabaseUrl, cfg.serviceKey);
 
-          console.log('🔧 Attempting to fetch user from Supabase Auth', { userId: decoded.userId });
+          secureLog.info('auth.fetching_from_supabase', {
+            userId: secureLog.sanitizeUserId(decoded.userId)
+          });
           const { data: authUser, error: authErr } = await supabaseAdmin.auth.admin.getUserById(decoded.userId);
 
           if (!authErr && authUser?.user) {
             const email = authUser.user.email || '';
-            const poolId = (authUser.user.user_metadata as any)?.communityPoolId ?? null;
+            const userMetadata = authUser.user.user_metadata as UserMetadata;
+            const poolId = userMetadata?.communityPoolId ?? null;
 
-            console.log('✅ Found user in Supabase Auth, creating database record', {
-              userId: decoded.userId,
+            secureLog.info('auth.creating_db_record', {
+              userId: secureLog.sanitizeUserId(decoded.userId),
               email: email ? '***' : 'none',
               poolId
             });
 
             // Create user with explicit ID and proper pool assignment
-            const link = await db.createUserWithId(decoded.userId, email, poolId);
+            const link = await db.createUserWithId(decoded.userId, email, poolId || '1');
             if (!link.error && link.data) {
-              console.log('✅ Self-heal successful: created user in database', {
-                userId: decoded.userId,
+              secureLog.info('auth.self_heal_success', {
+                userId: secureLog.sanitizeUserId(decoded.userId),
                 dbUserId: link.data.id
               });
 
               req.userId = decoded.userId;
-              req.user = { id: String(link.data.id), email: (link.data as any).email };
+              const userData = link.data as UserRow;
+              req.user = { id: String(userData.id), email: userData.email };
               if (next) next();
               return false;
             } else {
-              console.error('❌ Self-heal failed: could not create user in database', {
-                userId: decoded.userId,
+              secureLog.error('auth.self_heal_db_failed', {
+                userId: secureLog.sanitizeUserId(decoded.userId),
                 error: link.error?.message
               });
             }
           } else {
-            console.error('❌ Self-heal failed: user not found in Supabase Auth', {
-              userId: decoded.userId,
+            secureLog.error('auth.self_heal_supabase_failed', {
+              userId: secureLog.sanitizeUserId(decoded.userId),
               authError: authErr?.message
             });
           }
-        } catch (e) {
-          console.error('❌ Self-heal exception', {
-            userId: decoded.userId,
-            error: (e as any)?.message,
-            stack: (e as any)?.stack
+        } catch (error: unknown) {
+          const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+          const errorStack = error instanceof Error ? error.stack : undefined;
+          
+          secureLog.error('auth.self_heal_exception', {
+            userId: secureLog.sanitizeUserId(decoded.userId),
+            error: errorMessage,
+            stack: errorStack
           });
-          secureLog.warn('auth.self_heal_failed', { userId: decoded.userId, err: (e as any)?.message });
         }
       }
 
-      secureLog.warn('auth.user_not_found', { userId: decoded.userId });
+      secureLog.warn('auth.user_not_found', {
+        userId: secureLog.sanitizeUserId(decoded.userId)
+      });
       res.status(401).json({
         error: 'User not found',
         message: 'Your account could not be found. Please sign in again.'
@@ -111,7 +124,8 @@ export const authMiddleware = async (
     }
 
     req.userId = decoded.userId;
-    req.user = { id: String(user.id), email: (user as any).email, role: (user as any).role };
+    const userData = user as UserRow;
+    req.user = { id: String(userData.id), email: userData.email, role: userData.role };
 
     if (next) {
       next();

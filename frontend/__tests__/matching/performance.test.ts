@@ -6,14 +6,14 @@ describe('Matching Performance and Stress Tests', () => {
   const createProfile = (id: string, overrides: Partial<UserProfile> = {}): UserProfile => ({
     id,
     age: 25 + Math.floor(Math.random() * 15),
-    city: ['Amsterdam', 'Rotterdam', 'Utrecht', 'Den Haag'][Math.floor(Math.random() * 4)],
+    city: (['Amsterdam', 'Rotterdam', 'Utrecht', 'Den Haag'][Math.floor(Math.random() * 4)]) as string,
     gender: id.includes('seeker') ? 'FEMALE' : 'MALE',
-    prayerFrequency: ['FIVE_TIMES_DAILY', 'REGULARLY', 'SOMETIMES', 'RARELY'][Math.floor(Math.random() * 4)],
-    educationLevel: ['HIGH_SCHOOL', 'BACHELORS', 'MASTERS', 'PHD'][Math.floor(Math.random() * 4)],
-    smokingView: ['NEVER', 'SOCIALLY', 'REGULARLY', 'NO_PREFERENCE'][Math.floor(Math.random() * 4)],
+    prayerFrequency: (['FIVE_TIMES_DAILY', 'REGULARLY', 'SOMETIMES', 'RARELY'][Math.floor(Math.random() * 4)]) as any,
+    educationLevel: (['HIGH_SCHOOL', 'BACHELORS', 'MASTERS', 'PHD'][Math.floor(Math.random() * 4)]) as any,
+    smokingView: (['NEVER', 'SOCIALLY', 'REGULARLY', 'NO_PREFERENCE'][Math.floor(Math.random() * 4)]) as any,
     hasChildren: Math.random() > 0.7,
     wantsChildren: Math.random() > 0.3,
-    willingToRelocate: ['YES', 'NO', 'WITHIN_CITY', 'WITHIN_COUNTRY'][Math.floor(Math.random() * 4)],
+    willingToRelocate: (['YES', 'NO', 'WITHIN_CITY', 'WITHIN_COUNTRY'][Math.floor(Math.random() * 4)]) as any,
     deenRank: 1 + Math.floor(Math.random() * 5),
     familyRank: 1 + Math.floor(Math.random() * 5),
     careerRank: 1 + Math.floor(Math.random() * 5),
@@ -64,7 +64,7 @@ describe('Matching Performance and Stress Tests', () => {
       const duration = performance.now() - startTime;
 
       expect(mmrResult).toHaveLength(1);
-      expect(mmrResult[0].label).toBe('BEST');
+      expect(mmrResult[0]?.label).toBe('BEST');
       expect(duration).toBeLessThan(5);
     });
 
@@ -86,7 +86,7 @@ describe('Matching Performance and Stress Tests', () => {
       expect(duration).toBeLessThan(10);
 
       if (finalMatches.length > 0) {
-        expect(finalMatches[0].label).toBe('BEST');
+        expect(finalMatches[0]?.label).toBe('BEST');
       }
     });
   });

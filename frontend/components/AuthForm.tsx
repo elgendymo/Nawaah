@@ -3,21 +3,22 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Key } from 'lucide-react';
-import { apiFetchClient } from '@/lib/net/apiFetch.client';
-import { VerifyAccessResponseSchema } from '@/contracts/access';
-import { getErrorMessage } from '@/ui/errors';
+import { apiPost } from '@/lib/net/apiFetch.client';
+import { VerifyAccessResponseSchema, type VerifyAccessResponse, type VerifyAccessNext } from '@/contracts/access';
+import { getErrorMessage } from '@/lib/ui/errorMap';
 import { logger } from '@/lib/logging';
-import { isErrorResponse, isApiResponse } from '@/lib/errors';
 import { FLAGS } from '@/config/flags';
 import { verifyAccess } from '@/lib/client/api';
 
+type RouteMap = Record<VerifyAccessNext, string>;
+
 export function AuthForm() {
-  const [code, setCode] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [code, setCode] = useState<string>('');
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string>('');
   const router = useRouter();
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setIsLoading(true);
     setError('');
@@ -33,7 +34,7 @@ export function AuthForm() {
           });
           return;
         }
-        const routeMap = {
+        const routeMap: RouteMap = {
           collect_contact: '/onboarding/contact',
           phase1: '/onboarding/phase1',
           phase2: '/onboarding/phase2',
@@ -42,70 +43,50 @@ export function AuthForm() {
         logger.info('Access code verification successful (legacy flow)', {
           meta: { next: res.next }
         });
-        router.push(routeMap[res.next] || '/dashboard');
+        router.push(routeMap[res.next] ?? '/dashboard');
         return;
       }
+      
       logger.userAction('access_code_verification_started');
       const normalizedCode = code.trim().toLowerCase();
-      const res = await apiFetchClient('/api/access/verify', {
-        method: 'POST',
-        body: { code: normalizedCode },
-        headers: {
-          'X-Trace-Id': crypto.randomUUID(),
-        },
-      });
-      const json = await res.json();
       
-      if (isApiResponse(json)) {
-        if (isErrorResponse(json)) {
-          const errorMessage = getErrorMessage(json.errorCode ?? 'server_error');
-          setError(errorMessage);
-          logger.warn('Access code verification failed', {
-            meta: { 
-              errorCode: json.errorCode,
-              traceId: json.traceId
-            }
-          });
-          return;
-        }
-        
-        const routeMap = {
-          collect_contact: '/onboarding/contact',
-          phase1: '/onboarding/phase1',
-          phase2: '/onboarding/phase2',
-          dashboard: '/dashboard'
-        };
-        
-        logger.info('Access code verification successful', {
-          meta: {
-            next: (json as any).next,
-            traceId: (json as any).traceId
+      const response = await apiPost<{ code: string }, VerifyAccessResponse>(
+        '/api/access/verify',
+        { code: normalizedCode },
+        VerifyAccessResponseSchema
+      );
+      
+      if (!response.ok) {
+        const errorMessage = getErrorMessage(response.errorCode ?? 'server_error');
+        setError(errorMessage);
+        logger.warn('Access code verification failed', {
+          meta: { 
+            errorCode: response.errorCode,
+            traceId: response.traceId
           }
         });
-        
-        router.push(routeMap[(json as any).next as keyof typeof routeMap] || '/dashboard');
-      } else {
-        // Fallback for non-standard responses
-        const parsed = VerifyAccessResponseSchema.safeParse(json);
-        if (!parsed.success || !parsed.data.ok) {
-          const errCode = parsed.success ? parsed.data.errorCode : 'server_error';
-          const errorMessage = getErrorMessage(errCode ?? 'server_error');
-          setError(errorMessage);
-          return;
-        }
-        
-        const routeMap = {
-          collect_contact: '/onboarding/contact',
-          phase1: '/onboarding/phase1',
-          phase2: '/onboarding/phase2',
-          dashboard: '/dashboard'
-        };
-        router.push(routeMap[parsed.data.next as keyof typeof routeMap] || '/dashboard');
+        return;
       }
-    } catch (error) {
+      
+      const routeMap: RouteMap = {
+        collect_contact: '/onboarding/contact',
+        phase1: '/onboarding/phase1',
+        phase2: '/onboarding/phase2',
+        dashboard: '/dashboard'
+      };
+      
+      logger.info('Access code verification successful', {
+        meta: {
+          next: response.next,
+          traceId: response.traceId
+        }
+      });
+      
+      router.push(routeMap[response.next] ?? '/dashboard');
+    } catch (error: unknown) {
       const errorMessage = getErrorMessage('network_error');
       setError(errorMessage);
-      logger.error('Access code verification network error', {}, error as Error);
+      logger.error('Access code verification network error', {}, error instanceof Error ? error : new Error(String(error)));
     } finally {
       setIsLoading(false);
     }
@@ -129,7 +110,7 @@ export function AuthForm() {
             <input
               type="text"
               value={code}
-              onChange={(e) => setCode(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCode(e.target.value)}
               className="input-field"
               placeholder="Enter your access key"
             />

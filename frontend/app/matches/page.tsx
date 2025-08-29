@@ -17,7 +17,6 @@ export default function MatchesPage() {
         setMatches(data.matches || []);
       }
     } catch (error) {
-      console.error('Failed to load matches:', error);
     }
     setLoading(false);
   }, []);

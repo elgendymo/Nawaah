@@ -10,7 +10,6 @@ export function SuspendedScreen() {
     try {
       await apiFetchClient('/api/auth/logout', { method: 'POST' });
     } catch (error) {
-      console.error('Logout failed:', error);
     }
     router.push('/login');
   };

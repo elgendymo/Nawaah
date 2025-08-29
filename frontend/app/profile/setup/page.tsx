@@ -25,7 +25,6 @@ export default function ProfileSetupPage() {
           setCommunityPool(pool.name);
         }
       } catch (err) {
-        console.error('Failed to load community info');
       }
     };
     loadCommunityInfo();

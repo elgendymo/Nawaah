@@ -42,7 +42,12 @@ export function withAppRouterLogging<T>(
       const response = await handler(req, context);
       
       const duration = Date.now() - startTime;
-      logger.apiCall(req.method, req.url, response.status, duration);
+      logger.info('Request completed', {
+        method: req.method,
+        url: req.url,
+        status: response.status,
+        duration
+      });
       
       // Add trace ID to response headers
       response.headers.set('X-Trace-Id', traceId);
@@ -103,7 +108,12 @@ export function withPagesRouterLogging(
     const originalEnd = res.end;
     res.end = function(chunk?: any) {
       const duration = Date.now() - startTime;
-      logger.apiCall(req.method || 'UNKNOWN', req.url || '', res.statusCode, duration, undefined);
+      logger.info('API request completed', {
+        method: req.method || 'UNKNOWN',
+        url: req.url || '',
+        status: res.statusCode,
+        duration
+      });
       
       return (originalEnd as any).call(this, chunk);
     };

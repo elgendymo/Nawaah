@@ -62,7 +62,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         attempted += result.attempted;
         persisted += result.persisted;
       } catch (err: any) {
-        secureLog.error('cron.batch.pool_error', { poolId: pool.id, error: err.message });
+        secureLog.error('cron.batch.pool_error', { poolId: pool.id, error: String(err) });
       }
     }
 
@@ -84,11 +84,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       duration,
       completedAt: new Date().toISOString()
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const duration = Date.now() - Date.now();
 
     secureLog.error('cron.batch.error', {
-      error: error.message,
+      error: String(error),
       duration,
       failedAt: new Date().toISOString()
     });
@@ -96,7 +96,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(500).json({
       error: 'internal_server_error',
       message: 'Batch generation failed',
-      details: process.env.NODE_ENV === 'development' ? error.message : undefined
+      details: process.env.NODE_ENV === 'development' ? String(error) : undefined
     });
   }
 }

@@ -53,7 +53,6 @@ export default function DashboardPage() {
 
       setConnectionStatus('online');
     } catch (error: unknown) {
-      console.error('Dashboard loading error:', error);
       setError("We couldn't load your dashboard. Please try again.");
       setConnectionStatus('offline');
 
@@ -112,7 +111,6 @@ export default function DashboardPage() {
       }
 
     } catch (error) {
-      console.error('Match decision error:', error);
       setError(error instanceof Error ? error.message : "We couldn't save your decision. Please try again.");
     }
   };

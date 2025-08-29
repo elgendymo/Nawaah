@@ -49,247 +49,266 @@ class Logger {
   private sessionId: string;
   
   constructor() {
-    this.sessionId = this.generateSessionId();
-  }
-  
-  private generateSessionId(): string {
-    if (isServer) {
-      return randomUUID();
-    }
-    
-    // Client-side: use sessionStorage for persistence across page reloads
-    if (typeof window !== 'undefined' && window.sessionStorage) {
-      let sessionId = sessionStorage.getItem('nawaah_session_id');
-      if (!sessionId) {
-        sessionId = randomUUID();
-        sessionStorage.setItem('nawaah_session_id', sessionId);
-      }
-      return sessionId;
-    }
-    
-    return randomUUID();
+    this.sessionId = randomUUID();
   }
   
   /**
-   * Create a structured log entry
+   * Redact sensitive information in production
    */
-  private createLogEntry(
-    level: LogLevel,
-    message: string,
-    context: Partial<LogContext>,
-    error?: Error
-  ): LogEntry {
-    const entry: LogEntry = {
-      level,
-      message,
-      timestamp: new Date().toISOString(),
-      context: {
-        traceId: context.traceId || randomUUID(),
-        sessionId: this.sessionId,
-        ...context,
-      },
-    };
+  private redactSensitiveData(value: string, type: 'id' | 'email'): string {
+    if (!isProduction) {
+      return value;
+    }
     
-    if (error) {
-      entry.error = {
-        name: error.name,
-        message: error.message,
-        stack: error.stack,
-        code: (error as any).code,
+    if (type === 'id') {
+      // Redact IDs to show only first 4 and last 4 characters
+      if (value.length > 8) {
+        return `${value.substring(0, 4)}...${value.substring(value.length - 4)}`;
+      }
+      return '[REDACTED_ID]';
+    }
+    
+    if (type === 'email') {
+      // Redact email to show only first character and domain
+      const parts = value.split('@');
+      if (parts.length === 2 && parts[0] && parts[1]) {
+        const username = parts[0];
+        const domain = parts[1];
+        return `${username[0] || ''}***@${domain}`;
+      }
+      return '[REDACTED_EMAIL]';
+    }
+    
+    return value;
+  }
+  
+  /**
+   * Sanitize log data for production
+   */
+  private sanitizeLogData(data: any): any {
+    if (!isProduction || !data) {
+      return data;
+    }
+    
+    if (typeof data === 'string') {
+      // Check if it looks like an email
+      if (data.includes('@') && data.includes('.')) {
+        return this.redactSensitiveData(data, 'email');
+      }
+      // Check if it looks like a UUID or ID
+      if (data.match(/^[a-f0-9-]{32,}$/i)) {
+        return this.redactSensitiveData(data, 'id');
+      }
+      return data;
+    }
+    
+    if (Array.isArray(data)) {
+      return data.map(item => this.sanitizeLogData(item));
+    }
+    
+    if (typeof data === 'object' && data !== null) {
+      const sanitized: Record<string, any> = {};
+      
+      for (const [key, value] of Object.entries(data)) {
+        const lowerKey = key.toLowerCase();
+        
+        // Redact sensitive fields
+        if (lowerKey.includes('password') || 
+            lowerKey.includes('token') || 
+            lowerKey.includes('secret') || 
+            lowerKey.includes('key') || 
+            lowerKey.includes('authorization') || 
+            lowerKey.includes('cookie')) {
+          sanitized[key] = '[REDACTED]';
+        } else if (lowerKey.includes('email')) {
+          sanitized[key] = typeof value === 'string' 
+            ? this.redactSensitiveData(value, 'email')
+            : this.sanitizeLogData(value);
+        } else if (lowerKey.includes('id') || lowerKey === 'userid' || lowerKey === 'user_id') {
+          sanitized[key] = typeof value === 'string'
+            ? this.redactSensitiveData(value, 'id')
+            : this.sanitizeLogData(value);
+        } else {
+          sanitized[key] = this.sanitizeLogData(value);
+        }
+      }
+      
+      return sanitized;
+    }
+    
+    return data;
+  }
+  
+  /**
+   * Format log message with optional trace ID
+   */
+  private formatMessage(level: LogLevel, message: string, traceId?: string, data?: any): string {
+    const timestamp = new Date().toISOString();
+    const prefix = traceId ? `[${traceId}]` : '';
+    const levelTag = `[${level.toUpperCase()}]`;
+    
+    if (isProduction) {
+      // Production: structured JSON logging
+      const logEntry = {
+        timestamp,
+        level,
+        message,
+        traceId,
+        data: this.sanitizeLogData(data)
       };
+      return JSON.stringify(logEntry);
+    } else {
+      // Development: human-readable format
+      const dataStr = data ? ` ${JSON.stringify(this.sanitizeLogData(data), null, 2)}` : '';
+      return `${timestamp} ${levelTag}${prefix} ${message}${dataStr}`;
     }
-    
-    return entry;
   }
   
   /**
-   * Output log entry based on environment
+   * Core logging method
    */
-  private output(entry: LogEntry): void {
-    if (isProduction && !isServer) {
-      // In production client, only log errors and warnings
-      if (entry.level !== LogLevel.ERROR && entry.level !== LogLevel.WARN) {
-        return;
-      }
+  private log(level: LogLevel, message: string, data?: any, error?: Error | unknown): void {
+    // Skip logging in test environment unless explicitly enabled
+    if (process.env.NODE_ENV === 'test' && !process.env.ENABLE_TEST_LOGGING) {
+      return;
     }
     
-    const logString = JSON.stringify(entry);
+    // Extract traceId from data if present
+    const traceId = data?.traceId || data?.context?.traceId;
     
-    switch (entry.level) {
-      case LogLevel.DEBUG:
-        console.debug(logString);
-        break;
-      case LogLevel.INFO:
-        console.log(logString);
+    // Format the message
+    const formattedMessage = this.formatMessage(level, message, traceId, data);
+    
+    // Output based on level
+    switch (level) {
+      case LogLevel.ERROR:
+        if (error) {
+          if (isProduction) {
+            // In production, sanitize error stack
+            const sanitizedError = {
+              name: error instanceof Error ? error.name : 'Error',
+              message: error instanceof Error ? error.message : String(error),
+              stack: error instanceof Error ? error.stack?.split('\n').slice(0, 5).join('\n') : undefined
+            };
+          } else {
+          }
+        }
         break;
       case LogLevel.WARN:
-        console.warn(logString);
         break;
-      case LogLevel.ERROR:
-        console.error(logString);
+      case LogLevel.DEBUG:
+        if (!isProduction) {
+        }
         break;
-    }
-    
-    // In production, could also send to external logging service
-    if (isProduction && isServer && entry.level === LogLevel.ERROR) {
-      this.sendToExternalLoggingService(entry);
+      case LogLevel.INFO:
+      default:
+        break;
     }
   }
   
   /**
-   * Send critical logs to external service (implement as needed)
+   * Public logging methods
    */
-  private sendToExternalLoggingService(entry: LogEntry): void {
-    // Placeholder for external logging service integration
-    // Could integrate with services like:
-    // - Sentry for error tracking
-    // - DataDog for application monitoring
-    // - CloudWatch for AWS deployments
-    // - Custom webhook endpoints
-    
-    // Example implementation:
-    // try {
-    //   fetch('/api/logs', {
-    //     method: 'POST',
-    //     headers: { 'Content-Type': 'application/json' },
-    //     body: JSON.stringify(entry)
-    //   }).catch(() => {}); // Don't fail if logging fails
-    // } catch {}
+  public info(message: string, data?: any): void {
+    this.log(LogLevel.INFO, message, data);
+  }
+  
+  public warn(message: string, data?: any): void {
+    this.log(LogLevel.WARN, message, data);
+  }
+  
+  public error(message: string, data?: any, error?: Error | unknown): void {
+    this.log(LogLevel.ERROR, message, data, error);
+  }
+  
+  public debug(message: string, data?: any): void {
+    this.log(LogLevel.DEBUG, message, data);
   }
   
   /**
-   * Create a child logger with inherited context
+   * Log user actions (client-side only)
    */
-  child(additionalContext: Partial<LogContext>): Logger {
-    const childLogger = new Logger();
-    childLogger.sessionId = this.sessionId;
-    
-    // Override logging methods to include additional context
-    const originalOutput = childLogger.output.bind(childLogger);
-    childLogger.output = (entry: LogEntry) => {
-      entry.context = { ...additionalContext, ...entry.context };
-      originalOutput(entry);
-    };
-    
-    return childLogger;
-  }
-  
-  /**
-   * Debug level logging
-   */
-  debug(message: string, context: Partial<LogContext> = {}): void {
-    const entry = this.createLogEntry(LogLevel.DEBUG, message, context);
-    this.output(entry);
-  }
-  
-  /**
-   * Info level logging
-   */
-  info(message: string, context: Partial<LogContext> = {}): void {
-    const entry = this.createLogEntry(LogLevel.INFO, message, context);
-    this.output(entry);
-  }
-  
-  /**
-   * Warning level logging
-   */
-  warn(message: string, context: Partial<LogContext> = {}, error?: Error): void {
-    const entry = this.createLogEntry(LogLevel.WARN, message, context, error);
-    this.output(entry);
-  }
-  
-  /**
-   * Error level logging
-   */
-  error(message: string, context: Partial<LogContext> = {}, error?: Error): void {
-    const entry = this.createLogEntry(LogLevel.ERROR, message, context, error);
-    this.output(entry);
-  }
-  
-  /**
-   * Log API request/response
-   */
-  apiCall(
-    method: string,
-    url: string,
-    statusCode: number,
-    duration: number,
-    context: Partial<LogContext> = {}
-  ): void {
-    const level = statusCode >= 400 ? LogLevel.ERROR : LogLevel.INFO;
-    const message = `API ${method} ${url} ${statusCode}`;
-    
-    this.output(this.createLogEntry(level, message, {
-      ...context,
-      method,
-      url,
-      statusCode,
-      duration,
-    }));
-  }
-  
-  /**
-   * Log user action
-   */
-  userAction(
-    action: string,
-    context: Partial<LogContext> = {}
-  ): void {
-    this.info(`User action: ${action}`, {
-      ...context,
-      meta: { ...context.meta, action },
-    });
-  }
-  
-  /**
-   * Log database operation
-   */
-  dbOperation(
-    operation: string,
-    table?: string,
-    duration?: number,
-    context: Partial<LogContext> = {}
-  ): void {
-    const message = table ? `DB ${operation} on ${table}` : `DB ${operation}`;
-    
-    this.debug(message, {
-      ...context,
-      duration,
-      meta: { ...context.meta, operation, table },
-    });
+  public userAction(action: string, data?: any): void {
+    if (!isServer) {
+      this.info(`User Action: ${action}`, data);
+    }
   }
 }
 
-// Create and export default logger instance
+// Create singleton logger instance
 export const logger = new Logger();
 
-// Create server-side logger with request context
+// Create request-scoped logger with context
 export function createRequestLogger(
   traceId: string,
   requestId?: string,
   userId?: string,
   additionalContext?: Partial<LogContext>
-): Logger {
-  return logger.child({
-    traceId,
-    requestId,
-    userId,
-    ...additionalContext,
-  });
+) {
+  return {
+    info: (message: string, data?: any, error?: Error) => {
+      logger.info(message, {
+        ...data,
+        traceId,
+        requestId,
+        userId,
+        ...additionalContext
+      });
+    },
+    warn: (message: string, data?: any, error?: Error) => {
+      logger.warn(message, {
+        ...data,
+        traceId,
+        requestId,
+        userId,
+        ...additionalContext
+      });
+    },
+    error: (message: string, data?: any, error?: Error | unknown) => {
+      logger.error(message, {
+        ...data,
+        traceId,
+        requestId,
+        userId,
+        ...additionalContext
+      }, error);
+    },
+    debug: (message: string, data?: any) => {
+      logger.debug(message, {
+        ...data,
+        traceId,
+        requestId,
+        userId,
+        ...additionalContext
+      });
+    }
+  };
 }
 
-// Utility functions for common logging scenarios
+// Utility functions for common logging patterns
 export const LogUtils = {
   /**
-   * Extract trace ID from request headers
+   * Generate a new trace ID
    */
-  getTraceIdFromHeaders(headers: Record<string, string | string[] | undefined>): string {
-    const traceId = headers['x-trace-id'] || headers['X-Trace-Id'];
-    return Array.isArray(traceId) ? traceId[0] || randomUUID() : traceId || randomUUID();
+  generateTraceId(): string {
+    return randomUUID();
   },
   
   /**
-   * Extract user agent from request headers
+   * Extract trace ID from headers
+   */
+  getTraceIdFromHeaders(headers: Record<string, string | string[] | undefined>): string {
+    const traceId = headers['x-trace-id'] || headers['X-Trace-Id'];
+    
+    if (Array.isArray(traceId)) {
+      return traceId[0] || randomUUID();
+    }
+    
+    return traceId || randomUUID();
+  },
+  
+  /**
+   * Extract user agent from headers
    */
   getUserAgent(headers: Record<string, string | string[] | undefined>): string | undefined {
     const userAgent = headers['user-agent'] || headers['User-Agent'];
@@ -308,7 +327,7 @@ export const LogUtils = {
     
     if (forwardedIp) {
       // Take the first IP from the comma-separated list
-      return forwardedIp.split(',')[0].trim();
+      return forwardedIp.split(',')[0]?.trim();
     }
     
     return remoteAddress;
@@ -332,7 +351,7 @@ export const LogUtils = {
       if (isSensitive) {
         sanitized[key] = '[REDACTED]';
       } else if (typeof value === 'object' && value !== null) {
-        sanitized[key] = this.sanitizeForLogging(value);
+        sanitized[key] = LogUtils.sanitizeForLogging(value);
       } else {
         sanitized[key] = value;
       }

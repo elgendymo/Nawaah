@@ -56,8 +56,8 @@ export default async function handler(req: AuthenticatedRequest, res: NextApiRes
       persisted,
       generatedAt: new Date().toISOString(),
     });
-  } catch (error: any) {
-    secureLog.error('match.batch_error', { poolId, round: matchRound, error: error.message });
+  } catch (error: unknown) {
+    secureLog.error('match.batch_error', { poolId, round: matchRound, error: String(error) });
     return res.status(500).json({ error: 'internal_server_error' });
   }
 }

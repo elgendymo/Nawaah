@@ -294,7 +294,6 @@ export function useErrorHandler() {
 
     // Log error for debugging (in development)
     if (process.env.NODE_ENV === 'development') {
-      console.error('Error handled:', ErrorHandler.formatForLogging(parsedError));
     }
 
     return parsedError;

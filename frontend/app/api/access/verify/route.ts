@@ -51,8 +51,11 @@ export async function POST(req: Request) {
     });
     
     return res;
-  } catch (e: any) {
-    const errorCode = ErrorFactory.mapLegacyErrorCode(e?.code || 'server_error');
+  } catch (error: unknown) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    const errorCode = ErrorFactory.mapLegacyErrorCode(
+      (error as { code?: string })?.code || 'server_error'
+    );
     const next = errorCode === ErrorCode.CODE_USED || errorCode === ErrorCode.CODE_ALREADY_USED 
       ? 'dashboard' 
       : 'collect_contact';
@@ -62,7 +65,7 @@ export async function POST(req: Request) {
         errorCode,
         next
       }
-    }, e);
+    }, error instanceof Error ? error : new Error(String(error)));
     
     const errorResponse = ErrorFactory.createErrorResponse(errorCode, traceId, undefined, next);
     return NextResponse.json(

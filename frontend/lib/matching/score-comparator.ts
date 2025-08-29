@@ -2,6 +2,7 @@ import { MatchingService } from './service';
 import { DatabaseFactory } from '@/lib/server/database';
 import { secureLog } from '@/lib/server/sanitizeLog';
 import { MatchCandidate } from './types';
+import { handleError } from '@/lib/utils/errors';
 
 interface StoredMatch {
   id: string;
@@ -74,10 +75,10 @@ export class MatchScoreComparator {
         comparisons,
         updatedMatches
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       secureLog.error('match_score_comparison.error', {
         seekerId,
-        error: error.message
+        error: String(error)
       });
       throw error;
     }
@@ -101,10 +102,10 @@ export class MatchScoreComparator {
       const { data: matches } = matchesRes || { data: [] };
 
       return matches || [];
-    } catch (error: any) {
+    } catch (error: unknown) {
       secureLog.error('match_score_comparison.get_stored_matches_error', {
         seekerId,
-        error: error.message
+        error: String(error)
       });
       return [];
     }
@@ -173,11 +174,11 @@ export class MatchScoreComparator {
             scoreDelta: improvement.scoreDelta
           });
         }
-      } catch (error: any) {
+      } catch (error: unknown) {
         secureLog.error('match_score_comparison.update_error', {
           seekerId,
           candidateId: improvement.candidateId,
-          error: error.message
+          error: String(error)
         });
       }
     }
@@ -204,10 +205,10 @@ export class MatchScoreComparator {
           seekersWithUpdates++;
           totalUpdatedMatches += result.updatedMatches;
         }
-      } catch (error: any) {
+      } catch (error: unknown) {
         secureLog.error('match_score_comparison.batch_error', {
           seekerId,
-          error: error.message
+          error: String(error)
         });
       }
     }
@@ -254,10 +255,10 @@ export class MatchScoreComparator {
       }
 
       return false;
-    } catch (error: any) {
+    } catch (error: unknown) {
       secureLog.error('match_score_comparison.smart_update_error', {
         seekerId,
-        error: error.message
+        error: String(error)
       });
       return false;
     }

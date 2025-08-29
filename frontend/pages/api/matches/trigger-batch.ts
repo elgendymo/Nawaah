@@ -27,7 +27,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   // Internal API key authentication
   const apiKey = req.headers['x-api-key'] || req.body.apiKey;
-  if (apiKey !== INTERNAL_API_KEY) {
+  
+  // Use constant-time comparison to prevent timing attacks
+  const providedKey = String(apiKey || '');
+  const expectedKey = String(INTERNAL_API_KEY);
+  
+  if (providedKey.length !== expectedKey.length || 
+      Buffer.from(providedKey).compare(Buffer.from(expectedKey)) !== 0) {
     secureLog.warn('matches.batch_unauthorized', {
       providedKey: apiKey ? 'provided' : 'missing',
       ip: req.headers['x-forwarded-for'] || req.socket.remoteAddress,
@@ -64,17 +70,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       matchRound: finalMatchRound,
       processedAt: new Date().toISOString()
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     secureLog.error('matches.batch_error', {
       communityPoolId,
       matchRound,
-      error: error.message,
+      error: String(error),
     });
 
     return res.status(500).json({ 
       error: 'internal_server_error',
       message: 'Batch match generation failed',
-      details: process.env.NODE_ENV === 'development' ? error.message : undefined
+      details: process.env.NODE_ENV === 'development' ? String(error) : undefined
     });
   }
 }

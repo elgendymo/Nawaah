@@ -1,20 +1,23 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { apiFetchClient } from '@/lib/net/apiFetch.client';
-import { ContactUpsertResponseSchema } from '@/contracts/contact';
-import { AccessErrorCopy } from '@/ui/errors';
+import { apiPost } from '@/lib/net/apiFetch.client';
+import { ContactUpsertResponseSchema, type ContactUpsertResponse, type ContactUpsertRequest } from '@/contracts/contact';
+import { type VerifyAccessNext } from '@/contracts/access';
+import { getErrorMessage } from '@/lib/ui/errorMap';
 import { FLAGS } from '@/config/flags';
 import { saveContact } from '@/lib/client/api';
 
+type RouteMap = Record<VerifyAccessNext, string>;
+
 export default function ContactForm() {
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [error, setError] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const [email, setEmail] = useState<string>('');
+  const [phone, setPhone] = useState<string>('');
+  const [error, setError] = useState<string>('');
+  const [isLoading, setIsLoading] = useState<boolean>(false);
   const router = useRouter();
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setIsLoading(true);
     setError('');
@@ -22,34 +25,34 @@ export default function ContactForm() {
       if (!FLAGS.NEW_ACCESS_FLOW) {
         const res = await saveContact({ email, phone });
         if (!res.ok) {
-          setError(AccessErrorCopy[res.errorCode ?? 'server_error'] ?? AccessErrorCopy.server_error);
+          setError(getErrorMessage(res.errorCode ?? 'server_error'));
           setIsLoading(false);
           return;
         }
         router.push('/onboarding/phase1');
         return;
       }
-      const res = await apiFetchClient('/api/onboarding/contact', {
-        method: 'POST',
-        body: { email, phone },
-      });
-      const json = await res.json();
-      const parsed = ContactUpsertResponseSchema.safeParse(json);
-      if (!parsed.success || !parsed.data.ok) {
-        const errCode = parsed.success ? parsed.data.errorCode : 'server_error';
-        setError(AccessErrorCopy[errCode ?? 'server_error'] ?? AccessErrorCopy.server_error);
+      const response = await apiPost<ContactUpsertRequest, ContactUpsertResponse>(
+        '/api/onboarding/contact',
+        { email, phone },
+        ContactUpsertResponseSchema
+      );
+      
+      if (!response.ok) {
+        setError(getErrorMessage(response.errorCode ?? 'server_error'));
         setIsLoading(false);
         return;
       }
-      const routeMap = {
+      
+      const routeMap: RouteMap = {
         collect_contact: '/onboarding/contact',
         phase1: '/onboarding/phase1',
         phase2: '/onboarding/phase2',
         dashboard: '/dashboard'
       };
-      router.push(routeMap[parsed.data.next as keyof typeof routeMap] || '/onboarding/phase1');
-    } catch {
-      setError(AccessErrorCopy.server_error);
+      router.push(routeMap[response.next] ?? '/onboarding/phase1');
+    } catch (error: unknown) {
+      setError(getErrorMessage('network_error'));
       setIsLoading(false);
     }
   };
@@ -72,7 +75,7 @@ export default function ContactForm() {
           required
           className="input-field"
           value={email}
-          onChange={e => setEmail(e.target.value)}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
           aria-describedby={error ? 'contact-error' : undefined}
         />
       </div>
@@ -85,7 +88,7 @@ export default function ContactForm() {
           type="tel"
           className="input-field"
           value={phone}
-          onChange={e => setPhone(e.target.value)}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPhone(e.target.value)}
         />
       </div>
       {error && (

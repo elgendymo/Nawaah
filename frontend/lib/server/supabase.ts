@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { envConfig } from './envConfig';
+import { logger } from '@/lib/logging';
 
 // Get configuration from envConfig module
 const getSupabaseClient = () => {
@@ -16,15 +17,14 @@ const getSupabaseClient = () => {
     if (!supabaseUrl) missingVars.push('SUPABASE_URL');
     if (!supabaseKey) missingVars.push('SUPABASE_SERVICE_ROLE_KEY');
 
-    console.error(`Missing Supabase environment variables: ${missingVars.join(', ')}`);
-    console.error('Please set these variables in your .env.local file or Vercel environment settings');
+    logger.error(`Missing Supabase environment variables: ${missingVars.join(', ')}`);
+    logger.error('Please set these variables in your .env.local file or Vercel environment settings');
 
     return null;
   }
 
-  // Temporary debug log
-  // eslint-disable-next-line no-console
-  console.log('supabase.server.init', {
+  // Debug log for Supabase initialization
+  logger.debug('supabase.server.init', {
     url: supabaseUrl,
     hasServiceKey: Boolean(supabaseKey),
   });

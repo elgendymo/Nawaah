@@ -39,7 +39,6 @@ export default function Phase2Form() {
 
       router.push('/dashboard');
     } catch (error) {
-      console.error('Phase2 form error:', error);
       setError(error instanceof Error ? error.message : 'Failed to save your preferences. Please try again.');
       setIsLoading(false);
     }
