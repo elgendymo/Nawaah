@@ -107,7 +107,7 @@ nawaah-platform/
 │
 └── 🔧 Configuration Files
     ├── .gitattributes             # Git attributes
-    ├── qodana.yaml                # Code quality analysis
+    ├── rewrite.yml                # OpenRewrite refactoring recipes
     └── .env.prod.template         # Production env template
 ```
 
