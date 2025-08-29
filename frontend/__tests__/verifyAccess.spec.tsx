@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { AuthForm } from '@/components/AuthForm';
+import { VerifyAccessNext } from '@/lib/client/api';
 
 type FetchMock = jest.MockedFunction<typeof fetch>;
 
@@ -9,27 +10,31 @@ jest.mock('next/navigation', () => ({
 }));
 
 describe('AuthForm verifyAccess flow', () => {
-  beforeEach(() => {
-    (global.fetch as FetchMock) = jest.fn(() =>
-      Promise.resolve({
-        ok: true,
-        json: () => Promise.resolve({ ok: true, next: 'collect_contact' }),
-      }) as any
-    );
-  });
-
   afterEach(() => {
     jest.resetAllMocks();
   });
 
-  it('routes to contact onboarding when collect_contact', async () => {
+  const cases: [VerifyAccessNext, string][] = [
+    ['collect_contact', '/onboarding/contact'],
+    ['dashboard', '/dashboard'],
+    ['enter_email', '/onboarding/email'],
+    ['check_email', '/onboarding/check-email'],
+  ];
+
+  it.each(cases)('routes to %s variant', async (next, path) => {
+    (global.fetch as FetchMock) = jest.fn(() =>
+      Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ next }),
+      }) as any
+    );
     render(<AuthForm />);
     fireEvent.change(screen.getByPlaceholderText(/enter your access key/i), {
       target: { value: 'ABC' },
     });
     fireEvent.click(screen.getByRole('button', { name: /continue/i }));
     await waitFor(() => {
-      expect(pushMock).toHaveBeenCalledWith('/onboarding/contact');
+      expect(pushMock).toHaveBeenCalledWith(path);
     });
   });
 });
