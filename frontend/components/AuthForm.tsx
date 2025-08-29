@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Key } from 'lucide-react';
-import { verifyAccess, VerifyAccessResult } from '@/lib/client/api';
+import { verifyAccess } from '@/lib/client/api';
+import { VerifyAccessResult } from '@/lib/api/types';
 
 export function AuthForm() {
   const [code, setCode] = useState('');

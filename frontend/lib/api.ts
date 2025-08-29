@@ -1,7 +1,5 @@
 import axios, { AxiosError, AxiosInstance, AxiosRequestConfig } from 'axios';
-import { apiFetch } from '@/lib/net/apiFetch';
 import { resolveAppOrigin } from '@/config/origin';
-import { headers } from 'next/headers';
 import {
   AuthResponse,
   Profile,
@@ -26,7 +24,7 @@ const isBrowser = typeof window !== 'undefined';
 function getApiBaseUrl(): string {
   if (isBrowser) return ''; // relative
 
-  return resolveAppOrigin(headers());
+  return resolveAppOrigin();
 }
 
 const API_BASE_URL = getApiBaseUrl();
@@ -237,14 +235,11 @@ export class ApiClient {
 
   async verifyAccess(code: string): Promise<VerifyAccessResult> {
     const normalized = code.trim().toLowerCase();
-    const res = await apiFetch('/api/access/verify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: normalized }),
-      credentials: 'include',
+    const res = await this.client.post<VerifyAccessResult>('/api/access/verify', {
+      code: normalized,
     });
-    const json = await res.json();
-    if (!res.ok || !json?.ok) {
+    const json = res.data;
+    if (!res.status || !json?.ok) {
       throw { response: { status: res.status, data: json } };
     }
     if (process.env.NODE_ENV === 'development') {

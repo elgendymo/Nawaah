@@ -12,6 +12,7 @@ jest.mock('next/navigation', () => ({
 describe('AuthForm verifyAccess flow', () => {
   afterEach(() => {
     jest.resetAllMocks();
+    delete process.env.NEXT_PUBLIC_APP_URL;
   });
 
   const cases: [VerifyAccessNext, string][] = [
@@ -22,6 +23,7 @@ describe('AuthForm verifyAccess flow', () => {
   ];
 
   it.each(cases)('routes to %s variant', async (next, path) => {
+    process.env.NEXT_PUBLIC_APP_URL = 'https://app.test';
     (global.fetch as FetchMock) = jest.fn(() =>
       Promise.resolve({
         ok: true,

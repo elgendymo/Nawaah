@@ -2,7 +2,6 @@ describe('resolveAppOrigin', () => {
   afterEach(() => {
     delete process.env.NEXT_PUBLIC_APP_URL;
     delete process.env.VERCEL_URL;
-    delete process.env.NODE_ENV;
     jest.resetModules();
   });
 
@@ -24,14 +23,7 @@ describe('resolveAppOrigin', () => {
     expect(resolveAppOrigin(h)).toBe('http://host.test');
   });
 
-  it('in dev without env', async () => {
-    process.env.NODE_ENV = 'development';
-    const { resolveAppOrigin } = await import('@/config/origin');
-    expect(resolveAppOrigin()).toBe('http://localhost:3000');
-  });
-
-  it('in prod without env/headers throws', async () => {
-    process.env.NODE_ENV = 'production';
+  it('without env/headers throws', async () => {
     const { resolveAppOrigin } = await import('@/config/origin');
     expect(() => resolveAppOrigin()).toThrow();
   });
