@@ -5,7 +5,6 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { NextApiRequest, NextApiResponse } from 'next';
 import { randomUUID } from 'crypto';
 import { createRequestLogger, LogUtils } from './index';
 
@@ -74,68 +73,6 @@ export function withAppRouterLogging<T>(
   };
 }
 
-// Middleware for Pages Router (pages/api)
-export function withPagesRouterLogging(
-  handler: (req: NextApiRequest, res: NextApiResponse) => Promise<void> | void
-) {
-  return async (req: NextApiRequest, res: NextApiResponse): Promise<void> => {
-    const startTime = Date.now();
-    
-    // Extract or generate trace ID
-    const traceId = LogUtils.getTraceIdFromHeaders(req.headers);
-    
-    // Create request logger
-    const logger = createRequestLogger(traceId, randomUUID(), undefined, {
-      method: req.method,
-      url: req.url,
-      userAgent: LogUtils.getUserAgent(req.headers),
-      ip: LogUtils.getClientIp(req.headers, req.socket.remoteAddress),
-    });
-    
-    logger.info('Request started', {
-      method: req.method,
-      url: req.url,
-    });
-    
-    // Add trace ID to response headers
-    res.setHeader('X-Trace-Id', traceId);
-    
-    // Attach logger to request for use in handlers
-    (req as any).logger = logger;
-    (req as any).traceId = traceId;
-    
-    // Override res.end to log response
-    const originalEnd = res.end;
-    res.end = function(chunk?: any) {
-      const duration = Date.now() - startTime;
-      logger.info('API request completed', {
-        method: req.method || 'UNKNOWN',
-        url: req.url || '',
-        status: res.statusCode,
-        duration
-      });
-      
-      return (originalEnd as any).call(this, chunk);
-    };
-    
-    try {
-      await handler(req, res);
-    } catch (error) {
-      const duration = Date.now() - startTime;
-      logger.error('Request failed', { duration }, error as Error);
-      
-      if (!res.headersSent) {
-        res.status(500).json({
-          ok: false,
-          errorCode: 'server_error',
-          message: 'Internal server error',
-          traceId,
-        });
-      }
-    }
-  };
-}
-
 // Client-side request interceptor for traceId propagation
 export function createClientLogger() {
   const traceId = randomUUID();
@@ -164,7 +101,6 @@ export function createClientLogger() {
   };
 }
 
-// Hook for React components to get trace ID
 export function useTraceId(): string {
   // Generate a stable trace ID for the component lifecycle
   const traceId = typeof window !== 'undefined' 
@@ -172,12 +108,4 @@ export function useTraceId(): string {
     : randomUUID();
     
   return traceId;
-}
-
-// Extended Request types with logger
-declare module 'next' {
-  interface NextApiRequest {
-    logger?: ReturnType<typeof createRequestLogger>;
-    traceId?: string;
-  }
 }
