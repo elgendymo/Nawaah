@@ -6,6 +6,11 @@ import { secureLog } from '@/lib/server/sanitizeLog';
 import { envConfig } from '@/lib/server/envConfig';
 import jwt from 'jsonwebtoken';
 
+export const config = {
+  runtime: 'nodejs',
+  maxDuration: 30,
+};
+
 function json(res: NextApiResponse, status: number, body: unknown) {
   res.status(status).json(body);
 }

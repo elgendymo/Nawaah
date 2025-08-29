@@ -5,7 +5,9 @@ import { useRouter } from 'next/navigation';
 import { Key } from 'lucide-react';
 import { apiFetchClient } from '@/lib/net/apiFetch.client';
 import { VerifyAccessResponseSchema } from '@/contracts/access';
-import { AccessErrorCopy } from '@/ui/errors';
+import { getErrorMessage } from '@/ui/errors';
+import { logger } from '@/lib/logging';
+import { isErrorResponse, isApiResponse } from '@/lib/errors';
 import { FLAGS } from '@/config/flags';
 import { verifyAccess } from '@/lib/client/api';
 
@@ -21,28 +23,89 @@ export function AuthForm() {
     setError('');
     try {
       if (!FLAGS.NEW_ACCESS_FLOW) {
+        logger.userAction('access_code_verification_started');
         const res = await verifyAccess(code);
         if (!res.ok) {
-          setError(AccessErrorCopy[res.errorCode ?? 'server_error'] ?? AccessErrorCopy.server_error);
+          const errorMessage = getErrorMessage(res.errorCode ?? 'server_error');
+          setError(errorMessage);
+          logger.warn('Access code verification failed (legacy flow)', {
+            meta: { errorCode: res.errorCode }
+          });
           return;
         }
-        router.push(res.next === 'collect_contact' ? '/onboarding/contact' : '/dashboard');
+        const routeMap = {
+          collect_contact: '/onboarding/contact',
+          phase1: '/onboarding/phase1',
+          phase2: '/onboarding/phase2',
+          dashboard: '/dashboard'
+        };
+        logger.info('Access code verification successful (legacy flow)', {
+          meta: { next: res.next }
+        });
+        router.push(routeMap[res.next] || '/dashboard');
         return;
       }
+      logger.userAction('access_code_verification_started');
+      const normalizedCode = code.trim().toLowerCase();
       const res = await apiFetchClient('/api/access/verify', {
         method: 'POST',
-        body: { code },
+        body: { code: normalizedCode },
+        headers: {
+          'X-Trace-Id': crypto.randomUUID(),
+        },
       });
       const json = await res.json();
-      const parsed = VerifyAccessResponseSchema.safeParse(json);
-      if (!parsed.success || !parsed.data.ok) {
-        const errCode = parsed.success ? parsed.data.errorCode : 'server_error';
-        setError(AccessErrorCopy[errCode ?? 'server_error'] ?? AccessErrorCopy.server_error);
-        return;
+      
+      if (isApiResponse(json)) {
+        if (isErrorResponse(json)) {
+          const errorMessage = getErrorMessage(json.errorCode ?? 'server_error');
+          setError(errorMessage);
+          logger.warn('Access code verification failed', {
+            meta: { 
+              errorCode: json.errorCode,
+              traceId: json.traceId
+            }
+          });
+          return;
+        }
+        
+        const routeMap = {
+          collect_contact: '/onboarding/contact',
+          phase1: '/onboarding/phase1',
+          phase2: '/onboarding/phase2',
+          dashboard: '/dashboard'
+        };
+        
+        logger.info('Access code verification successful', {
+          meta: {
+            next: (json as any).next,
+            traceId: (json as any).traceId
+          }
+        });
+        
+        router.push(routeMap[(json as any).next as keyof typeof routeMap] || '/dashboard');
+      } else {
+        // Fallback for non-standard responses
+        const parsed = VerifyAccessResponseSchema.safeParse(json);
+        if (!parsed.success || !parsed.data.ok) {
+          const errCode = parsed.success ? parsed.data.errorCode : 'server_error';
+          const errorMessage = getErrorMessage(errCode ?? 'server_error');
+          setError(errorMessage);
+          return;
+        }
+        
+        const routeMap = {
+          collect_contact: '/onboarding/contact',
+          phase1: '/onboarding/phase1',
+          phase2: '/onboarding/phase2',
+          dashboard: '/dashboard'
+        };
+        router.push(routeMap[parsed.data.next as keyof typeof routeMap] || '/dashboard');
       }
-      router.push(parsed.data.next === 'collect_contact' ? '/onboarding/contact' : '/dashboard');
-    } catch {
-      setError(AccessErrorCopy.server_error);
+    } catch (error) {
+      const errorMessage = getErrorMessage('network_error');
+      setError(errorMessage);
+      logger.error('Access code verification network error', {}, error as Error);
     } finally {
       setIsLoading(false);
     }

@@ -136,7 +136,7 @@ export function TopMatchHighlight({ match, onDecision, canShowInterest }: TopMat
 
               {/* Bio Preview */}
               {match.candidate.bio && (
-                <div className="bg-green-50 rounded-xl p-4 border border-sage-100">
+                <div className="bg-sage-50 rounded-xl p-4 border border-sage-100">
                   <h4 className="font-semibold text-sage-800 mb-2 flex items-center space-x-2">
                     <Sparkles className="h-4 w-4 text-gold-500" />
                     <span>About</span>
@@ -173,7 +173,7 @@ export function TopMatchHighlight({ match, onDecision, canShowInterest }: TopMat
 
           {/* Decision Section */}
           {showDecisionForm ? (
-            <div className="bg-green-50 rounded-xl p-6 border border-sage-200">
+            <div className="bg-sage-50 rounded-xl p-6 border border-sage-200">
               <div className="flex items-center justify-between mb-4">
                 <h4 className="font-semibold text-sage-800">
                   {selectedDecision === DecisionType.INTERESTED ? 'Express Interest' :

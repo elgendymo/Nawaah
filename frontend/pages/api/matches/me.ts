@@ -9,6 +9,11 @@ import {
 import { secureLog } from '@/lib/server/sanitizeLog';
 import { envConfig } from '@/lib/server/envConfig';
 
+export const config = {
+  runtime: 'nodejs',
+  maxDuration: 30,
+};
+
 const RATE_WINDOW_MS = 5 * 60 * 1000; // 5 minutes
 const RATE_MAX = 10;
 

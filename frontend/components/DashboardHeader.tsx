@@ -4,7 +4,7 @@ import { LogOut, User, Settings } from 'lucide-react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
-import { apiClient } from '@/lib/api';
+import { apiFetchClient } from '@/lib/net/apiFetch.client';
 
 export function DashboardHeader() {
   const [communityPool, setCommunityPool] = useState('');
@@ -18,17 +18,19 @@ export function DashboardHeader() {
         // Add delay to prevent concurrent requests with dashboard
         await new Promise(resolve => setTimeout(resolve, 200));
 
-        const [poolData, profileStatus] = await Promise.allSettled([
-          apiClient.getCommunityPool(),
-          new Promise(resolve => setTimeout(() => resolve(apiClient.getProfileStatus()), 100))
+        const [poolResponse, profileResponse] = await Promise.allSettled([
+          apiFetchClient('/api/community/my-pool'),
+          apiFetchClient('/api/profile/status')
         ]);
 
-        if (poolData.status === 'fulfilled') {
-          setCommunityPool(poolData.value.name);
+        if (poolResponse.status === 'fulfilled' && poolResponse.value.ok) {
+          const poolData = await poolResponse.value.json();
+          setCommunityPool(poolData.name);
         }
 
-        if (profileStatus.status === 'fulfilled' && profileStatus.value && typeof profileStatus.value === 'object' && 'name' in profileStatus.value) {
-          setUserName((profileStatus.value as any).name || 'User');
+        if (profileResponse.status === 'fulfilled' && profileResponse.value.ok) {
+          const profileData = await profileResponse.value.json();
+          setUserName(profileData.name || 'User');
         }
       } catch (err) {
         console.error('Failed to load user data');
@@ -37,17 +39,28 @@ export function DashboardHeader() {
 
     // Only load if we have authentication
     const checkAuthAndLoad = async () => {
-      const isAuth = await apiClient.isAuthenticated();
-      if (isAuth) {
-        await loadUserData();
+      try {
+        const response = await apiFetchClient('/api/me');
+        if (response.ok) {
+          await loadUserData();
+        }
+      } catch (error) {
+        console.error('Auth check failed:', error);
       }
     };
     
     checkAuthAndLoad();
   }, []); // Empty dependency array to prevent re-renders
 
-  const handleLogout = () => {
-    apiClient.logout();
+  const handleLogout = async () => {
+    try {
+      await apiFetchClient('/api/auth/logout', { method: 'POST' });
+      router.push('/');
+    } catch (error) {
+      console.error('Logout failed:', error);
+      // Force redirect even if logout fails
+      router.push('/');
+    }
   };
 
   return (

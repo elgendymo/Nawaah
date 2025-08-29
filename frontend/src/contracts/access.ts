@@ -1,11 +1,11 @@
 import { z } from 'zod';
 
 export const VerifyAccessRequestSchema = z.object({
-  code: z.string(),
+  code: z.string().trim().toLowerCase(),
 });
 export type VerifyAccessRequest = z.infer<typeof VerifyAccessRequestSchema>;
 
-export const VerifyAccessNext = z.enum(['collect_contact', 'dashboard']);
+export const VerifyAccessNext = z.enum(['collect_contact', 'phase1', 'phase2', 'dashboard']);
 export type VerifyAccessNext = z.infer<typeof VerifyAccessNext>;
 
 export const VerifyAccessErrorCode = z.enum([

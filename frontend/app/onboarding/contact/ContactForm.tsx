@@ -26,7 +26,7 @@ export default function ContactForm() {
           setIsLoading(false);
           return;
         }
-        router.push('/dashboard');
+        router.push('/onboarding/phase1');
         return;
       }
       const res = await apiFetchClient('/api/onboarding/contact', {
@@ -41,7 +41,13 @@ export default function ContactForm() {
         setIsLoading(false);
         return;
       }
-      router.push('/dashboard');
+      const routeMap = {
+        collect_contact: '/onboarding/contact',
+        phase1: '/onboarding/phase1',
+        phase2: '/onboarding/phase2',
+        dashboard: '/dashboard'
+      };
+      router.push(routeMap[parsed.data.next as keyof typeof routeMap] || '/onboarding/phase1');
     } catch {
       setError(AccessErrorCopy.server_error);
       setIsLoading(false);
@@ -95,7 +101,7 @@ export default function ContactForm() {
         <button
           type="button"
           className="btn-secondary w-full"
-          onClick={() => router.push('/dashboard')}
+          onClick={() => router.push('/onboarding/phase1')}
           disabled={isLoading}
         >
           Skip

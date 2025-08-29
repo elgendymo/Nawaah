@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { AuthForm } from '@/components/AuthForm';
-import { VerifyAccessNext } from '@/lib/client/api';
+import { VerifyAccessNext } from '@/src/contracts/access';
 
 type FetchMock = jest.MockedFunction<typeof fetch>;
 
@@ -22,7 +22,7 @@ describe('AuthForm verifyAccess flow', () => {
 
   it.each(cases)('routes to %s variant', async (next, path) => {
     process.env.NEXT_PUBLIC_APP_URL = 'https://app.test';
-    (global.fetch as FetchMock) = jest.fn(() =>
+    (global.fetch as any) = jest.fn(() =>
       Promise.resolve({
         ok: true,
         json: () => Promise.resolve({ ok: true, next, traceId: 't' }),

@@ -3,6 +3,11 @@ import { z } from 'zod';
 import { db } from '@/lib/server/database';
 import { corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware, authMiddleware, AuthenticatedRequest } from '@/lib/server/middleware';
 
+export const config = {
+  runtime: 'nodejs',
+  maxDuration: 30,
+};
+
 const Phase1Schema = z.object({
   firstName: z.string().trim().min(1, 'First name is required'),
   lastName: z.string().trim().min(1, 'Last name is required'),

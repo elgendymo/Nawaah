@@ -1103,7 +1103,43 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
             if (r.error) throw r.error;
             const isUsed = r.data?.[0]?.is_used ?? false;
             const authToken = await this.issueAuthTokenForCode(r.data?.[0]);
-            return { next: isUsed ? 'dashboard' : 'collect_contact', authToken };
+            
+            if (!isUsed) {
+                return { next: 'collect_contact', authToken };
+            }
+            
+            // For used codes, check the user's profile completion status
+            try {
+                const userId = await this.userIdFromToken(authToken);
+                const profileResult = await this.getProfileByUserId(userId);
+                
+                if (profileResult.error || !profileResult.data) {
+                    return { next: 'phase1', authToken };
+                }
+                
+                const profile = profileResult.data;
+                
+                // Check if contact info exists
+                if (!profile.email) {
+                    return { next: 'collect_contact', authToken };
+                }
+                
+                // Check if phase1 info exists
+                if (!profile.firstName || !profile.lastName || !profile.age || !profile.city || !profile.gender) {
+                    return { next: 'phase1', authToken };
+                }
+                
+                // Check if phase2 info exists (rankings)
+                if (!profile.deenRank || !profile.familyRank || !profile.careerRank || !profile.financialStabilityRank || !profile.lifestyleRank) {
+                    return { next: 'phase2', authToken };
+                }
+                
+                // Profile is complete
+                return { next: 'dashboard', authToken };
+            } catch (profileError) {
+                // If we can't check profile status, assume they need to start from phase1
+                return { next: 'phase1', authToken };
+            }
         } catch (e: any) {
             const msg = String(e?.message || '');
             if (msg.includes('invalid_code')) throw { code: 'invalid_code' };

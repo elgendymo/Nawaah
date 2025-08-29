@@ -1,7 +1,7 @@
 export type VerifyAccessNext =
-  | 'enter_email'        // collect email
-  | 'check_email'        // show "check your inbox"
-  | 'collect_contact'    // collect email + optional phone (new)
+  | 'collect_contact'    // collect email + optional phone
+  | 'phase1'             // collect core info (name, age, city, gender)
+  | 'phase2'             // collect rankings/values
   | 'dashboard';         // go to dashboard
 
 export type VerifyAccessResult = {

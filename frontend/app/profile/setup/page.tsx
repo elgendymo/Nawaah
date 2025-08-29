@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
-import { apiClient } from '@/lib/api';
+import { apiFetchClient } from '@/lib/net/apiFetch.client';
 import { Phase1FormData, Gender, RelocatePreference, PrayerFrequency, HijabView, EducationLevel, SmokingView } from '@/types';
 import { User, MapPin, BookOpen, Heart, Home, Baby } from 'lucide-react';
 import { getErrorMessage } from '@/lib/error-handler';
@@ -19,8 +19,11 @@ export default function ProfileSetupPage() {
   useEffect(() => {
     const loadCommunityInfo = async () => {
       try {
-        const pool = await apiClient.getCommunityPool();
-        setCommunityPool(pool.name);
+        const response = await apiFetchClient('/api/community/my-pool');
+        if (response.ok) {
+          const pool = await response.json();
+          setCommunityPool(pool.name);
+        }
       } catch (err) {
         console.error('Failed to load community info');
       }
@@ -33,7 +36,16 @@ export default function ProfileSetupPage() {
     setError('');
 
     try {
-      await apiClient.savePhase1Profile(data);
+      const response = await apiFetchClient('/api/profile/phase1', {
+        method: 'POST',
+        body: data,
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to save profile');
+      }
+      
       router.push('/profile/complete');
     } catch (err: unknown) {
       const errorMessage = getErrorMessage(err, 'Failed to save profile');

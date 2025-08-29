@@ -36,7 +36,7 @@ export async function POST(req: Request) {
     await db.saveContactForCurrentUser({ token, email: payload.email, phone: payload.phone });
     log.info('contact.saved', { traceId });
     return NextResponse.json(
-      ContactUpsertResponseSchema.parse({ ok: true, next: 'dashboard', traceId })
+      ContactUpsertResponseSchema.parse({ ok: true, next: 'phase1', traceId })
     );
   } catch (e: any) {
     log.error('contact.error', { traceId, meta: { error: e?.message } });

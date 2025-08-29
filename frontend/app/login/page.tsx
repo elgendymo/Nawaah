@@ -23,17 +23,13 @@ export default function LoginPage() {
       setIsLoading(false);
       return;
     }
-    switch (res.next) {
-      case 'collect_contact':
-      case 'enter_email':
-      case 'check_email':
-        router.push('/onboarding/contact');
-        break;
-      case 'dashboard':
-      default:
-        router.push('/dashboard');
-        break;
-    }
+    const routeMap = {
+      collect_contact: '/onboarding/contact',
+      phase1: '/onboarding/phase1',
+      phase2: '/onboarding/phase2',
+      dashboard: '/dashboard'
+    };
+    router.push(routeMap[res.next as keyof typeof routeMap] || '/dashboard');
   };
 
   return (

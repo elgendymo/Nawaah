@@ -98,8 +98,16 @@ export enum SmokingView {
 export interface Match {
   id: string;
   compatibilityScore: number;
+  compatibilityScorePct?: number;
+  reasons?: string | MatchingReasons;
   candidate: MatchCandidate;
   createdAt: string;
+}
+
+export interface MatchingReasons {
+  strengths: string[];
+  challenges: string[];
+  summary: string;
 }
 
 export interface SeekerMatch {

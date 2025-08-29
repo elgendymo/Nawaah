@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Match, DecisionType } from '@/types';
-import { MapPin, GraduationCap, Heart, X, Star, Sparkles } from 'lucide-react';
+import { Match, DecisionType, MatchingReasons } from '@/types';
+import { MapPin, GraduationCap, Heart, X, Star, Sparkles, Info, CheckCircle, AlertTriangle } from 'lucide-react';
 
 interface MatchCardProps {
   match: Match;
@@ -24,7 +24,25 @@ export function MatchCard({ match, onDecision, canShowInterest, matchNumber, var
   };
 
   const getCompatibilityPercentage = () => {
+    // Use compatibilityScorePct if available, otherwise calculate from compatibilityScore
+    if (match.compatibilityScorePct !== undefined) {
+      return Math.round(match.compatibilityScorePct);
+    }
     return Math.round((1 - match.compatibilityScore / 10) * 100);
+  };
+
+  const parseMatchingReasons = (): MatchingReasons | null => {
+    if (!match.reasons) return null;
+    
+    if (typeof match.reasons === 'string') {
+      try {
+        return JSON.parse(match.reasons) as MatchingReasons;
+      } catch {
+        return null;
+      }
+    }
+    
+    return match.reasons as MatchingReasons;
   };
 
   const handleDecisionClick = (decision: DecisionType) => {
@@ -113,6 +131,38 @@ export function MatchCard({ match, onDecision, canShowInterest, matchNumber, var
               <p className="text-sage-700 text-xs line-clamp-2 leading-relaxed">
                 {match.candidate.bio}
               </p>
+            </div>
+          )}
+
+          {/* Compact Compatibility Insights */}
+          {parseMatchingReasons() && (
+            <div className="bg-blue-50 rounded-lg p-3 border border-blue-100">
+              <h5 className="font-medium text-blue-800 mb-2 flex items-center space-x-1 text-xs">
+                <Info className="h-3 w-3" />
+                <span>Match Insights</span>
+              </h5>
+              {(() => {
+                const reasons = parseMatchingReasons();
+                if (!reasons) return null;
+                
+                return (
+                  <div className="space-y-2">
+                    {reasons.summary && (
+                      <p className="text-blue-700 text-xs line-clamp-2">{reasons.summary}</p>
+                    )}
+                    {reasons.strengths && reasons.strengths.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {reasons.strengths.slice(0, 2).map((strength, index) => (
+                          <span key={index} className="inline-flex items-center px-2 py-1 rounded-full text-xs bg-green-100 text-green-700">
+                            <CheckCircle className="h-2 w-2 mr-1" />
+                            {strength.length > 20 ? strength.substring(0, 20) + '...' : strength}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           )}
         </div>
@@ -290,6 +340,65 @@ export function MatchCard({ match, onDecision, canShowInterest, matchNumber, var
             </div>
           </div>
         </div>
+
+        {/* Compatibility Insights */}
+        {parseMatchingReasons() && (
+          <div className="bg-blue-50 rounded-xl p-4 border border-blue-100">
+            <h4 className="font-semibold text-blue-800 mb-3 flex items-center space-x-2">
+              <Info className="h-4 w-4" />
+              <span>Why We Matched You</span>
+            </h4>
+            
+            {(() => {
+              const reasons = parseMatchingReasons();
+              if (!reasons) return null;
+              
+              return (
+                <div className="space-y-4">
+                  {reasons.summary && (
+                    <div className="bg-white rounded-lg p-3 border border-blue-100">
+                      <p className="text-blue-900 text-sm leading-relaxed">{reasons.summary}</p>
+                    </div>
+                  )}
+                  
+                  {reasons.strengths && reasons.strengths.length > 0 && (
+                    <div>
+                      <h5 className="font-medium text-blue-800 mb-2 flex items-center space-x-2">
+                        <CheckCircle className="h-3 w-3 text-green-600" />
+                        <span className="text-xs">Compatibility Strengths</span>
+                      </h5>
+                      <ul className="space-y-1">
+                        {reasons.strengths.map((strength, index) => (
+                          <li key={index} className="text-xs text-blue-700 flex items-start space-x-2">
+                            <span className="text-green-500 mt-0.5">•</span>
+                            <span>{strength}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  
+                  {reasons.challenges && reasons.challenges.length > 0 && (
+                    <div>
+                      <h5 className="font-medium text-blue-800 mb-2 flex items-center space-x-2">
+                        <AlertTriangle className="h-3 w-3 text-amber-600" />
+                        <span className="text-xs">Areas to Discuss</span>
+                      </h5>
+                      <ul className="space-y-1">
+                        {reasons.challenges.map((challenge, index) => (
+                          <li key={index} className="text-xs text-blue-700 flex items-start space-x-2">
+                            <span className="text-amber-500 mt-0.5">•</span>
+                            <span>{challenge}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+          </div>
+        )}
       </div>
 
       {/* Decision Form */}

@@ -5,6 +5,11 @@ import { corsMiddleware, rateLimitMiddleware, securityHeadersMiddleware, authMid
 import { MatchingService } from '@/lib/matching/service';
 import { secureLog } from '@/lib/server/sanitizeLog';
 
+export const config = {
+  runtime: 'nodejs',
+  maxDuration: 30,
+};
+
 const Phase2Schema = z.object({
   deenRank: z.number().int().min(1).max(5),
   familyRank: z.number().int().min(1).max(5),
