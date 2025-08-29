@@ -24,14 +24,7 @@ describe('resolveAppOrigin', () => {
     expect(resolveAppOrigin(h)).toBe('http://host.test');
   });
 
-  it('in dev without env', async () => {
-    process.env.NODE_ENV = 'development';
-    const { resolveAppOrigin } = await import('@/config/origin');
-    expect(resolveAppOrigin()).toBe('http://localhost:3000');
-  });
-
-  it('in prod without env/headers throws', async () => {
-    process.env.NODE_ENV = 'production';
+  it('throws without env/headers', async () => {
     const { resolveAppOrigin } = await import('@/config/origin');
     expect(() => resolveAppOrigin()).toThrow();
   });

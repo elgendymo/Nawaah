@@ -2,7 +2,7 @@ import { ReactNode } from 'react';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { SuspendedScreen } from '@/components/SuspendedScreen';
-import { serverApiFetch } from '@/lib/net/apiFetch';
+import { apiFetch, json } from '@/lib/net/apiFetch';
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   const cookieStore = await cookies();
@@ -12,13 +12,13 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     redirect('/login');
   }
 
-  const meRes = await serverApiFetch('/api/me', {
+  const meRes = await apiFetch('/api/me', {
     headers: {
       Cookie: `auth_token=${token}`,
     },
   });
   if (meRes.ok) {
-    const me = await meRes.json();
+    const me = await json<any>(meRes);
     if (!me.active) {
       return <SuspendedScreen />;
     }

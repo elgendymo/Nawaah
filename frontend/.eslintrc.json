@@ -5,5 +5,21 @@
   "rules": {
     "react/no-unescaped-entities": "off",
     "@next/next/no-img-element": "off"
-  }
+  },
+  "overrides": [
+    {
+      "files": ["**/*.{ts,tsx,js,jsx}"],
+      "excludedFiles": [
+        "**/*.server.ts",
+        "**/*.server.tsx",
+        "**/*.server.js",
+        "**/*.server.jsx",
+        "app/api/**/route.ts",
+        "app/api/**/route.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": ["error", { "paths": ["next/headers"] }]
+      }
+    }
+  ]
 }

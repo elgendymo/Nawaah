@@ -1,7 +1,5 @@
 import axios, { AxiosError, AxiosInstance, AxiosRequestConfig } from 'axios';
 import { apiFetch } from '@/lib/net/apiFetch';
-import { resolveAppOrigin } from '@/config/origin';
-import { headers } from 'next/headers';
 import {
   AuthResponse,
   Profile,
@@ -19,17 +17,7 @@ import { VerifyAccessResult, VerifyAccessNext } from '@/lib/api/types';
 
 const isBrowser = typeof window !== 'undefined';
 
-/**
- * Prefer relative URLs in the browser (same-origin).
- * On the server (SSR), resolve the application origin once per request.
- */
-function getApiBaseUrl(): string {
-  if (isBrowser) return ''; // relative
-
-  return resolveAppOrigin(headers());
-}
-
-const API_BASE_URL = getApiBaseUrl();
+const API_BASE_URL = process.env.NEXT_PUBLIC_APP_URL || '';
 
 type Json = Record<string, unknown>;
 type RetryableConfig = AxiosRequestConfig & { _retry?: boolean };
