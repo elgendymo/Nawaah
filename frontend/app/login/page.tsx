@@ -14,8 +14,12 @@ export default function LoginPage() {
     setIsLoading(true);
     setError('');
     const res = await verifyAccess(code);
-    if ('error' in res) {
-      setError(res.errorMessage || 'Invalid code');
+    if (!res.ok) {
+      setError(
+        res.errorCode === 'network_error'
+          ? 'We\u2019re having trouble reaching the server. Please retry.'
+          : 'Invalid code'
+      );
       setIsLoading(false);
       return;
     }

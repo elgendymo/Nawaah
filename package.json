@@ -52,7 +52,8 @@
     "validate": "./scripts/pre-deploy-check.sh",
     "start:docker": "docker-compose up -d",
     "start:docker:prod": "docker-compose -f docker-compose.prod.yml up -d",
-    "update:cron": "node scripts/update-cron-schedule.js"
+    "update:cron": "node scripts/update-cron-schedule.js",
+    "check:no-localhost": "node tools/check-no-localhost.js"
   },
   "devDependencies": {
     "@jest/test-sequencer": "^29.7.0",

@@ -54,7 +54,7 @@ app.use(helmet({
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
 }));
 
-const localOrigin = process.env.LOCALHOST || 'http://localhost:3000';
+const localOrigin = `http://localhost:${process.env.FRONTEND_PORT || 3000}`;
 app.use(cors({
   origin: [
     localOrigin,

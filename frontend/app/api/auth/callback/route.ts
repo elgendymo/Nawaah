@@ -5,6 +5,10 @@ import { db } from '@/lib/server/database';
 import { envConfig } from '@/lib/server/envConfig';
 import { secureLog } from '@/lib/server/sanitizeLog';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export async function GET(req: NextRequest) {
   const requestId = randomUUID();
   const cfg = envConfig();

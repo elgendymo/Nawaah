@@ -1,4 +1,7 @@
 import axios, { AxiosError, AxiosInstance, AxiosRequestConfig } from 'axios';
+import { apiFetch } from '@/lib/net/apiFetch';
+import { resolveAppOrigin } from '@/config/origin';
+import { headers } from 'next/headers';
 import {
   AuthResponse,
   Profile,
@@ -18,28 +21,12 @@ const isBrowser = typeof window !== 'undefined';
 
 /**
  * Prefer relative URLs in the browser (same-origin).
- * On the server (SSR), fall back to explicit envs:
- * - NEXT_PUBLIC_API_BASE_URL (best)
- * - VERCEL_URL / NEXT_PUBLIC_FRONTEND_URL (as absolute https://host)
- * - process.env.LOCALHOST or http://localhost:3000 for dev
+ * On the server (SSR), resolve the application origin once per request.
  */
 function getApiBaseUrl(): string {
   if (isBrowser) return ''; // relative
 
-  const nodeEnv = process.env.NODE_ENV || 'development';
-  const explicit = process.env.NEXT_PUBLIC_API_BASE_URL;
-  if (explicit) return explicit.replace(/\/+$/, '');
-
-  if (nodeEnv === 'production') {
-    const vercel = process.env.NEXT_PUBLIC_VERCEL_URL || process.env.VERCEL_URL;
-    if (vercel) return `https://${vercel.replace(/^https?:\/\//, '').replace(/\/+$/, '')}`;
-    const fe = process.env.NEXT_PUBLIC_FRONTEND_URL;
-    if (fe) return fe.replace(/\/+$/, '');
-    return 'https://nawaah.vercel.app';
-  }
-
-  const local = process.env.LOCALHOST;
-  return (local ? local.replace(/\/+$/, '') : 'http://localhost:3000');
+  return resolveAppOrigin(headers());
 }
 
 const API_BASE_URL = getApiBaseUrl();
@@ -250,7 +237,7 @@ export class ApiClient {
 
   async verifyAccess(code: string): Promise<VerifyAccessResult> {
     const normalized = code.trim().toLowerCase();
-    const res = await fetch('/api/access/verify', {
+    const res = await apiFetch('/api/access/verify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code: normalized }),
@@ -269,7 +256,7 @@ export class ApiClient {
       next: (json?.next ?? 'dashboard') as VerifyAccessNext,
       userId: json?.userId,
       message: json?.message,
-      code: json?.code,
+      errorCode: json?.errorCode,
     };
   }
 
