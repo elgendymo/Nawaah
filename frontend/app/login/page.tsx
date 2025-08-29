@@ -33,7 +33,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-emerald-50 via-white to-sage-50 px-4">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-emerald-50 via-white to-green-50 px-4">
       <form onSubmit={handleSubmit} className="card w-full max-w-md space-y-4">
         <div className="text-center">
           <h1 className="text-3xl font-bold text-gray-900 mb-2">Enter your access code</h1>

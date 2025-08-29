@@ -54,8 +54,8 @@ const nextConfig = {
           {
             key: 'Access-Control-Allow-Origin',
             value: process.env.NODE_ENV === 'production' 
-              ? 'https://nawaah.vercel.app' 
-              : 'http://localhost:3000',
+              ? 'https://nawaah.vercel.app'
+              : process.env.LOCALHOST || 'http://localhost:3000',
           },
           {
             key: 'Access-Control-Allow-Methods',

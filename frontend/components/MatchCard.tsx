@@ -70,7 +70,7 @@ export function MatchCard({ match, onDecision, canShowInterest, matchNumber, var
 
   if (variant === 'compact') {
     return (
-      <div className="card hover:shadow-lg transition-all duration-300 bg-gradient-to-br from-white to-sage-50/30">
+      <div className="card hover:shadow-lg transition-all duration-300 bg-gradient-to-br from-white to-green-50/30">
         {/* Compact Header */}
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center space-x-3">
@@ -109,7 +109,7 @@ export function MatchCard({ match, onDecision, canShowInterest, matchNumber, var
           </div>
 
           {match.candidate.bio && (
-            <div className="bg-sage-50 rounded-lg p-3 border border-sage-100">
+            <div className="bg-green-50 rounded-lg p-3 border border-sage-100">
               <p className="text-sage-700 text-xs line-clamp-2 leading-relaxed">
                 {match.candidate.bio}
               </p>
@@ -119,7 +119,7 @@ export function MatchCard({ match, onDecision, canShowInterest, matchNumber, var
 
         {/* Compact Decision Section */}
         {showDecisionForm ? (
-          <div className="bg-sage-50 rounded-lg p-3 space-y-3 border border-sage-200">
+          <div className="bg-green-50 rounded-lg p-3 space-y-3 border border-sage-200">
             <div className="flex items-center justify-between">
               <h4 className="font-medium text-sage-800 text-sm">
                 {selectedDecision === DecisionType.INTERESTED ? 'Express Interest' :
@@ -157,7 +157,7 @@ export function MatchCard({ match, onDecision, canShowInterest, matchNumber, var
               </button>
               <button
                 onClick={() => setShowDecisionForm(false)}
-                className="px-3 py-2 rounded-lg border border-sage-300 text-sage-600 hover:bg-sage-50 text-sm"
+                className="px-3 py-2 rounded-lg border border-sage-300 text-sage-600 hover:bg-green-50 text-sm"
               >
                 Cancel
               </button>
@@ -245,7 +245,7 @@ export function MatchCard({ match, onDecision, canShowInterest, matchNumber, var
 
         {/* Bio */}
         {match.candidate.bio && (
-          <div className="bg-sage-50 rounded-xl p-4 border border-sage-100">
+          <div className="bg-green-50 rounded-xl p-4 border border-sage-100">
             <h4 className="font-semibold text-sage-800 mb-2 flex items-center space-x-2">
               <Sparkles className="h-4 w-4 text-gold-500" />
               <span>About</span>
@@ -294,7 +294,7 @@ export function MatchCard({ match, onDecision, canShowInterest, matchNumber, var
 
       {/* Decision Form */}
       {showDecisionForm ? (
-        <div className="bg-sage-50 rounded-xl p-4 space-y-4 border border-sage-200">
+        <div className="bg-green-50 rounded-xl p-4 space-y-4 border border-sage-200">
           <div className="flex items-center justify-between">
             <h4 className="font-medium text-sage-900">
               {selectedDecision === DecisionType.INTERESTED ? 'Express Interest' :
