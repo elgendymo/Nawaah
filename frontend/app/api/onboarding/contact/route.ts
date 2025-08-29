@@ -1,1 +1,48 @@
-export { runtime, dynamic, revalidate, POST } from './route.server';
+import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
+import { randomUUID } from 'crypto';
+import { ProductionDatabaseClient } from '@/lib/server/database/production';
+import { ContactUpsertRequestSchema, ContactUpsertResponseSchema } from '@/contracts/contact';
+import { log } from '@/lib/log';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
+export async function POST(req: Request) {
+  const traceId = req?.headers?.get('x-trace-id') ?? randomUUID();
+  log.info('contact.start', { traceId });
+  const cookieStore = await cookies();
+  const token = cookieStore.get('auth_token')?.value;
+  if (!token) {
+    log.warn('contact.unauthorized', { traceId });
+    return NextResponse.json(
+      { ok: false, next: 'collect_contact', errorCode: 'unauthorized', traceId },
+      { status: 401 }
+    );
+  }
+  let payload;
+  try {
+    payload = ContactUpsertRequestSchema.parse(await req.json());
+  } catch {
+    log.warn('contact.invalid', { traceId });
+    return NextResponse.json(
+      { ok: false, next: 'collect_contact', errorCode: 'invalid_input', traceId },
+      { status: 400 }
+    );
+  }
+  const db = new ProductionDatabaseClient();
+  try {
+    await db.saveContactForCurrentUser({ token, email: payload.email, phone: payload.phone });
+    log.info('contact.saved', { traceId });
+    return NextResponse.json(
+      ContactUpsertResponseSchema.parse({ ok: true, next: 'dashboard', traceId })
+    );
+  } catch (e: any) {
+    log.error('contact.error', { traceId, meta: { error: e?.message } });
+    return NextResponse.json(
+      { ok: false, next: 'collect_contact', errorCode: 'server_error', traceId },
+      { status: 500 }
+    );
+  }
+}

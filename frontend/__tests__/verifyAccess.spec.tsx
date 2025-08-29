@@ -18,8 +18,6 @@ describe('AuthForm verifyAccess flow', () => {
   const cases: [VerifyAccessNext, string][] = [
     ['collect_contact', '/onboarding/contact'],
     ['dashboard', '/dashboard'],
-    ['enter_email', '/onboarding/email'],
-    ['check_email', '/onboarding/check-email'],
   ];
 
   it.each(cases)('routes to %s variant', async (next, path) => {
@@ -27,7 +25,7 @@ describe('AuthForm verifyAccess flow', () => {
     (global.fetch as FetchMock) = jest.fn(() =>
       Promise.resolve({
         ok: true,
-        json: () => Promise.resolve({ ok: true, next }),
+        json: () => Promise.resolve({ ok: true, next, traceId: 't' }),
       }) as any
     );
     render(<AuthForm />);

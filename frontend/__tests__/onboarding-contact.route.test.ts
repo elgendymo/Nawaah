@@ -11,7 +11,7 @@ describe('onboarding contact API', () => {
     jest.doMock('next/headers', () => ({ cookies: jest.fn().mockResolvedValue({ get: () => undefined }) }));
     jest.doMock('next/server', () => ({ NextResponse: { json: (d: any, init?: any) => ({ ...d, status: init?.status || 200 }) } }));
     const { POST } = await import('@/app/api/onboarding/contact/route');
-    const req = { json: async () => ({ email: 'a' }) } as any;
+    const req = { json: async () => ({ email: 'a@b.com' }) } as any;
     const res = await POST(req);
     expect(res.status).toBe(401);
   });
@@ -26,7 +26,7 @@ describe('onboarding contact API', () => {
       })),
     }));
     const { POST } = await import('@/app/api/onboarding/contact/route');
-    const req = { json: async () => ({ email: 'a' }) } as any;
+    const req = { json: async () => ({ email: 'a@b.com' }) } as any;
     const res = await POST(req);
     expect(res.status).toBe(200);
     expect(saveMock).toHaveBeenCalled();

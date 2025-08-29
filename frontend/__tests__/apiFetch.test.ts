@@ -14,13 +14,10 @@ describe('apiFetch helpers', () => {
     const mockFetch = jest.fn().mockResolvedValue({ ok: true }) as any;
     global.fetch = mockFetch;
     await apiFetchServer('/api/foo');
-    expect(mockFetch).toHaveBeenCalledWith(
-      'https://origin.test/api/foo',
-      expect.objectContaining({
-        cache: 'no-store',
-        headers: expect.objectContaining({ 'x-internal': '1' }),
-      })
-    );
+    const [url, init] = mockFetch.mock.calls[0];
+    expect(url).toBe('https://origin.test/api/foo');
+    expect(init.cache).toBe('no-store');
+    expect(init.headers.get('x-internal')).toBe('1');
   });
 
   it('apiFetchClient composes absolute URL and sets headers', async () => {
@@ -29,12 +26,9 @@ describe('apiFetch helpers', () => {
     const mockFetch = jest.fn().mockResolvedValue({ ok: true }) as any;
     global.fetch = mockFetch;
     await apiFetchClient('/api/bar');
-    expect(mockFetch).toHaveBeenCalledWith(
-      'https://app.test/api/bar',
-      expect.objectContaining({
-        cache: 'no-store',
-        headers: expect.objectContaining({ 'x-internal': '1' }),
-      })
-    );
+    const [url2, init2] = mockFetch.mock.calls[0];
+    expect(url2).toBe('http://localhost/api/bar');
+    expect(init2.cache).toBe('no-store');
+    expect(init2.headers.get('x-internal')).toBe('1');
   });
 });

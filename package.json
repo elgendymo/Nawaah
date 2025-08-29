@@ -53,7 +53,8 @@
     "start:docker": "docker-compose up -d",
     "start:docker:prod": "docker-compose -f docker-compose.prod.yml up -d",
     "update:cron": "node scripts/update-cron-schedule.js",
-    "check:no-localhost": "node tools/check-no-localhost.js"
+    "check:no-localhost": "node tools/check-no-localhost.js",
+    "e2e": "playwright test --reporter=line"
   },
   "devDependencies": {
     "@jest/test-sequencer": "^29.7.0",

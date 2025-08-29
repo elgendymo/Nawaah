@@ -5,12 +5,9 @@ export default function ContactPage() {
   return (
     <>
       <Header />
-      <main>
+      <main className="container mx-auto px-4 py-8">
         <ContactForm />
       </main>
-      <footer className="text-center text-sm text-gray-500 py-4">
-        © Nawaah
-      </footer>
     </>
   );
 }

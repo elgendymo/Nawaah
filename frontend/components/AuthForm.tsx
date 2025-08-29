@@ -3,8 +3,11 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Key } from 'lucide-react';
+import { apiFetchClient } from '@/lib/net/apiFetch.client';
+import { VerifyAccessResponseSchema } from '@/contracts/access';
+import { AccessErrorCopy } from '@/ui/errors';
+import { FLAGS } from '@/config/flags';
 import { verifyAccess } from '@/lib/client/api';
-import { VerifyAccessResult } from '@/lib/api/types';
 
 export function AuthForm() {
   const [code, setCode] = useState('');
@@ -17,37 +20,29 @@ export function AuthForm() {
     setIsLoading(true);
     setError('');
     try {
-      const res: VerifyAccessResult = await verifyAccess(code);
-      if (!res.ok) {
-        setError(
-          res.errorCode === 'network_error'
-            ? 'We\u2019re having trouble reaching the server. Please retry.'
-            : ''
-        );
-        return;
-      }
-      switch (res.next) {
-        case 'collect_contact':
-          router.push('/onboarding/contact');
-          return;
-        case 'enter_email':
-          router.push('/onboarding/email');
-          return;
-        case 'check_email':
-          router.push('/onboarding/check-email');
-          return;
-        case 'dashboard':
-          router.push('/dashboard');
-          return;
-        default: {
-          const _exhaustive: never = res as never;
-          console.warn('Unknown next state', _exhaustive);
-          router.push('/dashboard');
+      if (!FLAGS.NEW_ACCESS_FLOW) {
+        const res = await verifyAccess(code);
+        if (!res.ok) {
+          setError(AccessErrorCopy[res.errorCode ?? 'server_error'] ?? AccessErrorCopy.server_error);
           return;
         }
+        router.push(res.next === 'collect_contact' ? '/onboarding/contact' : '/dashboard');
+        return;
       }
+      const res = await apiFetchClient('/api/access/verify', {
+        method: 'POST',
+        body: { code },
+      });
+      const json = await res.json();
+      const parsed = VerifyAccessResponseSchema.safeParse(json);
+      if (!parsed.success || !parsed.data.ok) {
+        const errCode = parsed.success ? parsed.data.errorCode : 'server_error';
+        setError(AccessErrorCopy[errCode ?? 'server_error'] ?? AccessErrorCopy.server_error);
+        return;
+      }
+      router.push(parsed.data.next === 'collect_contact' ? '/onboarding/contact' : '/dashboard');
     } catch {
-      setError('Something went wrong. Please try again.');
+      setError(AccessErrorCopy.server_error);
     } finally {
       setIsLoading(false);
     }
@@ -87,4 +82,3 @@ export function AuthForm() {
     </section>
   );
 }
-
