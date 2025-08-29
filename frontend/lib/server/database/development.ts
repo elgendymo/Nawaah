@@ -958,6 +958,10 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
     }
   }
 
+  async getMatchesForCurrentUser(_token: string): Promise<any[]> {
+    return [];
+  }
+
   async close(): Promise<void> {
     if (this.sqliteDb) {
       this.sqliteDb.close();

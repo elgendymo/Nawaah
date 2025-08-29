@@ -20,7 +20,7 @@ describe('onboarding contact API', () => {
     const saveMock = jest.fn();
     jest.doMock('next/headers', () => ({ cookies: jest.fn().mockResolvedValue({ get: () => ({ value: 'token' }) }) }));
     jest.doMock('next/server', () => ({ NextResponse: { json: (d: any, init?: any) => ({ ...d, status: init?.status || 200 }) } }));
-    jest.doMock('@/lib/server/database/production.server', () => ({
+    jest.doMock('@/lib/server/database/production', () => ({
       ProductionDatabaseClient: jest.fn().mockImplementation(() => ({
         saveContactForCurrentUser: saveMock,
       })),

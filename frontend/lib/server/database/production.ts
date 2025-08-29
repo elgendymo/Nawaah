@@ -3,7 +3,6 @@ import { BaseDatabaseClient } from './base';
 import { DatabaseResult, UserData, AccessCodeRow, ProfileData } from './types';
 import { envConfig } from '../envConfig';
 import { randomUUID } from 'crypto';
-import { cookies } from 'next/headers';
 
 /** ---------- Helpers & Types ---------- **/
 
@@ -1133,8 +1132,8 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         }
     }
 
-    async getMatchesForCurrentUser() {
-        const userId = await this.requireUserIdFromCookie();
+    async getMatchesForCurrentUser(token: string) {
+        const userId = await this.userIdFromToken(token);
         const { data } = await this.supabaseClient
             .from('matches')
             .select(`
@@ -1172,13 +1171,6 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
             .eq('user_id', userId)
             .maybeSingle();
         return data;
-    }
-
-    protected async requireUserIdFromCookie(): Promise<string> {
-        const cookieStore = await cookies();
-        const token = cookieStore.get('auth_token')?.value;
-        if (!token) throw new Error('unauthorized');
-        return this.userIdFromToken(token);
     }
 
     async close(): Promise<void> {

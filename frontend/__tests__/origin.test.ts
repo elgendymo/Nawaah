@@ -23,8 +23,8 @@ describe('resolveAppOrigin', () => {
     expect(resolveAppOrigin(h)).toBe('http://host.test');
   });
 
-  it('without env/headers throws', async () => {
+  it('without env/headers returns localhost', async () => {
     const { resolveAppOrigin } = await import('@/config/origin');
-    expect(() => resolveAppOrigin()).toThrow();
+    expect(resolveAppOrigin()).toBe('http://localhost');
   });
 });

@@ -1,5 +1,5 @@
 import { DevelopmentDatabaseClient } from './development';
-import { ProductionDatabaseClient } from './production.server';
+import { ProductionDatabaseClient } from './production';
 import { IDatabaseClient } from './types';
 import { envConfig } from '../envConfig';
 

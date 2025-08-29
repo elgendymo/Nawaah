@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { ProductionDatabaseClient } from '@/lib/server/database/production.server';
+import { ProductionDatabaseClient } from '@/lib/server/database/production';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
