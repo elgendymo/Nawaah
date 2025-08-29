@@ -13,7 +13,12 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   }
 
   const baseUrl = getBaseUrl();
-  const meRes = await fetch(`${baseUrl}/api/me`, { cache: 'no-store' });
+  const meRes = await fetch(`${baseUrl}/api/me`, {
+    cache: 'no-store',
+    headers: {
+      cookie: `auth_token=${token}`,
+    },
+  });
   if (meRes.ok) {
     const data = await meRes.json();
     if (!data.active) {
