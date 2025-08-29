@@ -10,8 +10,7 @@
 // ============================
 
 import { NextRequest, NextResponse } from 'next/server';
-import { NextApiRequest, NextApiResponse } from 'next';
-import { createRequestLogger, LogUtils, withPagesRouterLogging } from '@/lib/logging';
+import { createRequestLogger, LogUtils } from '@/lib/logging';
 import { ErrorFactory, ErrorCode, CommonErrors, isApiResponse } from '@/lib/errors';
 
 // Example: App Router (app directory) with structured logging
@@ -66,36 +65,6 @@ export async function POST(req: NextRequest) {
     );
   }
 }
-
-// Example: Pages Router (pages/api) with middleware
-export default withPagesRouterLogging(
-  async (req: NextApiRequest, res: NextApiResponse) => {
-    // Logger is automatically attached by middleware
-    const logger = (req as any).logger;
-    const traceId = (req as any).traceId;
-
-    if (req.method !== 'POST') {
-      logger.warn('Invalid method', { method: req.method });
-      return res.status(405).json(
-        ErrorFactory.createErrorResponse(ErrorCode.INVALID_INPUT, traceId, 'Method not allowed')
-      );
-    }
-
-    try {
-      // Your business logic here
-      logger.info('Processing request');
-      
-      // Success
-      res.status(200).json(
-        ErrorFactory.createSuccessResponse({ message: 'Success' }, undefined, traceId)
-      );
-
-    } catch (error) {
-      logger.error('Request processing failed', {}, error as Error);
-      res.status(500).json(CommonErrors.serverError(traceId));
-    }
-  }
-);
 
 // ============================
 // CLIENT-SIDE COMPONENTS

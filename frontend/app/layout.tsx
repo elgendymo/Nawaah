@@ -1,5 +1,4 @@
 import { Analytics } from '@vercel/analytics/next';
-import { SpeedInsights } from '@vercel/speed-insights/next';
 import type { Metadata } from 'next';
 import './globals.css';
 
@@ -44,7 +43,6 @@ export default function RootLayout({
       <body suppressHydrationWarning>
         {children}
         <Analytics />
-        <SpeedInsights />
       </body>
     </html>
   );
