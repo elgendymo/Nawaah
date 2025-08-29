@@ -3,6 +3,7 @@ import { BaseDatabaseClient } from './base';
 import { DatabaseResult, UserData, AccessCodeRow, ProfileData } from './types';
 import { envConfig } from '../envConfig';
 import { randomUUID } from 'crypto';
+import { cookies } from 'next/headers';
 
 /** ---------- Helpers & Types ---------- **/
 
@@ -1092,6 +1093,92 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         } catch (e: any) {
             return asErr(e.message ?? 'getMatchesForSeeker failed');
         }
+    }
+
+    async verifyAccessCode(code: string) {
+        try {
+            const r = await this.supabaseClient.rpc('rpc_verify_claim_code', {
+                _code: code.trim().toLowerCase(),
+                _claim: false,
+            });
+            if (r.error) throw r.error;
+            const isUsed = r.data?.[0]?.is_used ?? false;
+            const authToken = await this.issueAuthTokenForCode(r.data?.[0]);
+            return { next: isUsed ? 'dashboard' : 'collect_contact', authToken };
+        } catch (e: any) {
+            const msg = String(e?.message || '');
+            if (msg.includes('invalid_code')) throw { code: 'invalid_code' };
+            if (msg.includes('code_already_used')) throw { code: 'code_already_used' };
+            throw { code: 'server_error' };
+        }
+    }
+
+    async saveContactForCurrentUser({ token, email, phone }: { token: string; email: string; phone?: string }) {
+        const userId = await this.userIdFromToken(token);
+        await this.supabaseClient
+            .from('users')
+            .update({
+                email: email?.trim().toLowerCase() || null,
+                phone: phone?.trim() || null,
+                updated_at: new Date().toISOString(),
+            })
+            .eq('id', userId);
+        const codeRow = await this.lookupCodeByUser(userId);
+        if (codeRow) {
+            await this.supabaseClient.rpc('rpc_verify_claim_code', {
+                _code: codeRow.code,
+                _bind_user_id: userId,
+                _claim: true,
+            });
+        }
+    }
+
+    async getMatchesForCurrentUser() {
+        const userId = await this.requireUserIdFromCookie();
+        const { data } = await this.supabaseClient
+            .from('matches')
+            .select(`
+        id, compatibility_score_pct,
+        candidate:candidate_id ( id, profiles ( first_name, city, education_level ) )
+      `)
+            .eq('seeker_id', userId)
+            .order('compatibility_score_pct', { ascending: false });
+        return data || [];
+    }
+
+    async isUserActive(token: string) {
+        const userId = await this.userIdFromToken(token);
+        const { data } = await this.supabaseClient
+            .from('users')
+            .select('is_active')
+            .eq('id', userId)
+            .maybeSingle();
+        return data?.is_active !== false;
+    }
+
+    protected async userIdFromToken(token: string): Promise<string> {
+        // TODO: verify JWT or session lookup
+        return token;
+    }
+
+    protected async issueAuthTokenForCode(_row: any): Promise<string> {
+        return randomUUID();
+    }
+
+    protected async lookupCodeByUser(userId: string) {
+        const { data } = await this.supabaseClient
+            .from('access_codes')
+            .select('code')
+            .eq('user_id', userId)
+            .maybeSingle();
+        return data;
+    }
+
+    protected async requireUserIdFromCookie(): Promise<string> {
+        const cookieStore = await cookies();
+        const token = cookieStore.get('auth_token')?.value;
+        if (!token) throw new Error('unauthorized');
+        return this.userIdFromToken(token);
     }
 
     async close(): Promise<void> {
