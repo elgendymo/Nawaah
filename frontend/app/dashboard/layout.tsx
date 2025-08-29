@@ -38,7 +38,8 @@ export default async function DashboardLayout({
     redirect('/login');
   }
 
-  if (!user.isActive) {
+  const isActive = user.isActive ?? (user as any).is_active;
+  if (!isActive) {
     return <SuspendedScreen />;
   }
 
