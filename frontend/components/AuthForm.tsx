@@ -17,8 +17,12 @@ export function AuthForm() {
     setError('');
     try {
       const res: VerifyAccessResult = await verifyAccess(code);
-      if ('error' in res) {
-        setError(res.errorMessage || '');
+      if (!res.ok) {
+        setError(
+          res.errorCode === 'network_error'
+            ? 'We\u2019re having trouble reaching the server. Please retry.'
+            : ''
+        );
         return;
       }
       switch (res.next) {

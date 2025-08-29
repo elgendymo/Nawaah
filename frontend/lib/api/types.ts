@@ -9,5 +9,5 @@ export type VerifyAccessResult = {
   next: VerifyAccessNext;
   userId?: string;
   message?: string;
-  code?: string; // backend error code mapping
+  errorCode?: string; // backend error code mapping
 };

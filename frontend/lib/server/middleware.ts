@@ -128,7 +128,7 @@ export const authMiddleware = async (
 // CORS middleware for Vercel
 export const corsMiddleware = (req: NextApiRequest, res: NextApiResponse) => {
   const origin = req.headers.origin;
-  const local = process.env.LOCALHOST || 'http://localhost:3000';
+  const local = `http://localhost:${process.env.PORT || 3000}`;
   const allowedOrigins = [
     local,
     'https://nawaah.vercel.app',
@@ -138,7 +138,7 @@ export const corsMiddleware = (req: NextApiRequest, res: NextApiResponse) => {
 
   // For development, allow localhost origins
   if (process.env.NODE_ENV !== 'production') {
-    allowedOrigins.push(local, 'http://127.0.0.1:3000');
+    allowedOrigins.push(local, `http://127.0.0.1:${process.env.PORT || 3000}`);
   }
 
   if (origin && allowedOrigins.includes(origin)) {

@@ -25,7 +25,7 @@ describe('AuthForm verifyAccess flow', () => {
     (global.fetch as FetchMock) = jest.fn(() =>
       Promise.resolve({
         ok: true,
-        json: () => Promise.resolve({ next }),
+        json: () => Promise.resolve({ ok: true, next }),
       }) as any
     );
     render(<AuthForm />);

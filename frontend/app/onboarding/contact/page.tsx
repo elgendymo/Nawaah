@@ -14,13 +14,22 @@ export default function ContactPage() {
     e.preventDefault();
     setIsLoading(true);
     setError('');
-    const res = await saveContact({ email, phone });
-    if (res.error) {
-      setError(res.errorMessage || 'Failed to save contact');
+    try {
+      const res = await saveContact({ email, phone });
+      if (!res.ok) {
+        setError(
+          res.errorCode === 'network_error'
+            ? 'We\u2019re having trouble reaching the server. Please retry.'
+            : 'Failed to save contact'
+        );
+        setIsLoading(false);
+        return;
+      }
+      router.push('/dashboard');
+    } catch {
+      setError('We\u2019re having trouble reaching the server. Please retry.');
       setIsLoading(false);
-      return;
     }
-    router.push('/dashboard');
   };
 
   return (
