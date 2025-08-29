@@ -1,24 +1,26 @@
 export type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
 
-const serverPath = './apiFetch.' + 'server';
-const clientPath = './apiFetch.' + 'client';
+// Helpers for selecting the correct implementation at runtime without relying on
+// `eval` or computed `require` calls which trigger critical dependency warnings
+// in Next.js builds. Using static import paths allows the bundler to resolve
+// the modules without complaining.
 
 export const apiFetch: Fetcher = async (path, init) => {
   if (typeof window === 'undefined') {
-    const { apiFetchServer } = eval('require')(serverPath);
+    const { apiFetchServer } = await import('./apiFetch.server');
     return apiFetchServer(path, init);
   }
-  const { apiFetchClient } = await import(clientPath);
+  const { apiFetchClient } = await import('./apiFetch.client');
   return apiFetchClient(path, init);
 };
 
 export const apiFetchServer: Fetcher = async (path, init) => {
-  const { apiFetchServer } = eval('require')(serverPath);
+  const { apiFetchServer } = await import('./apiFetch.server');
   return apiFetchServer(path, init);
 };
 
 export const apiFetchClient: Fetcher = async (path, init) => {
-  const { apiFetchClient } = await import(clientPath);
+  const { apiFetchClient } = await import('./apiFetch.client');
   return apiFetchClient(path, init);
 };
 
