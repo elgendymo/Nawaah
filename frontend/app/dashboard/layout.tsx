@@ -11,16 +11,10 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     redirect('/login');
   }
 
-  const baseUrl =
-    process.env.NEXT_PUBLIC_BASE_URL ||
-    process.env.BASE_URL ||
-    process.env.LOCALHOST ||
-    'http://localhost:3000';
-
-  const meRes = await fetch(`${baseUrl}/api/me`, {
+  const meRes = await fetch('/api/me', {
     cache: 'no-store',
     headers: {
-      Authorization: `Bearer ${token}`,
+      Cookie: `auth_token=${token}`,
     },
   });
   if (meRes.ok) {
