@@ -1,4 +1,4 @@
-export type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
+export type Fetcher = (path: string, init?: Omit<RequestInit, 'body'> & { body?: any }) => Promise<Response>;
 
 // Helpers for selecting the correct implementation at runtime without relying on
 // `eval` or computed `require` calls which trigger critical dependency warnings
@@ -25,4 +25,3 @@ export const apiFetchClient: Fetcher = async (path, init) => {
 };
 
 export { json } from './apiFetch.helpers';
-

@@ -1,0 +1,15 @@
+import { z } from 'zod';
+
+export const ContactUpsertRequestSchema = z.object({
+  email: z.string().email(),
+  phone: z.string().optional(),
+});
+export type ContactUpsertRequest = z.infer<typeof ContactUpsertRequestSchema>;
+
+export const ContactUpsertResponseSchema = z.object({
+  ok: z.boolean(),
+  next: z.literal('dashboard'),
+  errorCode: z.string().optional(),
+  traceId: z.string(),
+});
+export type ContactUpsertResponse = z.infer<typeof ContactUpsertResponseSchema>;

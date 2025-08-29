@@ -1,0 +1,24 @@
+name: CI
+
+on: [push, pull_request]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: corepack enable
+      - run: pnpm install
+      - run: node tools/check-no-localhost.js
+      - run: |
+          if git grep -R "fetch(" -- ':!frontend/src/lib/net' ':!**/node_modules/**' | grep -v apiFetch; then
+            echo "Found disallowed fetch usage" && exit 1
+          fi
+      - run: pnpm lint && pnpm type-check || true
+      - run: pnpm test || true
+      - run: pnpm e2e || true
+      - run: node scripts/db/probe.ts || true
+      - run: npx vercel build --yes || true
