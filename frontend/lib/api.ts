@@ -256,12 +256,15 @@ export class ApiClient {
       credentials: 'include',
     });
     const json = await res.json();
+    if (!res.ok || !json?.ok) {
+      throw { response: { status: res.status, data: json } };
+    }
     if (process.env.NODE_ENV === 'development') {
       // eslint-disable-next-line no-console
       console.debug('verifyAccess', { code: normalized, next: json?.next });
     }
     return {
-      ok: Boolean(json?.ok),
+      ok: true,
       next: (json?.next ?? 'dashboard') as VerifyAccessNext,
       userId: json?.userId,
       message: json?.message,

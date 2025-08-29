@@ -12,6 +12,7 @@ describe('AuthForm verifyAccess flow', () => {
   beforeEach(() => {
     (global.fetch as FetchMock) = jest.fn(() =>
       Promise.resolve({
+        ok: true,
         json: () => Promise.resolve({ ok: true, next: 'collect_contact' }),
       }) as any
     );
