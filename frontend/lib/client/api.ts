@@ -6,12 +6,20 @@ export type VerifyAccessResult =
 const baseUrl =
   process.env.NEXT_PUBLIC_BASE_URL ||
   process.env.BASE_URL ||
-  process.env.LOCALHOST ||
-  '';
+  process.env.LOCALHOST;
+
+if (!baseUrl) {
+  throw new Error(
+    'No base URL configured for API calls. Please set NEXT_PUBLIC_BASE_URL, BASE_URL, or LOCALHOST environment variable.'
+  );
+}
 
 export async function verifyAccess(code: string): Promise<VerifyAccessResult> {
   const res = await fetch(`${baseUrl}/api/access/verify`, {
     method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
     body: JSON.stringify({ code }),
   });
   const data = await res.json();
@@ -24,6 +32,9 @@ export async function saveContact(payload: {
 }): Promise<{ ok?: true; error?: string; errorMessage?: string }> {
   const res = await fetch(`${baseUrl}/api/onboarding/contact`, {
     method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
     body: JSON.stringify(payload),
   });
   const data = await res.json();
