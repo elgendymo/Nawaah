@@ -68,11 +68,17 @@ function asErr<T>(message: string): DatabaseResult<T> {
 /** ---------- Client ---------- **/
 
 export class ProductionDatabaseClient extends BaseDatabaseClient {
-    private supabaseClient: SupabaseClient;
+    private _supabaseClient: SupabaseClient | null = null;
 
     constructor() {
         super();
-        this.supabaseClient = this.initializeSupabaseConnection();
+    }
+
+    private get supabaseClient(): SupabaseClient {
+        if (!this._supabaseClient) {
+            this._supabaseClient = this.initializeSupabaseConnection();
+        }
+        return this._supabaseClient;
     }
 
     private initializeSupabaseConnection(): SupabaseClient {
