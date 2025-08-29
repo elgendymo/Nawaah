@@ -2,6 +2,7 @@ import { ReactNode } from 'react';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { SuspendedScreen } from '@/components/SuspendedScreen';
+import { getBaseUrl } from '@/lib/utils/baseUrl';
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   const cookieStore = await cookies();
@@ -11,10 +12,11 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     redirect('/login');
   }
 
-  const meRes = await fetch('/api/me', { cache: 'no-store' });
+  const baseUrl = getBaseUrl();
+  const meRes = await fetch(`${baseUrl}/api/me`, { cache: 'no-store' });
   if (meRes.ok) {
-    const me = await meRes.json();
-    if (!me.active) {
+    const data = await meRes.json();
+    if (!data.active) {
       return <SuspendedScreen />;
     }
   }

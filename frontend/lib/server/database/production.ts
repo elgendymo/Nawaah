@@ -2,7 +2,7 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { BaseDatabaseClient } from './base';
 import { DatabaseResult, UserData, AccessCodeRow, ProfileData } from './types';
 import { envConfig } from '../envConfig';
-import { randomUUID } from 'crypto';
+import { randomUUID, createHmac, timingSafeEqual } from 'crypto';
 import { cookies } from 'next/headers';
 
 /** ---------- Helpers & Types ---------- **/
@@ -1157,12 +1157,24 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     }
 
     protected async userIdFromToken(token: string): Promise<string> {
-        // TODO: verify JWT or session lookup
-        return token;
+        const [payloadB64, sig] = token.split('.');
+        if (!payloadB64 || !sig) throw new Error('invalid_token');
+        const secret = envConfig().jwtSecret || 'dev-secret';
+        const expected = createHmac('sha256', secret).update(payloadB64).digest('base64url');
+        if (sig.length !== expected.length) throw new Error('invalid_token');
+        const valid = timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
+        if (!valid) throw new Error('invalid_token');
+        const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString());
+        return payload.userId;
     }
 
-    protected async issueAuthTokenForCode(_row: any): Promise<string> {
-        return randomUUID();
+    protected async issueAuthTokenForCode(row: any): Promise<string> {
+        const secret = envConfig().jwtSecret || 'dev-secret';
+        const payloadB64 = Buffer.from(
+            JSON.stringify({ userId: row.user_id, jti: randomUUID() })
+        ).toString('base64url');
+        const sig = createHmac('sha256', secret).update(payloadB64).digest('base64url');
+        return `${payloadB64}.${sig}`;
     }
 
     protected async lookupCodeByUser(userId: string) {

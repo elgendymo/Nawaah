@@ -24,7 +24,7 @@ export default function ContactPage() {
         onClick={async () => {
           setErr(null);
           const res = await saveContact({ email, phone });
-          if (res.error) { setErr(res.errorMessage!); return; }
+          if (res.error) { setErr(res.errorMessage || "An unknown error occurred."); return; }
           router.push('/dashboard');
         }}
       >
