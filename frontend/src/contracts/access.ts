@@ -11,7 +11,8 @@ export type VerifyAccessNext = z.infer<typeof VerifyAccessNext>;
 export const VerifyAccessErrorCode = z.enum([
   'invalid_code',
   'code_used',
-  'suspended',
+  'code_already_used',
+  'account_suspended',
   'rate_limited',
   'server_error',
 ]);
