@@ -9,6 +9,6 @@ export type {
 } from './types';
 export { BaseDatabaseClient } from './base';
 export { DevelopmentDatabaseClient } from './development';
-export { ProductionDatabaseClient } from './production.server';
+export { ProductionDatabaseClient } from './production';
 export { DatabaseFactory } from './factory';
 

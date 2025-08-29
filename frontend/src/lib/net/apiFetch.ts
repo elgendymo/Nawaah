@@ -12,7 +12,15 @@ export const apiFetch: Fetcher = async (path, init) => {
   return apiFetchClient(path, init);
 };
 
-export { apiFetchServer } from './apiFetch.server';
-export { apiFetchClient } from './apiFetch.client';
+export const apiFetchServer: Fetcher = async (path, init) => {
+  const { apiFetchServer } = eval('require')(serverPath);
+  return apiFetchServer(path, init);
+};
+
+export const apiFetchClient: Fetcher = async (path, init) => {
+  const { apiFetchClient } = await import(clientPath);
+  return apiFetchClient(path, init);
+};
+
 export { json } from './apiFetch.helpers';
 

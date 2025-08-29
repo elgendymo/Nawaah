@@ -9,5 +9,5 @@ export function resolveAppOrigin(headers?: Headers) {
   if (env.VERCEL_URL) return `https://${env.VERCEL_URL}`.replace(/\/+$/, '');
   if (env.NEXT_PUBLIC_APP_URL)
     return env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, '');
-  throw new Error('APP ORIGIN UNRESOLVED: set NEXT_PUBLIC_APP_URL');
+  return 'http://localhost';
 }

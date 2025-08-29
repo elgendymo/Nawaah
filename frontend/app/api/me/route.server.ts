@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { ProductionDatabaseClient } from '@/lib/server/database/production.server';
+import { ProductionDatabaseClient } from '@/lib/server/database/production';
 import { cookies } from 'next/headers';
 
 export const runtime = 'nodejs';

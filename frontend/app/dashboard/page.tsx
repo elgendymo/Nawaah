@@ -1,4 +1,4 @@
-import { getMatchesForCurrentUser } from '@/lib/server/matches';
+import { getMatchesForCurrentUser } from '@/lib/server/matches.server';
 
 export default async function DashboardPage() {
   const matches = await getMatchesForCurrentUser();

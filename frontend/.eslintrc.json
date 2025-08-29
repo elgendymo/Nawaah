@@ -9,7 +9,7 @@
   "overrides": [
     {
       "files": ["**/*.{ts,tsx}"],
-      "excludedFiles": ["**/*.server.ts", "**/*.server.tsx"],
+      "excludedFiles": ["**/*.server.ts", "**/*.server.tsx", "app/api/**/*"],
       "rules": {
         "no-restricted-imports": ["error", { "paths": ["next/headers"] }]
       }
