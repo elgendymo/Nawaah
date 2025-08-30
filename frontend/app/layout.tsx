@@ -1,6 +1,7 @@
 import { Analytics } from '@vercel/analytics/next';
 import type { Metadata } from 'next';
 import './globals.css';
+import { ClientErrorInit } from '@/ui/ClientErrorInit';
 
 export const metadata: Metadata = {
   title: 'Nawaah - Meaningful Connections',
@@ -42,6 +43,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body suppressHydrationWarning>
         {children}
+        <ClientErrorInit />
         <Analytics />
       </body>
     </html>

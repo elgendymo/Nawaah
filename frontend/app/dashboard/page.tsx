@@ -9,6 +9,7 @@ import { CooldownBanner } from '@/components/CooldownBanner';
 import { EmptyState } from '@/components/EmptyState';
 import { Match, CooldownStatus, DecisionType } from '@/types';
 import { MatchCard } from '@/components/MatchCard';
+import { ErrorBoundary } from '@/ui/ErrorBoundary';
 
 export default function DashboardPage() {
   const [matches, setMatches] = useState<Match[]>([]);
@@ -143,7 +144,8 @@ export default function DashboardPage() {
   }
 
   return (
-    <AppShell variant="wide">
+    <ErrorBoundary>
+      <AppShell variant="wide">
         {/* Connection Status Banner */}
         {connectionStatus === 'offline' && (
           <div className="rounded-lg px-4 py-3 mb-6 flex items-center space-x-3 bg-red-50 border border-red-200 text-red-700">
@@ -254,6 +256,7 @@ export default function DashboardPage() {
             </div>
           )}
         </div>
-    </AppShell>
+      </AppShell>
+    </ErrorBoundary>
   );
 }
