@@ -2,7 +2,7 @@ import {DatabaseFactory} from '@/lib/server/database';
 import {parsePartnerPreferences, passesConstraints} from './csp';
 import {scorePair, selectTopWithMMR} from './engine';
 import {UserProfile, PartnerPreferences, MatchCandidate, CSPFilters} from './types';
-import {randomUUID} from 'crypto';
+import { genId } from '@/lib/uuid';
 import { secureLog } from '@/lib/server/sanitizeLog';
 import { logger } from '@/lib/logging';
 
@@ -229,7 +229,7 @@ export class MatchingService {
         // Persist (tolerate duplicate constraint via DB errors)
         let persisted = 0;
         for (const match of matches) {
-            const matchId = randomUUID();
+            const matchId = genId();
 
             const insertRes = await this.db.insertMatchRecord({
                 id: matchId,
@@ -257,7 +257,7 @@ export class MatchingService {
             // Explanations: table requires `reasons` & `penalties` (text)
             // Store reasons; penalties kept empty for now
             const expRes = await this.db.insertMatchExplanation({
-                id: randomUUID(),
+                id: genId(),
                 match_id: matchId,
                 reasons: JSON.stringify(match.reasons ?? []),
                 penalties: JSON.stringify([]),

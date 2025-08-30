@@ -5,7 +5,7 @@
  * with user-friendly messages, standardized error codes, and proper logging.
  */
 
-import { randomUUID } from 'crypto';
+import { genId } from '@/lib/uuid';
 
 // Centralized error codes enum
 export enum ErrorCode {
@@ -104,7 +104,7 @@ export class ErrorFactory {
       errorCode,
       message: customMessage || ErrorMessages[errorCode],
       next: next || 'collect_contact',
-      traceId: traceId || randomUUID(),
+      traceId: traceId || genId(),
     };
   }
   
@@ -120,7 +120,7 @@ export class ErrorFactory {
       ok: true,
       data,
       next,
-      traceId: traceId || randomUUID(),
+      traceId: traceId || genId(),
     };
   }
   

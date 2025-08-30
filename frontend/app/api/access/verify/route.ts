@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { randomUUID } from 'crypto';
+import { genId } from '@/lib/uuid';
 import { ProductionDatabaseClient } from '@/lib/server/database/production';
 import { VerifyAccessRequestSchema, VerifyAccessResponseSchema, VerifyAccessNext } from '@/contracts/access';
 import { createRequestLogger, LogUtils } from '@/lib/logging';
@@ -13,7 +13,7 @@ export async function POST(req: Request) {
   const traceId = LogUtils.getTraceIdFromHeaders(
     Object.fromEntries(req.headers.entries())
   );
-  const logger = createRequestLogger(traceId, randomUUID(), undefined, {
+  const logger = createRequestLogger(traceId, genId(), undefined, {
     method: 'POST',
     url: '/api/access/verify',
     userAgent: LogUtils.getUserAgent(Object.fromEntries(req.headers.entries())),

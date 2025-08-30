@@ -1,6 +1,7 @@
 'use client';
 
 import { log } from './';
+import { genId } from '@/lib/uuid';
 
 export function initClientErrorTap() {
   if (typeof window === 'undefined' || process.env.NODE_ENV !== 'development') {
@@ -8,7 +9,7 @@ export function initClientErrorTap() {
   }
 
   const attach = () => {
-    const traceId = self.crypto?.randomUUID?.() || Math.random().toString(36).slice(2);
+    const traceId = genId();
 
     window.onerror = (message, _, __, ___, error) => {
       log.error(String(message), {

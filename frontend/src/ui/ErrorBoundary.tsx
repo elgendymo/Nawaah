@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { log } from '@/lib/log';
+import { genId } from '@/lib/uuid';
 
 interface State {
   hasError: boolean;
@@ -19,7 +20,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   }
 
   componentDidCatch(error: Error) {
-    const traceId = self.crypto?.randomUUID?.() || Math.random().toString(36).slice(2);
+    const traceId = genId();
     log.error(error.message, { traceId, meta: { stack: error.stack } });
     this.setState({ traceId });
   }

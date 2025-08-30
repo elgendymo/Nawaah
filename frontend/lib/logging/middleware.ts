@@ -5,7 +5,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { randomUUID } from 'crypto';
+import { genId } from '@/lib/uuid';
 import { createRequestLogger, LogUtils } from './index';
 
 // Middleware for App Router (app directory)
@@ -21,7 +21,7 @@ export function withAppRouterLogging<T>(
     );
     
     // Create request logger
-    const logger = createRequestLogger(traceId, randomUUID(), undefined, {
+    const logger = createRequestLogger(traceId, genId(), undefined, {
       method: req.method,
       url: req.url,
       userAgent: LogUtils.getUserAgent(Object.fromEntries(req.headers.entries())),
@@ -75,7 +75,7 @@ export function withAppRouterLogging<T>(
 
 // Client-side request interceptor for traceId propagation
 export function createClientLogger() {
-  const traceId = randomUUID();
+  const traceId = genId();
   
   return {
     traceId,
@@ -103,9 +103,7 @@ export function createClientLogger() {
 
 export function useTraceId(): string {
   // Generate a stable trace ID for the component lifecycle
-  const traceId = typeof window !== 'undefined' 
-    ? window.crypto?.randomUUID?.() || randomUUID()
-    : randomUUID();
+  const traceId = genId();
     
   return traceId;
 }
