@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { randomUUID } from 'crypto';
+import { genId } from '@/lib/uuid';
 import { ProductionDatabaseClient } from '@/lib/server/database/production';
 import { ContactUpsertRequestSchema, ContactUpsertResponseSchema } from '@/contracts/contact';
 import { log } from '@/lib/log';
@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function POST(req: Request): Promise<NextResponse<ContactResponse>> {
-  const traceId = req?.headers?.get('x-trace-id') ?? randomUUID();
+  const traceId = req?.headers?.get('x-trace-id') ?? genId();
   log.info('contact.start', { traceId });
   const cookieStore = await cookies();
   const token = cookieStore.get('auth_token')?.value;

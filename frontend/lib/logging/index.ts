@@ -5,7 +5,7 @@
  * from client → server → database for request tracking.
  */
 
-import { randomUUID } from 'crypto';
+import { genId } from '@/lib/uuid';
 
 export enum LogLevel {
   DEBUG = 'debug',
@@ -49,7 +49,7 @@ class Logger {
   private sessionId: string;
   
   constructor() {
-    this.sessionId = randomUUID();
+    this.sessionId = genId();
   }
   
   /**
@@ -291,7 +291,7 @@ export const LogUtils = {
    * Generate a new trace ID
    */
   generateTraceId(): string {
-    return randomUUID();
+    return genId();
   },
   
   /**
@@ -301,10 +301,10 @@ export const LogUtils = {
     const traceId = headers['x-trace-id'] || headers['X-Trace-Id'];
     
     if (Array.isArray(traceId)) {
-      return traceId[0] || randomUUID();
+      return traceId[0] || genId();
     }
     
-    return traceId || randomUUID();
+    return traceId || genId();
   },
   
   /**

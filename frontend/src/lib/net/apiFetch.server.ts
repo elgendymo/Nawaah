@@ -1,5 +1,5 @@
 import { headers as nextHeaders } from 'next/headers';
-import { randomUUID } from 'crypto';
+import { genId } from '@/lib/uuid';
 import { z, ZodSchema } from 'zod';
 import { resolveAppOrigin } from '@/config/origin';
 
@@ -37,7 +37,7 @@ export const apiFetchServer: Fetcher = async (path, init = {}) => {
   const base = resolveAppOrigin(incoming);
   const url = new URL(path, base).toString();
   const headers = new Headers(init.headers);
-  const traceId = incoming.get('x-trace-id') ?? randomUUID();
+  const traceId = incoming.get('x-trace-id') ?? genId();
   headers.set('x-internal', '1');
   headers.set('x-trace-id', traceId);
   const cookie = incoming.get('cookie');

@@ -1,4 +1,4 @@
-import { randomUUID } from 'crypto';
+import { genId } from '@/lib/uuid';
 import { z, ZodSchema } from 'zod';
 
 export type Fetcher = (path: string, init?: Omit<RequestInit, 'body'> & { body?: unknown }) => Promise<Response>;
@@ -35,7 +35,7 @@ export const apiFetchClient: Fetcher = async (path, init = {}) => {
   const url = new URL(path, base).toString();
   const headers = new Headers(init.headers);
   headers.set('x-internal', '1');
-  headers.set('x-trace-id', (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : randomUUID()));
+  headers.set('x-trace-id', (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : genId()));
   
   let body: string | FormData | undefined;
   if (init.body && typeof init.body === 'object' && !(init.body instanceof FormData)) {

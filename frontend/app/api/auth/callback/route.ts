@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { randomUUID } from 'crypto';
+import { genId } from '@/lib/uuid';
 import { createClient } from '@supabase/supabase-js';
 import { db } from '@/lib/server/database';
 import { envConfig } from '@/lib/server/envConfig';
@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
-  const requestId = randomUUID();
+  const requestId = genId();
   const cfg = envConfig();
 
   try {

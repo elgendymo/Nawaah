@@ -2,7 +2,7 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { BaseDatabaseClient } from './base';
 import { DatabaseResult, UserData, ProfileData } from './types';
 import { envConfig } from '../envConfig';
-import { randomUUID } from 'crypto';
+import { genId } from '@/lib/uuid';
 import { 
   AccessCodeRow as DbAccessCodeRow, 
   UserRow
@@ -676,7 +676,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 if (upd.error) return asErr(upd.error.message);
                 return asOk(upd.data ? this.mapProfileRow(upd.data) : null);
             } else {
-                const explicitId = randomUUID();
+                const explicitId = genId();
                 const insertData = {
                     id: explicitId,
                     user_id: userId,
@@ -737,7 +737,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 if (upd.error) return asErr(upd.error.message);
                 return asOk(upd.data ? this.mapProfileRow(upd.data) : null);
             } else {
-                const explicitId = randomUUID();
+                const explicitId = genId();
                 const insertData = {
                     id: explicitId,
                     user_id: userId,
@@ -872,7 +872,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 if (upd.error) return asErr(upd.error.message);
                 return asOk(upd.data);
             } else {
-                const explicitId = randomUUID();
+                const explicitId = genId();
                 const ins = await this.supabaseClient
                     .from('partner_preferences')
                     .insert({ id: explicitId, ...preferencesData, created_at: new Date().toISOString() })
@@ -1309,7 +1309,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     }
 
     protected async issueAuthTokenForCode(_row: any): Promise<string> {
-        return randomUUID();
+        return genId();
     }
 
     protected async lookupCodeByUser(userId: string) {
