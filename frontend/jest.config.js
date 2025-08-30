@@ -11,6 +11,7 @@ const customJestConfig = {
     '**/__tests__/**/*.(ts|tsx)',
     '**/?(*.)+(spec|test).(ts|tsx)'
   ],
+  testPathIgnorePatterns: ['<rootDir>/e2e/'],
   collectCoverageFrom: [
     'app/**/*.{ts,tsx}',
     'components/**/*.{ts,tsx}',

@@ -19,6 +19,7 @@
     "test:backend": "cd backend && npm test",
     "test:frontend": "cd frontend && npm test",
     "test:e2e": "cd tests && npm run test:e2e",
+    "test:smoke": "cd frontend && npm run test:e2e:smoke",
     "test:integration": "node scripts/run-integration-tests.js",
     "test:integration:happy": "npx jest --config jest.integration.config.js --testPathPattern=happy-path",
     "test:integration:sad": "npx jest --config jest.integration.config.js --testPathPattern=sad-path",
