@@ -68,13 +68,61 @@ export async function POST(req: Request): Promise<Response> {
       );
     }
 
-    // For now, just return a placeholder response since matching service is not fully implemented
+    // Initialize matching service and process all seekers
+    const { MatchingService } = await import('@/lib/matching/service');
+    const matchingService = new MatchingService();
+    
+    // Get max match round and increment for this batch
+    let currentRound = 1;
+    try {
+      // Use first seeker to determine current round (all seekers in pool should be on same round)
+      if (communitySeekerId.length > 0) {
+        const roundResult = await db.getMaxMatchRound(communitySeekerId[0]);
+        currentRound = (roundResult.data || 0) + 1;
+      }
+    } catch (error) {
+      logger.warn('Failed to determine current match round, using round 1', {}, new Error(String(error)));
+    }
+
+    logger.info(`Starting batch matching for round ${currentRound}`);
+
+    // Process batch matching
+    const batchResult = await matchingService.generateBatchMatches(
+      communityPoolId, 
+      currentRound
+    );
+
+    // Generate detailed results per seeker
     const results = communitySeekerId.map(seekerId => ({
       seekerId,
-      matches: 0,
+      matches: 0, // Will be updated below
       success: true,
-      message: 'Matching endpoint called successfully (implementation pending)'
+      message: 'Matching completed'
     }));
+
+    // Update match counts for individual seekers
+    for (let i = 0; i < results.length; i++) {
+      const currentSeeker = communitySeekerId[i];
+      const currentResult = results[i];
+      if (!currentSeeker || !currentResult) continue;
+
+      try {
+        const seekerMatches = await db.getMatchesForSeeker(currentSeeker);
+        if (seekerMatches.data) {
+          // Count matches from current round
+          const currentRoundMatches = seekerMatches.data.filter(
+            (match: any) => match.match_round === currentRound || match.matchRound === currentRound
+          );
+          currentResult.matches = currentRoundMatches.length;
+        }
+      } catch (error) {
+        logger.warn(`Failed to get match count for seeker ${currentSeeker}`, {}, new Error(String(error)));
+        currentResult.success = false;
+        currentResult.message = 'Match generation completed but count retrieval failed';
+      }
+    }
+
+    logger.info(`Batch matching completed: ${batchResult.attempted} attempted, ${batchResult.persisted} persisted for ${batchResult.seekers} seekers`);
 
     const totalMatches = results.reduce((sum, result) => sum + result.matches, 0);
     const successfulSeekers = results.filter(result => result.success).length;
@@ -105,7 +153,7 @@ export async function POST(req: Request): Promise<Response> {
   }
 }
 
-export async function GET(req: Request): Promise<Response> {
+export async function GET(): Promise<Response> {
   return NextResponse.json(
     { 
       message: 'Matching trigger endpoint. Use POST to trigger matching.',

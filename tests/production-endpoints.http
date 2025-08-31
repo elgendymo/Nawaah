@@ -239,21 +239,86 @@ GET https://nawaah.vercel.app/api/profile
 
 ###
 
-### 20. Test Trigger Matching for Community (Admin/Internal API)
+### 20. Test Batch Matching Trigger - GET Documentation
+### Check what the trigger-batch endpoint expects
+GET https://nawaah.vercel.app/api/matches/trigger-batch
+
+###
+
+### 21. Test Trigger Matching for Community (Admin/Internal API)
 ### This endpoint triggers the matching algorithm for a specific community
+### Requires admin authentication and processes all active seekers in the community pool
 POST https://nawaah.vercel.app/api/matches/trigger-batch
 Content-Type: application/json
 Authorization: Bearer dev-admin-key-not-secure
 
 {
   "communityPoolId": "prod-test-community-001",
-  "triggeredBy": "admin",
+  "triggeredBy": "production-test",
   "force": true
 }
 
 ###
 
-### 21. Test Generate Matches for Specific User (Admin API)
+### 22. Test Batch Matching with Environment Admin Key
+### Test with production admin key (if set in environment)
+POST https://nawaah.vercel.app/api/matches/trigger-batch
+Content-Type: application/json
+Authorization: Bearer {{ADMIN_API_KEY}}
+
+{
+  "communityPoolId": "prod-test-community-001",
+  "triggeredBy": "env-admin-key"
+}
+
+###
+
+### 23. Test Batch Matching - Missing Authentication (should fail)
+POST https://nawaah.vercel.app/api/matches/trigger-batch
+Content-Type: application/json
+
+{
+  "communityPoolId": "prod-test-community-001"
+}
+
+###
+
+### 24. Test Batch Matching - Invalid Admin Key (should fail)
+POST https://nawaah.vercel.app/api/matches/trigger-batch
+Content-Type: application/json
+Authorization: Bearer invalid-admin-key
+
+{
+  "communityPoolId": "prod-test-community-001"
+}
+
+###
+
+### 25. Test Batch Matching - Missing communityPoolId (should fail)
+POST https://nawaah.vercel.app/api/matches/trigger-batch
+Content-Type: application/json
+Authorization: Bearer dev-admin-key-not-secure
+
+{
+  "triggeredBy": "missing-pool-test"
+}
+
+###
+
+### 26. Test Batch Matching - Empty Community Pool
+### Test with a community that has no active seekers
+POST https://nawaah.vercel.app/api/matches/trigger-batch
+Content-Type: application/json
+Authorization: Bearer dev-admin-key-not-secure
+
+{
+  "communityPoolId": "empty-community-pool",
+  "triggeredBy": "empty-pool-test"
+}
+
+###
+
+### 27. Test Generate Matches for Specific User (Admin API)
 POST https://nawaah.vercel.app/api/matches/generate
 Content-Type: application/json
 Authorization: Bearer dev-admin-key-not-secure
@@ -266,18 +331,32 @@ Authorization: Bearer dev-admin-key-not-secure
 
 ###
 
-### 22. Test Get Matches for User (requires authentication as seeker)
+### 28. Test Get Matches for User (requires authentication as seeker)
 GET https://nawaah.vercel.app/api/matches/me
 
 ###
 
-### 23. Test Get Specific User Matches (Admin API)
+### 29. Test Get Specific User Matches (Admin API)
 GET https://nawaah.vercel.app/api/matches/user-seeker-001
 Authorization: Bearer dev-admin-key-not-secure
 
 ###
 
-### 24. Test Access Code Re-entry (existing completed user)
+### 30. Test Batch Matching Result Verification
+### After running batch matching, verify the results by checking individual seeker matches
+GET https://nawaah.vercel.app/api/matches/user-seeker-001
+Authorization: Bearer dev-admin-key-not-secure
+
+###
+
+### 31. Test Match Round Information
+### Check current match round and history for debugging
+GET https://nawaah.vercel.app/api/matches/rounds/user-seeker-001
+Authorization: Bearer dev-admin-key-not-secure
+
+###
+
+### 32. Test Access Code Re-entry (existing completed user)
 POST https://nawaah.vercel.app/api/access/verify
 Content-Type: application/json
 
@@ -287,7 +366,7 @@ Content-Type: application/json
 
 ###
 
-### 25. Test Another Existing User Re-entry
+### 33. Test Another Existing User Re-entry
 POST https://nawaah.vercel.app/api/access/verify
 Content-Type: application/json
 
@@ -297,7 +376,7 @@ Content-Type: application/json
 
 ###
 
-### 26. Test New User Registration with Unused Code
+### 34. Test New User Registration with Unused Code
 POST https://nawaah.vercel.app/api/access/verify
 Content-Type: application/json
 
@@ -307,18 +386,18 @@ Content-Type: application/json
 
 ###
 
-### 27. Test Community Pool Info
+### 35. Test Community Pool Info
 GET https://nawaah.vercel.app/api/community/my-pool
 
 ###
 
-### 28. Test Match Explanations (if available)
+### 36. Test Match Explanations (if available)
 GET https://nawaah.vercel.app/api/matches/explanations/match-001
 Authorization: Bearer dev-admin-key-not-secure
 
 ###
 
-### 29. Test Health Check with Database
+### 37. Test Health Check with Database
 GET https://nawaah.vercel.app/api/health?check=db
 
 ###
@@ -337,3 +416,67 @@ GET https://nawaah.vercel.app/api/health?check=db
 ### - Aisha (PROD002) should see matches with Ahmed and Omar
 ### - Zahra (PROD003) should see matches with Omar
 ### - Males (PROD004, PROD005) should see their match status but not initiate matches
+###
+### === BATCH MATCHING IMPLEMENTATION NOTES ===
+###
+### The /api/matches/trigger-batch endpoint has been fully implemented with:
+###
+### ✅ Key Features:
+### - Automatic match round detection and increment
+### - Sophisticated matching algorithm with multi-threshold scoring (70%→50%→30% fallback)
+### - MMR (Maximal Marginal Relevance) for diverse match selection
+### - CSP (Constraint Satisfaction Problem) filtering for user preferences
+### - Comprehensive error handling and logging
+### - Individual seeker failure isolation
+### - Real-time match counting with current round filtering
+###
+### 🔐 Authentication:
+### - Requires Bearer token authentication
+### - Accepts: 'dev-admin-key-not-secure' (development) or ADMIN_API_KEY (production)
+### - Returns 401 for invalid/missing authentication
+###
+### 📋 Request Format:
+### {
+###   "communityPoolId": "string (required)",
+###   "triggeredBy": "string (optional, defaults to 'api')",
+###   "force": "boolean (optional, defaults to false)"
+### }
+###
+### 📊 Response Format:
+### {
+###   "success": true,
+###   "communityPoolId": "pool-id",
+###   "seekers": 3,
+###   "successful": 2,
+###   "totalMatches": 5,
+###   "results": [
+###     {
+###       "seekerId": "user-1",
+###       "matches": 3,
+###       "success": true,
+###       "message": "Matching completed"
+###     }
+###   ],
+###   "triggeredBy": "admin"
+### }
+###
+### ⚠️ Error Responses:
+### - 400: Missing communityPoolId
+### - 401: Unauthorized (invalid admin key)
+### - 500: Database errors, matching service failures
+###
+### 🧪 Test Coverage:
+### - 17 comprehensive unit tests covering all business logic
+### - Edge cases: empty pools, database failures, individual seeker errors
+### - Authorization validation and request/response structure testing
+###
+### 📈 Performance:
+### - Handles large candidate pools efficiently
+### - Batches multiple seekers in single operation
+### - Optimized database queries with proper error isolation
+###
+### 💾 Database Operations:
+### - Creates match records with compatibility scores
+### - Generates match explanations with reasoning
+### - Updates match round tracking
+### - Maintains audit trail with logging

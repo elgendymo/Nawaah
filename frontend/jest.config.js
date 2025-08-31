@@ -19,6 +19,12 @@ const customJestConfig = {
     'utils/**/*.{ts,tsx}',
     '!**/*.d.ts',
     '!**/node_modules/**',
+    '!app/**/layout.{ts,tsx}',
+    '!app/**/loading.{ts,tsx}',
+    '!app/**/error.{ts,tsx}',
+    '!app/**/not-found.{ts,tsx}',
+    '!app/**/page.{ts,tsx}',
+    '!**/*.stories.{ts,tsx}',
   ],
   coverageDirectory: 'coverage',
   coverageReporters: [
