@@ -104,8 +104,14 @@ export default function Phase1Form() {
           errorMessage = 'Service temporarily unavailable. Please try again later.';
         } else if (error.message.includes('network') || error.message.includes('fetch')) {
           errorMessage = getErrorMessage('network_error');
+        } else if (error.message.includes('validation failed') || error.message.includes('Required') || error.message.includes('invalid_type')) {
+          // Handle validation errors with user-friendly message
+          errorMessage = 'We encountered an issue saving your profile. Please check your answers and try again. If the problem persists, please refresh the page.';
+        } else if (error.message.includes('unauthorized') || error.message.includes('401')) {
+          errorMessage = 'Your session has expired. Please refresh the page and try again.';
         } else {
-          errorMessage = error.message;
+          // For any other technical error, show a generic user-friendly message
+          errorMessage = 'Something went wrong while saving your profile. Please try again in a moment.';
         }
       }
       

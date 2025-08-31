@@ -236,3 +236,104 @@ GET https://nawaah.vercel.app/api/profile/status
 
 ### 19. Test Get Profile (requires authentication)
 GET https://nawaah.vercel.app/api/profile
+
+###
+
+### 20. Test Trigger Matching for Community (Admin/Internal API)
+### This endpoint triggers the matching algorithm for a specific community
+POST https://nawaah.vercel.app/api/matches/trigger-batch
+Content-Type: application/json
+Authorization: Bearer dev-admin-key-not-secure
+
+{
+  "communityPoolId": "prod-test-community-001",
+  "triggeredBy": "admin",
+  "force": true
+}
+
+###
+
+### 21. Test Generate Matches for Specific User (Admin API)
+POST https://nawaah.vercel.app/api/matches/generate
+Content-Type: application/json
+Authorization: Bearer dev-admin-key-not-secure
+
+{
+  "seekerId": "user-seeker-001",
+  "communityPoolId": "prod-test-community-001",
+  "maxMatches": 4
+}
+
+###
+
+### 22. Test Get Matches for User (requires authentication as seeker)
+GET https://nawaah.vercel.app/api/matches/me
+
+###
+
+### 23. Test Get Specific User Matches (Admin API)
+GET https://nawaah.vercel.app/api/matches/user-seeker-001
+Authorization: Bearer dev-admin-key-not-secure
+
+###
+
+### 24. Test Access Code Re-entry (existing completed user)
+POST https://nawaah.vercel.app/api/access/verify
+Content-Type: application/json
+
+{
+  "code": "PROD001"
+}
+
+###
+
+### 25. Test Another Existing User Re-entry
+POST https://nawaah.vercel.app/api/access/verify
+Content-Type: application/json
+
+{
+  "code": "PROD002"
+}
+
+###
+
+### 26. Test New User Registration with Unused Code
+POST https://nawaah.vercel.app/api/access/verify
+Content-Type: application/json
+
+{
+  "code": "PROD006"
+}
+
+###
+
+### 27. Test Community Pool Info
+GET https://nawaah.vercel.app/api/community/my-pool
+
+###
+
+### 28. Test Match Explanations (if available)
+GET https://nawaah.vercel.app/api/matches/explanations/match-001
+Authorization: Bearer dev-admin-key-not-secure
+
+###
+
+### 29. Test Health Check with Database
+GET https://nawaah.vercel.app/api/health?check=db
+
+###
+
+### PRODUCTION TEST USERS - Use these access codes:
+### PROD001 - Fatima Hassan (fatima.hassan@test.com) - Completed profile, Female Seeker, Amsterdam
+### PROD002 - Aisha Ahmed (aisha.ahmed@test.com) - Completed profile, Female Seeker, Rotterdam  
+### PROD003 - Zahra Ali (zahra.ali@test.com) - Completed profile, Female Seeker, The Hague
+### PROD004 - Omar Mohamed (omar.mohamed@test.com) - Completed profile, Male Candidate, Amsterdam
+### PROD005 - Ahmed Ibrahim (ahmed.ibrahim@test.com) - Completed profile, Male Candidate, Rotterdam
+### PROD006 - Unused code for new registration
+### PROD007 - Unused code for new registration
+###
+### Expected matches:
+### - Fatima (PROD001) should see matches with Omar and Ahmed
+### - Aisha (PROD002) should see matches with Ahmed and Omar
+### - Zahra (PROD003) should see matches with Omar
+### - Males (PROD004, PROD005) should see their match status but not initiate matches

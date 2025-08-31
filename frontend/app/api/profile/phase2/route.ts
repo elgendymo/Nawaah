@@ -20,7 +20,7 @@ export async function GET(req: Request): Promise<Response> {
   return NextResponse.json({ error: 'Not implemented' }, { status: 501 });
 }
 
-export async function POST(req: Request): Promise<NextResponse<Phase2Response>> {
+export async function POST(req: Request): Promise<Response> {
   const traceId = req?.headers?.get('x-trace-id') ?? genId();
   log.info('phase2.start', { traceId });
   
@@ -65,8 +65,11 @@ export async function POST(req: Request): Promise<NextResponse<Phase2Response>> 
     }
     
     log.info('phase2.saved', { traceId });
-    return NextResponse.json<Phase2Response>(
-      { ok: true, next: 'dashboard', traceId },
+    return NextResponse.json(
+      { 
+        message: 'Profile completed successfully! Welcome to your dashboard.',
+        profile: result.data || null
+      },
       { 
         status: 200,
         headers: { 'X-Trace-Id': traceId }
