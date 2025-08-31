@@ -297,9 +297,9 @@ class MatchingFlowTester {
     delete phase1Data.lifestyleRank;
     
     const phase1Result = await this.apiCall('POST', '/api/profile/phase1', phase1Data, token);
-    
-    if (!phase1Result.success) {
-      throw new Error(`Failed to complete phase 1 for ${user.email}`);
+
+    if (!phase1Result.profile) {
+      throw new Error(`Failed to complete phase 1 for ${user.email}: ${phase1Result.message || 'No profile returned'}`);
     }
     
     // Step 4: Complete Phase 2 profile (this should trigger automatic matching)
@@ -312,9 +312,9 @@ class MatchingFlowTester {
     };
     
     const phase2Result = await this.apiCall('POST', '/api/profile/phase2', phase2Data, token);
-    
-    if (!phase2Result.success) {
-      throw new Error(`Failed to complete phase 2 for ${user.email}`);
+
+    if (!phase2Result.profile) {
+      throw new Error(`Failed to complete phase 2 for ${user.email}: ${phase2Result.message || 'No profile returned'}`);
     }
     
     console.log(`   ✅ ${user.profile.firstName} registered and profile completed`);
