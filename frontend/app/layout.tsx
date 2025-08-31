@@ -1,11 +1,12 @@
 import { Analytics } from '@vercel/analytics/next';
 import type { Metadata } from 'next';
 import './globals.css';
+import './islamic-styles.css';
 import { ClientErrorInit } from '@/ui/ClientErrorInit';
 
 export const metadata: Metadata = {
-  title: 'Nawaah - Meaningful Connections',
-  description: 'Connect with like-minded people through shared interests and values',
+  title: 'Nawaah - Sacred Connections',
+  description: 'Find your perfect match through shared Islamic values and meaningful connections',
   manifest: '/manifest.json',
   icons: {
     icon: '/assets/photos/nawaah-logo.png',

@@ -2,6 +2,7 @@ interface LogContext {
   traceId: string;
   userId?: string;
   meta?: Record<string, unknown>;
+  route?: string;
 }
 
 function format(level: string, msg: string, ctx: LogContext) {

@@ -10,13 +10,17 @@ import { EmptyState } from '@/components/EmptyState';
 import { Match, CooldownStatus, DecisionType } from '@/types';
 import { MatchCard } from '@/components/MatchCard';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
+import { IslamicBackground } from '@/components/ui/IslamicPatterns';
+import { IslamicCard, StatCard } from '@/components/ui/IslamicCard';
+import { IslamicQuote, IslamicGreeting, PrayerTimes } from '@/components/ui/IslamicQuote';
+import { InViewAnimation, StaggeredAnimation } from '@/components/ui/IslamicAnimations';
 
 export default function DashboardPage() {
   const [matches, setMatches] = useState<Match[]>([]);
   const [cooldownStatus, setCooldownStatus] = useState<CooldownStatus | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
-  const [connectionStatus, setConnectionStatus] = useState<'online' | 'offline'>('online');
+  const [connectionStatus, setConnectionStatus] = useState<'online' | 'cached' | 'offline'>('online');
   const [interestCount, setInterestCount] = useState(0);
   const [loadingTimeout, setLoadingTimeout] = useState(false);
   const router = useRouter();
@@ -145,25 +149,57 @@ export default function DashboardPage() {
 
   return (
     <ErrorBoundary>
-      <AppShell variant="wide">
-        {/* Connection Status Banner */}
-        {connectionStatus === 'offline' && (
-          <div className="rounded-lg px-4 py-3 mb-6 flex items-center space-x-3 bg-red-50 border border-red-200 text-red-700">
-            <div className="w-2 h-2 rounded-full bg-red-500"></div>
-            <div className="flex-1">
-              <p className="font-medium">Connection issues detected</p>
-              <p className="text-sm opacity-90">
-                We're showing you default information. Please check your internet connection and try refreshing.
-              </p>
+      <IslamicBackground pattern="arabesque" className="min-h-screen">
+        <AppShell variant="wide">
+          {/* Islamic Greeting */}
+          <InViewAnimation animation="fadeIn" className="mb-8">
+            <IslamicGreeting username="Believer" />
+          </InViewAnimation>
+
+          {/* Prayer Time and Quote Section */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+            <InViewAnimation animation="slideRight" delay={200}>
+              <PrayerTimes />
+            </InViewAnimation>
+            <div className="lg:col-span-2">
+              <InViewAnimation animation="slideLeft" delay={400}>
+                <IslamicQuote variant="minimal" />
+              </InViewAnimation>
             </div>
-            <button
-              onClick={loadDashboardData}
-              className="text-sm underline hover:no-underline"
-            >
-              Try Again
-            </button>
           </div>
-        )}
+
+          {/* Connection Status Banner */}
+          {connectionStatus !== 'online' && (
+            <div className={`rounded-lg px-4 py-3 mb-6 flex items-center space-x-3 ${
+              connectionStatus === 'offline' 
+                ? 'bg-red-50 border border-red-200 text-red-700'
+                : 'bg-yellow-50 border border-yellow-200 text-yellow-800'
+            }`}>
+              <div className={`w-2 h-2 rounded-full ${
+                connectionStatus === 'offline' ? 'bg-red-500' : 'bg-yellow-500'
+              }`}></div>
+              <div className="flex-1">
+                <p className="font-medium">
+                  {connectionStatus === 'offline'
+                    ? 'Connection issues detected'
+                    : 'Showing cached data'
+                  }
+                </p>
+                <p className="text-sm opacity-90">
+                  {connectionStatus === 'offline'
+                    ? 'We\'re showing you default information. Please check your internet connection and try refreshing.'
+                    : 'Your data may not be completely up to date. We\'ll refresh it automatically when connection improves.'
+                  }
+                </p>
+              </div>
+              <button
+                onClick={loadDashboardData}
+                className="text-sm underline hover:no-underline"
+              >
+                Try Again
+              </button>
+            </div>
+          )}
 
         {/* Cooldown Banner */}
         {cooldownStatus?.inCooldown && (
@@ -171,33 +207,38 @@ export default function DashboardPage() {
         )}
 
         {/* Dashboard Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <div className="card text-center">
-            <div className="bg-emerald-100 p-3 rounded-full w-12 h-12 mx-auto mb-3 flex items-center justify-center">
-              <Heart className="h-6 w-6 text-emerald-600" />
-            </div>
-            <h3 className="text-2xl font-bold text-gray-900">{matches.length}</h3>
-            <p className="text-gray-600">Pending Matches</p>
-          </div>
-
-          <div className="card text-center">
-            <div className="bg-blue-100 p-3 rounded-full w-12 h-12 mx-auto mb-3 flex items-center justify-center">
-              <Users className="h-6 w-6 text-blue-600" />
-            </div>
-            <h3 className="text-2xl font-bold text-gray-900">{interestCount}/2</h3>
-            <p className="text-gray-600">Interests Shown</p>
-          </div>
-
-          <div className="card text-center">
-            <div className="bg-purple-100 p-3 rounded-full w-12 h-12 mx-auto mb-3 flex items-center justify-center">
-              <Clock className="h-6 w-6 text-purple-600" />
-            </div>
-            <h3 className="text-2xl font-bold text-gray-900">
-              {cooldownStatus?.inCooldown ? 'In Cooldown' : 'Active'}
-            </h3>
-            <p className="text-gray-600">Status</p>
-          </div>
-        </div>
+        <StaggeredAnimation 
+          delay={150} 
+          animation="slideUp"
+          className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8"
+        >
+          {[
+            <StatCard
+              key="matches"
+              icon={<Heart className="h-6 w-6 text-emerald-600" />}
+              value={matches.length}
+              label="Pending Matches"
+              trend={matches.length > 0 ? 'up' : 'neutral'}
+              className="hover-lift"
+            />,
+            <StatCard
+              key="interests"
+              icon={<Users className="h-6 w-6 text-blue-600" />}
+              value={`${interestCount}/2`}
+              label="Interests Shown"
+              trend={interestCount > 0 ? 'up' : 'neutral'}
+              className="hover-lift"
+            />,
+            <StatCard
+              key="status"
+              icon={<Clock className="h-6 w-6 text-purple-600" />}
+              value={cooldownStatus?.inCooldown ? 'In Cooldown' : 'Active'}
+              label="Current Status"
+              trend="neutral"
+              className="hover-lift"
+            />
+          ]}
+        </StaggeredAnimation>
 
         {/* Error Message */}
         {error && (
@@ -256,7 +297,56 @@ export default function DashboardPage() {
             </div>
           )}
         </div>
-      </AppShell>
+
+        {/* Quick Actions */}
+        <InViewAnimation animation="fadeIn" delay={600}>
+          <IslamicCard variant="gradient" pattern="geometric" className="mb-8">
+            <h3 className="text-xl font-heading text-gray-900 mb-6 text-center">
+              Your Journey Continues
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <IslamicCard 
+                variant="bordered" 
+                hoverable 
+                onClick={() => router.push('/profile/edit')}
+                className="cursor-pointer group"
+              >
+                <div className="flex items-center gap-4">
+                  <div className="bg-emerald-100 p-3 rounded-xl group-hover:bg-emerald-200 transition-colors">
+                    <svg className="w-6 h-6 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                    </svg>
+                  </div>
+                  <div>
+                    <h4 className="font-semibold text-gray-900">Refine Profile</h4>
+                    <p className="text-sm text-gray-600">Update your preferences</p>
+                  </div>
+                </div>
+              </IslamicCard>
+
+              <IslamicCard 
+                variant="bordered" 
+                hoverable 
+                onClick={() => router.push('/matches/history')}
+                className="cursor-pointer group"
+              >
+                <div className="flex items-center gap-4">
+                  <div className="bg-blue-100 p-3 rounded-xl group-hover:bg-blue-200 transition-colors">
+                    <svg className="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                  </div>
+                  <div>
+                    <h4 className="font-semibold text-gray-900">Match History</h4>
+                    <p className="text-sm text-gray-600">Review your journey</p>
+                  </div>
+                </div>
+              </IslamicCard>
+            </div>
+          </IslamicCard>
+        </InViewAnimation>
+        </AppShell>
+      </IslamicBackground>
     </ErrorBoundary>
   );
 }

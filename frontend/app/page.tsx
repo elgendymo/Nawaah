@@ -20,29 +20,56 @@ export default function HomePage() {
         // Check if user is authenticated
         const authResponse = await apiFetchClient('/api/me');
         if (authResponse.ok) {
+          setIsAuthenticated(true);
+          
+          // Check profile status
           const profileResponse = await apiFetchClient('/api/profile/status');
           if (profileResponse.ok) {
             const profileStatus = await profileResponse.json();
-            setIsAuthenticated(true);
-
+            
             // Redirect based on profile completion status
-            if (!profileStatus.hasProfile || !profileStatus.name) {
-              router.push('/onboarding/phase1');
+            if (!profileStatus.hasProfile) {
+              router.push('/onboarding/contact');
             } else if (!profileStatus.isComplete) {
               router.push('/onboarding/phase2');
             } else {
               router.push('/dashboard');
             }
           } else {
-            // Profile check failed, assume needs phase1
-            setIsAuthenticated(true);
-            router.push('/onboarding/phase1');
+            // Default to onboarding if we can't get profile status
+            router.push('/onboarding/contact');
           }
         } else {
-          // No valid authentication
+          // No valid authentication, user is not authenticated
           setIsAuthenticated(false);
         }
       } catch (error: unknown) {
+        // Check if this is a specific auth error that might be recoverable
+        const errorMessage = error instanceof Error ? error.message : String(error);
+
+        // If it's a profile-related error but user is authenticated, try to handle gracefully
+        if (errorMessage.includes('profile') || errorMessage.includes('incomplete')) {
+          try {
+            // Try to get auth status one more time
+            const authRetry = await apiFetchClient('/api/me');
+            if (authRetry.ok) {
+              setIsAuthenticated(true);
+              // Default to onboarding if we can't determine status
+              router.push('/onboarding/contact');
+              return;
+            }
+          } catch (secondError) {
+            console.log('Secondary auth check failed:', secondError);
+          }
+        }
+
+        // Authentication failed - clear any invalid tokens
+        console.log('Authentication check failed:', error);
+        try {
+          await apiFetchClient('/api/auth/logout', { method: 'POST' }); // This will clear the invalid token
+        } catch (logoutError) {
+          console.log('Logout during error handling failed:', logoutError);
+        }
         setIsAuthenticated(false);
         setAuthError('Authentication session expired. Please sign in again.');
       } finally {
