@@ -716,11 +716,11 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 .maybeSingle();
 
             const updatePayload = {
-                deen_rank: payload.deenRank ?? null,
-                family_rank: payload.familyRank ?? null,
-                career_rank: payload.careerRank ?? null,
-                financial_stability_rank: payload.financialStabilityRank ?? null,
-                lifestyle_rank: payload.lifestyleRank ?? null,
+                deen_rank: payload.deenRank != null ? payload.deenRank : null,
+                family_rank: payload.familyRank != null ? payload.familyRank : null,
+                career_rank: payload.careerRank != null ? payload.careerRank : null,
+                financial_stability_rank: payload.financialStabilityRank != null ? payload.financialStabilityRank : null,
+                lifestyle_rank: payload.lifestyleRank != null ? payload.lifestyleRank : null,
                 is_complete: true,
                 completed_at: now,
                 updated_at: now,
@@ -1260,18 +1260,18 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                     return { data: { next: 'collect_contact', authToken }, error: null };
                 }
                 
+                // Check if profile is marked as complete (this gets set to true when phase2 is completed)
+                if (profile.isComplete) {
+                    return { data: { next: 'dashboard', authToken }, error: null };
+                }
+                
                 // Check if phase1 info exists
                 if (!profile.firstName || !profile.lastName || !profile.age || !profile.city || !profile.gender) {
                     return { data: { next: 'phase1', authToken }, error: null };
                 }
                 
-                // Check if phase2 info exists (rankings)
-                if (!profile.deenRank || !profile.familyRank || !profile.careerRank || !profile.financialStabilityRank || !profile.lifestyleRank) {
-                    return { data: { next: 'phase2', authToken }, error: null };
-                }
-                
-                // Profile is complete
-                return { data: { next: 'dashboard', authToken }, error: null };
+                // If phase1 is complete but profile is not marked complete, go to phase2
+                return { data: { next: 'phase2', authToken }, error: null };
             } catch (profileError) {
                 // If we can't check profile status, ensure profile exists and start from phase1
                 try {
@@ -1304,13 +1304,8 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 return { data: { hasProfile: false, isComplete: false }, error: null };
             }
             
-            // Check if profile is complete
-            const isComplete = !!(
-                profile.firstName && profile.lastName && profile.age && 
-                profile.city && profile.gender && profile.deenRank && 
-                profile.familyRank && profile.careerRank && 
-                profile.financialStabilityRank && profile.lifestyleRank
-            );
+            // Use the database's isComplete field which gets set to true when phase2 is completed
+            const isComplete = profile.isComplete || false;
             
             return { data: { hasProfile: true, isComplete }, error: null };
         } catch (error) {
