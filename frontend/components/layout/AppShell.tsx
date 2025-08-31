@@ -20,13 +20,13 @@ export function AppShell({
   className = ''
 }: AppShellProps) {
   const getContainerClasses = () => {
-    const base = 'min-h-screen bg-gradient-to-br from-emerald-50 via-white to-sage-50';
+    const base = 'min-h-screen bg-gradient-to-br from-emerald-50 via-white to-sage-50 flex flex-col';
     
     switch (variant) {
       case 'centered':
-        return `${base} flex items-center justify-center py-8`;
+        return `${base} items-center justify-center py-8`;
       case 'wide':
-        return `${base}`;
+        return base;
       default:
         return base;
     }

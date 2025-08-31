@@ -16,11 +16,11 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-export async function GET(req: Request): Promise<Response> {
+export async function GET(): Promise<Response> {
   return NextResponse.json({ error: 'Not implemented' }, { status: 501 });
 }
 
-export async function POST(req: Request): Promise<NextResponse<Phase1Response>> {
+export async function POST(req: Request): Promise<NextResponse> {
   const traceId = req?.headers?.get('x-trace-id') ?? genId();
   log.info('phase1.start', { traceId });
   
@@ -47,8 +47,8 @@ export async function POST(req: Request): Promise<NextResponse<Phase1Response>> 
 
   const db = new ProductionDatabaseClient();
   try {
-    await db.savePhase1Profile({ 
-      token, 
+    const userId = await db.userIdFromToken(token);
+    const result = await db.upsertProfilePhase1(userId, {
       firstName: payload.firstName,
       lastName: payload.lastName,
       age: payload.age,
@@ -64,9 +64,22 @@ export async function POST(req: Request): Promise<NextResponse<Phase1Response>> 
       wantsChildren: payload.wantsChildren
     });
     
+    if (result.error) {
+      log.error('phase1.db_error', { traceId, meta: { error: result.error } });
+      return NextResponse.json<Phase1Response>(
+        { ok: false, next: 'phase1', errorCode: 'server_error', traceId },
+        { status: 500 }
+      );
+    }
+    
     log.info('phase1.saved', { traceId });
-    const response = Phase1ProfileResponseSchema.parse({ ok: true, next: 'phase2', traceId });
-    return NextResponse.json<Phase1Response>(response);
+    return NextResponse.json(Phase1ProfileResponseSchema.parse({
+      message: 'Phase 1 profile saved successfully',
+      profile: result.data
+    }), {
+      status: 200,
+      headers: { 'X-Trace-Id': traceId }
+    });
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     log.error('phase1.error', { traceId, meta: { error: errorMessage } });

@@ -1303,7 +1303,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         return data?.is_active !== false;
     }
 
-    protected async userIdFromToken(token: string): Promise<string> {
+    async userIdFromToken(token: string): Promise<string> {
         // TODO: verify JWT or session lookup
         return token;
     }
