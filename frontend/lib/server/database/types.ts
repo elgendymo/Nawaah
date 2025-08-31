@@ -81,6 +81,7 @@ export interface AccessCodeRow {
 export interface IDatabaseClient {
   // Access code operations
   getAccessCode(code: string): Promise<DatabaseResult<AccessCodeRow | null>>;
+  verifyAccessCode(code: string): Promise<DatabaseResult<any>>;
   claimAccessCode(code: string, userId: string): Promise<DatabaseResult<AccessCodeRow>>;
   markAccessCodeAsUsed(code: string): Promise<DatabaseResult<any>>;
 
@@ -97,6 +98,7 @@ export interface IDatabaseClient {
 
   // Profile operations
   getProfileByUserId(userId: string | number): Promise<DatabaseResult<ProfileData>>;
+  getProfileStatus(userId: string | number): Promise<DatabaseResult<any>>;
   upsertProfilePhase1(userId: string | number, payload: any): Promise<DatabaseResult<ProfileData>>;
   upsertProfilePhase2(userId: string | number, payload: any): Promise<DatabaseResult<ProfileData>>;
 
@@ -124,6 +126,13 @@ export interface IDatabaseClient {
   getAllCommunityPools?(): Promise<DatabaseResult<any[]>>;
   getCurrentMatches?(seekerId: string, matchRound: number): Promise<DatabaseResult<any[]>>;
   updateMatchScore?(seekerId: string, candidateId: string, newScore: number): Promise<DatabaseResult<any>>;
+
+  // Contact operations
+  saveContactForCurrentUser(params: { token: string; email: string; phone?: string }): Promise<DatabaseResult<any>>;
+
+  // Token operations
+  userIdFromToken(token: string): Promise<string>;
+  isUserActive(token: string): Promise<boolean>;
 
   // Utility operations
   healthCheck(): Promise<{ status: 'ok' | 'error', database: 'sqlite' | 'supabase', message?: string }>;

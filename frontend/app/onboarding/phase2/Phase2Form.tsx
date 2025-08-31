@@ -1,7 +1,8 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiPost } from '@/lib/net/apiFetch.client';
+import { apiFetchClient } from '@/lib/net/apiFetch.client';
 import {
   Phase2ProfileRequestSchema,
   Phase2ProfileResponseSchema,
@@ -9,31 +10,152 @@ import {
   type Phase2ProfileResponse,
 } from '@/contracts/profile';
 import { getErrorMessage } from '@/lib/ui/errorMap';
+import { Star, Heart, Users, Briefcase, DollarSign, Home, CheckCircle } from 'lucide-react';
+
+interface ValueRanking {
+  id: string;
+  label: string;
+  description: string;
+  rank: number;
+}
+
+const VALUES: ValueRanking[] = [
+  {
+    id: 'deen',
+    label: 'Deen (Faith)',
+    description: 'Religious commitment, Islamic knowledge, and spiritual growth',
+    rank: 1,
+  },
+  {
+    id: 'family',
+    label: 'Family',
+    description: 'Strong family bonds, respect for parents, and family values',
+    rank: 2,
+  },
+  {
+    id: 'career',
+    label: 'Career',
+    description: 'Professional ambition, career growth, and work satisfaction',
+    rank: 3,
+  },
+  {
+    id: 'financialStability',
+    label: 'Financial Stability',
+    description: 'Financial security, responsible money management, and stability',
+    rank: 4,
+  },
+  {
+    id: 'lifestyle',
+    label: 'Lifestyle',
+    description: 'Personal interests, hobbies, and lifestyle preferences',
+    rank: 5,
+  },
+];
+
+const VALUE_ICONS: Record<string, any> = {
+  deen: Star,
+  family: Users,
+  career: Briefcase,
+  financialStability: DollarSign,
+  lifestyle: Home,
+};
 
 export default function Phase2Form() {
-  const [rankings, setRankings] = useState({
-    deenRank: '',
-    familyRank: '',
-    careerRank: '',
-    financialStabilityRank: '',
-    lifestyleRank: '',
-  });
+  const [rankings, setRankings] = useState<ValueRanking[]>(VALUES);
+  const [draggedItem, setDraggedItem] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [profileName, setProfileName] = useState('');
   const router = useRouter();
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  useEffect(() => {
+    const loadProfile = async () => {
+      try {
+        const response = await apiFetchClient('/api/me');
+        if (response.ok) {
+          const profile = await response.json();
+          if (profile && profile.name) {
+            setProfileName(profile.name);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load profile');
+      }
+    };
+
+    loadProfile();
+  }, []);
+
+  const handleDragStart = (e: React.DragEvent, valueId: string) => {
+    setDraggedItem(valueId);
+    e.dataTransfer.effectAllowed = 'move';
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+  };
+
+  const handleDrop = (e: React.DragEvent, targetIndex: number) => {
+    e.preventDefault();
+
+    if (!draggedItem) return;
+
+    const draggedIndex = rankings.findIndex((item) => item.id === draggedItem);
+    const newRankings = [...rankings];
+
+    // Remove dragged item and insert at new position
+    const removedItems = newRankings.splice(draggedIndex, 1);
+    const removed = removedItems[0]!; // We know this exists since draggedIndex is valid
+    newRankings.splice(targetIndex, 0, removed);
+
+    // Update ranks
+    const updatedRankings = newRankings.map((item, index) => ({
+      ...item,
+      rank: index + 1,
+    }));
+
+    setRankings(updatedRankings);
+    setDraggedItem(null);
+  };
+
+  const moveValue = (fromIndex: number, direction: 'up' | 'down') => {
+    const newRankings = [...rankings];
+    const toIndex = direction === 'up' ? fromIndex - 1 : fromIndex + 1;
+
+    if (toIndex < 0 || toIndex >= newRankings.length) return;
+
+    // Swap items - we know these indices are valid due to bounds check above
+    const temp = newRankings[fromIndex]!;
+    newRankings[fromIndex] = newRankings[toIndex]!;
+    newRankings[toIndex] = temp;
+
+    // Update ranks
+    const updatedRankings = newRankings.map((item, index) => ({
+      ...item,
+      rank: index + 1,
+    }));
+
+    setRankings(updatedRankings);
+  };
+
+  const handleSubmit = async () => {
     setIsLoading(true);
     setError('');
 
     try {
+      // Safe way to extract rankings without object injection vulnerabilities
+      const getRankByValueId = (valueId: string): number => {
+        const ranking = rankings.find((r) => r.id === valueId);
+        return ranking?.rank || VALUES.find((v) => v.id === valueId)?.rank || 1;
+      };
+
       const requestData: Phase2ProfileRequest = {
-        deenRank: parseInt(rankings.deenRank, 10),
-        familyRank: parseInt(rankings.familyRank, 10),
-        careerRank: parseInt(rankings.careerRank, 10),
-        financialStabilityRank: parseInt(rankings.financialStabilityRank, 10),
-        lifestyleRank: parseInt(rankings.lifestyleRank, 10),
+        deenRank: getRankByValueId('deen'),
+        familyRank: getRankByValueId('family'),
+        careerRank: getRankByValueId('career'),
+        financialStabilityRank: getRankByValueId('financialStability'),
+        lifestyleRank: getRankByValueId('lifestyle'),
       };
 
       const validationResult = Phase2ProfileRequestSchema.safeParse(requestData);
@@ -69,84 +191,157 @@ export default function Phase2Form() {
       }
       
       setError(errorMessage);
+    } finally {
       setIsLoading(false);
     }
   };
 
-  const handleRankingChange = (key: string, value: string) => {
-    setRankings(prev => ({ ...prev, [key]: value }));
-  };
-
-  const rankingLabels = {
-    deenRank: 'Religious Practice',
-    familyRank: 'Family Orientation',
-    careerRank: 'Career Focus',
-    financialStabilityRank: 'Financial Stability',
-    lifestyleRank: 'Lifestyle Compatibility',
-  };
-
   return (
-    <form onSubmit={handleSubmit} className="card space-y-6 max-w-2xl mx-auto">
-      <div className="text-center mb-6">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">Rankings & Values</h1>
-        <p className="text-gray-600 text-sm">
-          Rank each category from 1 (most important) to 5 (least important). Each rank must be unique.
-        </p>
-      </div>
-      
-      <div className="space-y-4">
-        <h2 className="text-xl font-semibold text-gray-900 mb-4">Life Priority Rankings</h2>
-        <div className="grid grid-cols-1 gap-4">
-          {Object.entries(rankings).map(([key, value]) => (
-            <div key={key}>
-              <label htmlFor={key} className="block text-sm font-medium text-gray-700 mb-2">
-                {rankingLabels[key as keyof typeof rankingLabels]} *
-              </label>
-              <select
-                id={key}
-                required
-                className="input-field"
-                value={value}
-                onChange={e => handleRankingChange(key, e.target.value)}
-              >
-                <option value="">Select rank</option>
-                <option value="1">1 - Most Important</option>
-                <option value="2">2 - Very Important</option>
-                <option value="3">3 - Important</option>
-                <option value="4">4 - Somewhat Important</option>
-                <option value="5">5 - Least Important</option>
-              </select>
+    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-sage-50">
+      <div className="container mx-auto px-4 py-8">
+        {/* Header */}
+        <div className="text-center mb-8">
+          <div className="bg-emerald-100 p-3 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+            <Heart className="h-8 w-8 text-emerald-600" />
+          </div>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">Complete Your Profile</h1>
+          <p className="text-gray-600">Phase 2: Rank Your Core Values</p>
+          {profileName && (
+            <p className="text-emerald-600 font-medium mt-2">Welcome, {profileName}</p>
+          )}
+        </div>
+
+        {/* Progress Bar */}
+        <div className="max-w-md mx-auto mb-8">
+          <div className="progress-bar">
+            <div className="progress-fill" style={{ width: '100%' }}></div>
+          </div>
+          <div className="flex justify-between text-sm text-gray-500 mt-2">
+            <span className="text-emerald-600">✓ Profile Setup</span>
+            <span className="text-emerald-600 font-medium">Value Rankings</span>
+          </div>
+        </div>
+
+        <div className="max-w-2xl mx-auto">
+          {/* Instructions */}
+          <div className="card mb-8">
+            <h2 className="text-xl font-semibold text-gray-900 mb-4">Rank Your Values</h2>
+            <p className="text-gray-600 mb-4">
+              Please rank these core values from 1 (most important) to 5 (least important) based on what
+              matters most to you in a life partner. This helps us find your most compatible matches.
+            </p>
+            <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4">
+              <p className="text-emerald-700 text-sm">
+                💡 <strong>Tip:</strong> Drag and drop the cards below to reorder them, or use the arrow
+                buttons on mobile devices.
+              </p>
             </div>
-          ))}
+          </div>
+
+          {/* Value Rankings */}
+          <form onSubmit={(e) => { e.preventDefault(); handleSubmit(); }} className="space-y-4">
+            {rankings.map((value, index) => {
+              const IconComponent = VALUE_ICONS[value.id];
+              return (
+                <div
+                  key={value.id}
+                  draggable
+                  onDragStart={(e) => handleDragStart(e, value.id)}
+                  onDragOver={handleDragOver}
+                  onDrop={(e) => handleDrop(e, index)}
+                  className={`card cursor-move transition-all duration-200 hover:shadow-lg ${
+                    draggedItem === value.id ? 'opacity-50 transform rotate-2' : ''
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-4">
+                      <div
+                        className={`
+                          w-12 h-12 rounded-full flex items-center justify-center text-white font-bold text-lg
+                          ${index === 0
+                            ? 'bg-gradient-to-r from-emerald-500 to-emerald-600'
+                            : index === 1
+                            ? 'bg-gradient-to-r from-blue-500 to-blue-600'
+                            : index === 2
+                            ? 'bg-gradient-to-r from-purple-500 to-purple-600'
+                            : index === 3
+                            ? 'bg-gradient-to-r from-orange-500 to-orange-600'
+                            : 'bg-gradient-to-r from-gray-500 to-gray-600'}
+                        `}
+                      >
+                        {value.rank}
+                      </div>
+
+                      <div className="flex items-center space-x-3">
+                        <div className="bg-gray-100 p-2 rounded-lg">
+                          <IconComponent className="h-5 w-5 text-gray-600" />
+                        </div>
+                        <div>
+                          <h3 className="font-semibold text-gray-900">{value.label}</h3>
+                          <p className="text-sm text-gray-600">{value.description}</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Mobile controls */}
+                    <div className="flex flex-col space-y-1 md:hidden">
+                      <button
+                        type="button"
+                        onClick={() => moveValue(index, 'up')}
+                        disabled={index === 0}
+                        className="p-1 text-gray-400 hover:text-gray-600 disabled:opacity-50"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveValue(index, 'down')}
+                        disabled={index === rankings.length - 1}
+                        className="p-1 text-gray-400 hover:text-gray-600 disabled:opacity-50"
+                      >
+                        ↓
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+
+            {error && (
+              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+                {error}
+              </div>
+            )}
+
+            <div className="flex justify-center space-x-4 pt-6">
+              <button
+                type="button"
+                onClick={() => router.push('/onboarding/phase1')}
+                className="btn-secondary"
+              >
+                Back
+              </button>
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="btn-primary px-8 disabled:opacity-50 flex items-center space-x-2"
+              >
+                {isLoading ? (
+                  <>
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                    <span>Completing...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle className="h-4 w-4" />
+                    <span>Complete Profile</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
         </div>
       </div>
-
-      {error && (
-        <div
-          role="alert"
-          className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm"
-        >
-          {error}
-        </div>
-      )}
-
-      <div className="flex gap-4">
-        <button
-          type="button"
-          className="btn-secondary w-full"
-          onClick={() => router.push('/onboarding/phase1')}
-          disabled={isLoading}
-        >
-          Back to Phase 1
-        </button>
-        <button
-          type="submit"
-          className="btn-primary w-full disabled:opacity-50"
-          disabled={isLoading}
-        >
-          {isLoading ? 'Saving...' : 'Complete Setup'}
-        </button>
-      </div>
-    </form>
+    </div>
   );
 }

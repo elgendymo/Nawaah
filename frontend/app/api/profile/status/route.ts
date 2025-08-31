@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { genId } from '@/lib/uuid';
-import { ProductionDatabaseClient } from '@/lib/server/database/production';
+import { DatabaseFactory } from '@/lib/server/database/factory';
 import { log } from '@/lib/log';
 
 interface ProfileStatusResponse {
@@ -40,9 +40,29 @@ export async function GET(req: Request): Promise<NextResponse<ProfileStatusRespo
     );
   }
 
-  const db = new ProductionDatabaseClient();
+  const db = DatabaseFactory.createClient();
   try {
-    const status = await db.getProfileStatus(token);
+    // First get the userId from the token
+    const userId = await db.userIdFromToken(token);
+    const result = await db.getProfileStatus(userId);
+    
+    if (result.error) {
+      log.error('profile.status.error', { traceId, meta: { error: result.error.message } });
+      return NextResponse.json<ProfileStatusResponse>(
+        { 
+          hasProfile: false, 
+          isComplete: false,
+          hasContact: false,
+          hasPhase1: false,
+          hasPhase2: false,
+          errorCode: 'server_error', 
+          traceId 
+        },
+        { status: 500 }
+      );
+    }
+    
+    const status = result.data;
     
     log.info('profile.status.retrieved', { 
       traceId, 

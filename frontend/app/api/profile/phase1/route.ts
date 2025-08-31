@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { genId } from '@/lib/uuid';
-import { ProductionDatabaseClient } from '@/lib/server/database/production';
+import { DatabaseFactory } from '@/lib/server/database/factory';
 import { Phase1ProfileRequestSchema, Phase1ProfileResponseSchema } from '@/contracts/profile';
 import { log } from '@/lib/log';
 
@@ -45,7 +45,7 @@ export async function POST(req: Request): Promise<NextResponse> {
     );
   }
 
-  const db = new ProductionDatabaseClient();
+  const db = DatabaseFactory.createClient();
   try {
     const userId = await db.userIdFromToken(token);
     log.info('phase1.user_extracted', { traceId, meta: { userId, tokenPrefix: token?.substring(0, 20) + '...' } });

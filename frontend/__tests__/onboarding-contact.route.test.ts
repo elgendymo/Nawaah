@@ -39,10 +39,12 @@ describe('onboarding contact API', () => {
       } 
     }));
     
-    jest.doMock('@/lib/server/database/production', () => ({
-      ProductionDatabaseClient: jest.fn().mockImplementation(() => ({
-        saveContactForCurrentUser: saveMock,
-      })),
+    jest.doMock('@/lib/server/database/factory', () => ({
+      DatabaseFactory: {
+        createClient: jest.fn().mockReturnValue({
+          saveContactForCurrentUser: saveMock,
+        }),
+      },
     }));
     
     const { POST } = await import('../app/api/onboarding/contact/route');

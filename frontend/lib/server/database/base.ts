@@ -51,6 +51,7 @@ export abstract class BaseDatabaseClient implements IDatabaseClient {
 
   // Abstract methods that must be implemented by subclasses
   abstract getAccessCode(code: string): Promise<DatabaseResult<import('./types').AccessCodeRow | null>>;
+  abstract verifyAccessCode(code: string): Promise<DatabaseResult<any>>;
   abstract claimAccessCode(code: string, userId: string): Promise<DatabaseResult<import('./types').AccessCodeRow>>;
   abstract markAccessCodeAsUsed(code: string): Promise<DatabaseResult<any>>;
   abstract createUser(email: string, communityPoolId: number | string): Promise<DatabaseResult<any>>;
@@ -63,6 +64,7 @@ export abstract class BaseDatabaseClient implements IDatabaseClient {
   abstract ensureProfileExists(userId: string): Promise<DatabaseResult<any>>;
   abstract setUserActiveStatus?(userId: string, isActive: boolean): Promise<DatabaseResult<any>>;
   abstract getProfileByUserId(userId: string | number): Promise<DatabaseResult<any>>;
+  abstract getProfileStatus(userId: string | number): Promise<DatabaseResult<any>>;
   abstract upsertProfilePhase1(userId: string | number, payload: any): Promise<DatabaseResult<any>>;
   abstract upsertProfilePhase2(userId: string | number, payload: any): Promise<DatabaseResult<any>>;
   abstract getCommunityPoolById(poolId: number | string): Promise<DatabaseResult<any>>;
@@ -80,6 +82,9 @@ export abstract class BaseDatabaseClient implements IDatabaseClient {
   abstract updateMatchRound(seekerId: string, round: number): Promise<DatabaseResult<any>>;
   abstract getActiveSeekers(): Promise<DatabaseResult<any[]>>;
   abstract getMatchesForSeeker(userId: string): Promise<DatabaseResult<any[]>>;
+  abstract saveContactForCurrentUser(params: { token: string; email: string; phone?: string }): Promise<DatabaseResult<any>>;
+  abstract userIdFromToken(token: string): Promise<string>;
+  abstract isUserActive(token: string): Promise<boolean>;
   abstract healthCheck(): Promise<{ status: 'ok' | 'error', database: 'sqlite' | 'supabase', message?: string }>;
   abstract close(): Promise<void>;
 }

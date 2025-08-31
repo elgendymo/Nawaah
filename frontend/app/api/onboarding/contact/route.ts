@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { genId } from '@/lib/uuid';
-import { ProductionDatabaseClient } from '@/lib/server/database/production';
+import { DatabaseFactory } from '@/lib/server/database/factory';
 import { ContactUpsertRequestSchema, ContactUpsertResponseSchema } from '@/contracts/contact';
 import { log } from '@/lib/log';
-import { Result } from '@/types/api';
 
 interface ContactResponse {
   ok: boolean;
@@ -39,7 +38,7 @@ export async function POST(req: Request): Promise<NextResponse<ContactResponse>>
       { status: 400 }
     );
   }
-  const db = new ProductionDatabaseClient();
+  const db = DatabaseFactory.createClient();
   try {
     await db.saveContactForCurrentUser({ token, email: payload.email, phone: payload.phone });
     log.info('contact.saved', { traceId });

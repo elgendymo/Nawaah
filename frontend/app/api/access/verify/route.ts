@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { genId } from '@/lib/uuid';
-import { ProductionDatabaseClient } from '@/lib/server/database/production';
+import { DatabaseFactory } from '@/lib/server/database/factory';
 import { VerifyAccessRequestSchema, VerifyAccessResponseSchema, VerifyAccessNext } from '@/contracts/access';
 import { createRequestLogger, LogUtils } from '@/lib/logging';
 import { ErrorFactory, ErrorCode, CommonErrors } from '@/lib/errors';
@@ -33,9 +33,19 @@ export async function POST(req: Request) {
     );
   }
   
-  const db = new ProductionDatabaseClient();
+  const db = DatabaseFactory.createClient();
   try {
-    const out = await db.verifyAccessCode(payload.code);
+    const result = await db.verifyAccessCode(payload.code);
+    
+    if (result.error) {
+      logger.warn('Access code verification failed', {}, new Error(result.error.message));
+      return NextResponse.json(
+        CommonErrors.validationError(traceId, result.error.message),
+        { status: 400, headers: { 'X-Trace-Id': traceId } }
+      );
+    }
+    
+    const out = result.data;
     const next = (out.next as VerifyAccessNext) ?? 'dashboard';
     const resBody = ErrorFactory.createSuccessResponse({ next }, next, traceId);
     

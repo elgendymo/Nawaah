@@ -1218,18 +1218,18 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         }
     }
 
-    async verifyAccessCode(code: string) {
+    async verifyAccessCode(code: string): Promise<DatabaseResult<any>> {
         try {
             const r = await this.supabaseClient.rpc('rpc_verify_claim_code', {
                 _code: code.trim().toLowerCase(),
                 _claim: false,
             });
-            if (r.error) throw r.error;
+            if (r.error) return { data: null, error: { message: 'server_error' } };
             const isUsed = r.data?.[0]?.is_used ?? false;
             const authToken = await this.issueAuthTokenForCode(r.data?.[0]);
             
             if (!isUsed) {
-                return { next: 'collect_contact', authToken };
+                return { data: { next: 'collect_contact', authToken }, error: null };
             }
             
             // For used codes, check the user's profile completion status
@@ -1238,57 +1238,90 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 const profileResult = await this.getProfileByUserId(userId);
                 
                 if (profileResult.error || !profileResult.data) {
-                    return { next: 'phase1', authToken };
+                    return { data: { next: 'phase1', authToken }, error: null };
                 }
                 
                 const profile = profileResult.data;
                 
                 // Check if contact info exists
                 if (!profile.email) {
-                    return { next: 'collect_contact', authToken };
+                    return { data: { next: 'collect_contact', authToken }, error: null };
                 }
                 
                 // Check if phase1 info exists
                 if (!profile.firstName || !profile.lastName || !profile.age || !profile.city || !profile.gender) {
-                    return { next: 'phase1', authToken };
+                    return { data: { next: 'phase1', authToken }, error: null };
                 }
                 
                 // Check if phase2 info exists (rankings)
                 if (!profile.deenRank || !profile.familyRank || !profile.careerRank || !profile.financialStabilityRank || !profile.lifestyleRank) {
-                    return { next: 'phase2', authToken };
+                    return { data: { next: 'phase2', authToken }, error: null };
                 }
                 
                 // Profile is complete
-                return { next: 'dashboard', authToken };
+                return { data: { next: 'dashboard', authToken }, error: null };
             } catch (profileError) {
                 // If we can't check profile status, assume they need to start from phase1
-                return { next: 'phase1', authToken };
+                return { data: { next: 'phase1', authToken }, error: null };
             }
         } catch (err: unknown) {
             const msg = String(err) || '';
-            if (msg.includes('invalid_code')) throw { code: 'invalid_code' };
-            if (msg.includes('code_already_used')) throw { code: 'code_already_used' };
-            throw { code: 'server_error' };
+            if (msg.includes('invalid_code')) return { data: null, error: { message: 'invalid_code' } };
+            if (msg.includes('code_already_used')) return { data: null, error: { message: 'code_already_used' } };
+            return { data: null, error: { message: 'server_error' } };
         }
     }
 
-    async saveContactForCurrentUser({ token, email, phone }: { token: string; email: string; phone?: string }) {
-        const userId = await this.userIdFromToken(token);
-        await this.supabaseClient
-            .from('users')
-            .update({
-                email: email?.trim().toLowerCase() || null,
-                phone: phone?.trim() || null,
-                updated_at: new Date().toISOString(),
-            })
-            .eq('id', userId);
-        const codeRow = await this.lookupCodeByUser(userId);
-        if (codeRow) {
-            await this.supabaseClient.rpc('rpc_verify_claim_code', {
-                _code: codeRow.code,
-                _bind_user_id: userId,
-                _claim: true,
-            });
+    async getProfileStatus(userId: string | number): Promise<DatabaseResult<any>> {
+        try {
+            const profileResult = await this.getProfileByUserId(userId);
+            
+            if (profileResult.error) {
+                return { data: { hasProfile: false, isComplete: false }, error: null };
+            }
+            
+            const profile = profileResult.data;
+            
+            if (!profile) {
+                return { data: { hasProfile: false, isComplete: false }, error: null };
+            }
+            
+            // Check if profile is complete
+            const isComplete = !!(
+                profile.firstName && profile.lastName && profile.age && 
+                profile.city && profile.gender && profile.deenRank && 
+                profile.familyRank && profile.careerRank && 
+                profile.financialStabilityRank && profile.lifestyleRank
+            );
+            
+            return { data: { hasProfile: true, isComplete }, error: null };
+        } catch (error) {
+            return { data: null, error: { message: error instanceof Error ? error.message : 'Unknown error' } };
+        }
+    }
+
+    async saveContactForCurrentUser({ token, email, phone }: { token: string; email: string; phone?: string }): Promise<DatabaseResult<any>> {
+        try {
+            const userId = await this.userIdFromToken(token);
+            await this.supabaseClient
+                .from('users')
+                .update({
+                    email: email?.trim().toLowerCase() || null,
+                    phone: phone?.trim() || null,
+                    updated_at: new Date().toISOString(),
+                })
+                .eq('id', userId);
+            const codeRow = await this.lookupCodeByUser(userId);
+            if (codeRow) {
+                await this.supabaseClient.rpc('rpc_verify_claim_code', {
+                    _code: codeRow.code,
+                    _bind_user_id: userId,
+                    _claim: true,
+                });
+            }
+            return { data: { success: true }, error: null };
+        } catch (error) {
+            return { data: null, error: { message: error instanceof Error ? error.message : 'Unknown error' } };
         }
     }
 

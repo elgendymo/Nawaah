@@ -26,13 +26,16 @@ export function DashboardHeader() {
         if (poolResponse.status === 'fulfilled' && poolResponse.value.ok) {
           const poolData = await poolResponse.value.json();
           setCommunityPool(poolData.name);
+        } else {
+          // User-friendly fallback when community data is unavailable
+          setCommunityPool('Loading...');
         }
 
-        if (profileResponse.status === 'fulfilled' && profileResponse.value.ok) {
-          const profileData = await profileResponse.value.json();
-          setUserName(profileData.name || 'User');
-        }
+        // Note: /api/profile/status doesn't return name data, so we don't try to extract it
       } catch (err) {
+        // Set user-friendly fallback values
+        setCommunityPool('Unavailable');
+        setUserName('User');
       }
     };
 
@@ -41,23 +44,31 @@ export function DashboardHeader() {
       try {
         const response = await apiFetchClient('/api/me');
         if (response.ok) {
+          const userData = await response.json();
+          // Use data from /api/me if available
+          if (userData.name) {
+            setUserName(userData.name);
+          }
+          if (userData.community) {
+            setCommunityPool(userData.community);
+          }
+          // Still try to load additional data if needed
           await loadUserData();
         }
       } catch (error) {
+        // Set user-friendly fallback values on auth error
+        setCommunityPool('Unavailable');
+        setUserName('User');
       }
     };
     
     checkAuthAndLoad();
   }, []); // Empty dependency array to prevent re-renders
 
-  const handleLogout = async () => {
-    try {
-      await apiFetchClient('/api/auth/logout', { method: 'POST' });
-      router.push('/');
-    } catch (error) {
-      // Force redirect even if logout fails
-      router.push('/');
-    }
+  const handleLogout = () => {
+    // Clear auth token and redirect to login
+    document.cookie = 'auth_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    router.push('/login');
   };
 
   return (

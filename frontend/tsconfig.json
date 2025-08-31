@@ -44,6 +44,7 @@
     "examples",
     "__tests__",
     "e2e",
-    "playwright.config.ts"
+    "playwright.config.ts",
+    ".next/types/validator.ts"
   ]
 }

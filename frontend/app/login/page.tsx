@@ -56,7 +56,7 @@ export default function LoginPage() {
                   <div className="bg-emerald-100 p-4 rounded-full w-20 h-20 mx-auto mb-4 flex items-center justify-center islamic-card-glow">
                     <Key className="h-10 w-10 text-emerald-600" />
                   </div>
-                  <h2 className="text-2xl font-heading text-gray-900 mb-2">Welcome to Nawaah</h2>
+                  <h2 className="text-2xl font-bold text-gray-900 mb-2">Welcome to Nawaah</h2>
                   <p className="text-emerald-600 font-arabic text-lg mb-3">أهلاً وسهلاً</p>
                   <p className="text-gray-600 leading-relaxed">
                     Enter your access key to begin your journey of finding meaningful connections. 

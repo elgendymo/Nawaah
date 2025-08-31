@@ -1,9 +1,11 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiPost } from '@/lib/net/apiFetch.client';
+import { apiFetchClient } from '@/lib/net/apiFetch.client';
 import { Phase1ProfileRequestSchema, Phase1ProfileResponseSchema, type Phase1ProfileRequest, type Phase1ProfileResponse } from '@/contracts/profile';
 import { getErrorMessage } from '@/lib/ui/errorMap';
+import { User, MapPin, BookOpen, Heart, Home, Baby } from 'lucide-react';
 
 export default function Phase1Form() {
   const [firstName, setFirstName] = useState<string>('');
@@ -21,7 +23,23 @@ export default function Phase1Form() {
   const [wantsChildren, setWantsChildren] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [communityPool, setCommunityPool] = useState<string>('');
   const router = useRouter();
+
+  useEffect(() => {
+    const loadCommunityInfo = async () => {
+      try {
+        const response = await apiFetchClient('/api/community/my-pool');
+        if (response.ok) {
+          const data = await response.json();
+          setCommunityPool(data.name);
+        }
+      } catch (err) {
+        console.error('Failed to load community info');
+      }
+    };
+    loadCommunityInfo();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -97,255 +115,300 @@ export default function Phase1Form() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="card space-y-6 max-w-2xl mx-auto">
-      <div className="text-center mb-6">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">Core Information & Preferences</h1>
-        <p className="text-gray-600 text-sm">
-          Tell us about yourself and your preferences to help us find compatible matches.
-        </p>
-      </div>
-      
-      <div>
-        <label htmlFor="firstName" className="block text-sm font-medium text-gray-700 mb-2">
-          First Name *
-        </label>
-        <input
-          id="firstName"
-          type="text"
-          required
-          className="input-field"
-          value={firstName}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFirstName(e.target.value)}
-        />
-      </div>
-
-      <div>
-        <label htmlFor="lastName" className="block text-sm font-medium text-gray-700 mb-2">
-          Last Name *
-        </label>
-        <input
-          id="lastName"
-          type="text"
-          required
-          className="input-field"
-          value={lastName}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLastName(e.target.value)}
-        />
-      </div>
-
-      <div>
-        <label htmlFor="age" className="block text-sm font-medium text-gray-700 mb-2">
-          Age *
-        </label>
-        <input
-          id="age"
-          type="number"
-          required
-          min="18"
-          max="100"
-          className="input-field"
-          value={age}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setAge(e.target.value)}
-        />
-      </div>
-
-      <div>
-        <label htmlFor="city" className="block text-sm font-medium text-gray-700 mb-2">
-          City *
-        </label>
-        <input
-          id="city"
-          type="text"
-          required
-          className="input-field"
-          value={city}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCity(e.target.value)}
-        />
-      </div>
-
-      <div>
-        <label htmlFor="gender" className="block text-sm font-medium text-gray-700 mb-2">
-          Gender *
-        </label>
-        <select
-          id="gender"
-          required
-          className="input-field"
-          value={gender}
-          onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setGender(e.target.value)}
-        >
-          <option value="">Select gender</option>
-          <option value="male">Male</option>
-          <option value="female">Female</option>
-          <option value="other">Other</option>
-        </select>
-      </div>
-
-      <div>
-        <label htmlFor="bio" className="block text-sm font-medium text-gray-700 mb-2">
-          Bio (optional)
-        </label>
-        <textarea
-          id="bio"
-          className="input-field"
-          rows={3}
-          maxLength={500}
-          value={bio}
-          onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setBio(e.target.value)}
-          placeholder="Tell us a bit about yourself..."
-        />
-      </div>
-
-      <div>
-        <label htmlFor="willingToRelocate" className="block text-sm font-medium text-gray-700 mb-2">
-          Willing to Relocate? *
-        </label>
-        <select
-          id="willingToRelocate"
-          required
-          className="input-field"
-          value={willingToRelocate}
-          onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setWillingToRelocate(e.target.value)}
-        >
-          <option value="">Select option</option>
-          <option value="yes">Yes</option>
-          <option value="no">No</option>
-          <option value="maybe">Maybe</option>
-        </select>
-      </div>
-
-      <div>
-        <label htmlFor="prayerFrequency" className="block text-sm font-medium text-gray-700 mb-2">
-          Prayer Frequency *
-        </label>
-        <select
-          id="prayerFrequency"
-          required
-          className="input-field"
-          value={prayerFrequency}
-          onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setPrayerFrequency(e.target.value)}
-        >
-          <option value="">Select frequency</option>
-          <option value="5_times">5 times daily</option>
-          <option value="4_times">4 times daily</option>
-          <option value="3_times">3 times daily</option>
-          <option value="2_times">2 times daily</option>
-          <option value="1_time">1 time daily</option>
-          <option value="irregular">Irregular</option>
-        </select>
-      </div>
-
-      <div>
-        <label htmlFor="hijabView" className="block text-sm font-medium text-gray-700 mb-2">
-          Hijab View *
-        </label>
-        <select
-          id="hijabView"
-          required
-          className="input-field"
-          value={hijabView}
-          onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setHijabView(e.target.value)}
-        >
-          <option value="">Select view</option>
-          <option value="required">Required</option>
-          <option value="preferred">Preferred</option>
-          <option value="optional">Optional</option>
-          <option value="not_required">Not Required</option>
-        </select>
-      </div>
-
-      <div>
-        <label htmlFor="educationLevel" className="block text-sm font-medium text-gray-700 mb-2">
-          Education Level *
-        </label>
-        <select
-          id="educationLevel"
-          required
-          className="input-field"
-          value={educationLevel}
-          onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setEducationLevel(e.target.value)}
-        >
-          <option value="">Select education level</option>
-          <option value="high_school">High School</option>
-          <option value="some_college">Some College</option>
-          <option value="bachelors">Bachelor's Degree</option>
-          <option value="masters">Master's Degree</option>
-          <option value="phd">PhD</option>
-          <option value="trade_school">Trade School</option>
-        </select>
-      </div>
-
-      <div>
-        <label htmlFor="smokingView" className="block text-sm font-medium text-gray-700 mb-2">
-          Smoking *
-        </label>
-        <select
-          id="smokingView"
-          required
-          className="input-field"
-          value={smokingView}
-          onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSmokingView(e.target.value)}
-        >
-          <option value="">Select option</option>
-          <option value="never">Never</option>
-          <option value="rarely">Rarely</option>
-          <option value="socially">Socially</option>
-          <option value="regularly">Regularly</option>
-        </select>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label className="flex items-center space-x-3">
-            <input
-              type="checkbox"
-              checked={hasChildren}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setHasChildren(e.target.checked)}
-              className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
-            />
-            <span className="text-sm font-medium text-gray-700">I have children</span>
-          </label>
+    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-sage-50">
+      <div className="container mx-auto px-4 py-8">
+        {/* Header */}
+        <div className="text-center mb-8">
+          <div className="bg-emerald-100 p-3 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+            <User className="h-8 w-8 text-emerald-600" />
+          </div>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">Create Your Profile</h1>
+          <p className="text-gray-600">Phase 1: Basic Information & Core Values</p>
+          {communityPool && (
+            <p className="text-emerald-600 font-medium mt-2">Community: {communityPool}</p>
+          )}
         </div>
-        
-        <div>
-          <label className="flex items-center space-x-3">
-            <input
-              type="checkbox"
-              checked={wantsChildren}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setWantsChildren(e.target.checked)}
-              className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
-            />
-            <span className="text-sm font-medium text-gray-700">I want children</span>
-          </label>
-        </div>
-      </div>
 
-      {error && (
-        <div
-          role="alert"
-          className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm"
-        >
-          {error}
+        {/* Progress Bar */}
+        <div className="max-w-md mx-auto mb-8">
+          <div className="progress-bar">
+            <div className="progress-fill" style={{ width: '50%' }}></div>
+          </div>
+          <div className="flex justify-between text-sm text-gray-500 mt-2">
+            <span>Profile Setup</span>
+            <span>Value Rankings</span>
+          </div>
         </div>
-      )}
 
-      <div className="flex gap-4">
-        <button
-          type="button"
-          className="btn-secondary w-full"
-          onClick={() => router.push('/dashboard')}
-          disabled={isLoading}
-        >
-          Skip
-        </button>
-        <button
-          type="submit"
-          className="btn-primary w-full disabled:opacity-50"
-          disabled={isLoading}
-        >
-          {isLoading ? 'Saving...' : 'Continue to Phase 2'}
-        </button>
+        <form onSubmit={handleSubmit} className="max-w-2xl mx-auto space-y-8">
+          {/* Basic Information */}
+          <div className="card">
+            <h2 className="text-xl font-semibold text-gray-900 mb-6 flex items-center">
+              <User className="h-5 w-5 mr-2 text-emerald-600" />
+              Basic Information
+            </h2>
+
+            <div className="grid md:grid-cols-2 gap-6">
+              <div>
+                <label htmlFor="firstName" className="block text-sm font-medium text-gray-700 mb-2">
+                  First Name *
+                </label>
+                <input
+                  id="firstName"
+                  type="text"
+                  required
+                  className="input-field"
+                  value={firstName}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFirstName(e.target.value)}
+                  placeholder="Your first name"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="lastName" className="block text-sm font-medium text-gray-700 mb-2">
+                  Last Name *
+                </label>
+                <input
+                  id="lastName"
+                  type="text"
+                  required
+                  className="input-field"
+                  value={lastName}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLastName(e.target.value)}
+                  placeholder="Your last name"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="age" className="block text-sm font-medium text-gray-700 mb-2">
+                  Age *
+                </label>
+                <input
+                  id="age"
+                  type="number"
+                  required
+                  min="18"
+                  max="100"
+                  className="input-field"
+                  value={age}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setAge(e.target.value)}
+                  placeholder="Your age"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="gender" className="block text-sm font-medium text-gray-700 mb-2">
+                  Gender *
+                </label>
+                <select
+                  id="gender"
+                  required
+                  className="input-field"
+                  value={gender}
+                  onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setGender(e.target.value)}
+                >
+                  <option value="">Select gender</option>
+                  <option value="male">Male</option>
+                  <option value="female">Female</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+
+              <div className="md:col-span-2">
+                <label htmlFor="city" className="block text-sm font-medium text-gray-700 mb-2">
+                  <MapPin className="inline h-4 w-4 mr-1" />
+                  City *
+                </label>
+                <input
+                  id="city"
+                  type="text"
+                  required
+                  className="input-field"
+                  value={city}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCity(e.target.value)}
+                  placeholder="Your current city"
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label htmlFor="bio" className="block text-sm font-medium text-gray-700 mb-2">
+                  Brief Introduction
+                </label>
+                <textarea
+                  id="bio"
+                  className="input-field resize-none"
+                  rows={3}
+                  maxLength={500}
+                  value={bio}
+                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setBio(e.target.value)}
+                  placeholder="Tell us a bit about yourself (optional)"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Core Filtering Questions */}
+          <div className="card">
+            <h2 className="text-xl font-semibold text-gray-900 mb-6 flex items-center">
+              <Heart className="h-5 w-5 mr-2 text-emerald-600" />
+              Core Values & Preferences
+            </h2>
+
+            <div className="space-y-6">
+              <div>
+                <label htmlFor="willingToRelocate" className="block text-sm font-medium text-gray-700 mb-2">
+                  Willing to Relocate? *
+                </label>
+                <select
+                  id="willingToRelocate"
+                  required
+                  className="input-field"
+                  value={willingToRelocate}
+                  onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setWillingToRelocate(e.target.value)}
+                >
+                  <option value="">Select preference</option>
+                  <option value="yes">Yes, anywhere</option>
+                  <option value="maybe">Within my country</option>
+                  <option value="no">No, I cannot relocate</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="prayerFrequency" className="block text-sm font-medium text-gray-700 mb-2">
+                  Prayer Frequency *
+                </label>
+                <select
+                  id="prayerFrequency"
+                  required
+                  className="input-field"
+                  value={prayerFrequency}
+                  onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setPrayerFrequency(e.target.value)}
+                >
+                  <option value="">Select frequency</option>
+                  <option value="5_times">5 times daily</option>
+                  <option value="4_times">Regularly</option>
+                  <option value="3_times">Sometimes</option>
+                  <option value="irregular">Rarely</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="hijabView" className="block text-sm font-medium text-gray-700 mb-2">
+                  View on Hijab *
+                </label>
+                <select
+                  id="hijabView"
+                  required
+                  className="input-field"
+                  value={hijabView}
+                  onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setHijabView(e.target.value)}
+                >
+                  <option value="">Select view</option>
+                  <option value="required">Obligatory</option>
+                  <option value="preferred">Recommended</option>
+                  <option value="optional">Personal choice</option>
+                  <option value="not_required">Unimportant</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="educationLevel" className="block text-sm font-medium text-gray-700 mb-2">
+                  <BookOpen className="inline h-4 w-4 mr-1" />
+                  Education Level *
+                </label>
+                <select
+                  id="educationLevel"
+                  required
+                  className="input-field"
+                  value={educationLevel}
+                  onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setEducationLevel(e.target.value)}
+                >
+                  <option value="">Select education level</option>
+                  <option value="high_school">High School</option>
+                  <option value="bachelors">Bachelor's Degree</option>
+                  <option value="masters">Master's Degree</option>
+                  <option value="phd">PhD</option>
+                  <option value="trade_school">Vocational Training</option>
+                  <option value="some_college">Other</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="smokingView" className="block text-sm font-medium text-gray-700 mb-2">
+                  View on Smoking *
+                </label>
+                <select
+                  id="smokingView"
+                  required
+                  className="input-field"
+                  value={smokingView}
+                  onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSmokingView(e.target.value)}
+                >
+                  <option value="">Select view</option>
+                  <option value="never">Never acceptable</option>
+                  <option value="socially">Socially acceptable</option>
+                  <option value="regularly">No preference</option>
+                  <option value="rarely">No strong preference</option>
+                </select>
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-6">
+                <div>
+                  <label htmlFor="hasChildren" className="block text-sm font-medium text-gray-700 mb-2">
+                    <Baby className="inline h-4 w-4 mr-1" />
+                    Do you have children? *
+                  </label>
+                  <select
+                    id="hasChildren"
+                    required
+                    className="input-field"
+                    value={hasChildren ? 'true' : 'false'}
+                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setHasChildren(e.target.value === 'true')}
+                  >
+                    <option value="">Select option</option>
+                    <option value="true">Yes</option>
+                    <option value="false">No</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="wantsChildren" className="block text-sm font-medium text-gray-700 mb-2">
+                    <Home className="inline h-4 w-4 mr-1" />
+                    Do you want children? *
+                  </label>
+                  <select
+                    id="wantsChildren"
+                    required
+                    className="input-field"
+                    value={wantsChildren ? 'true' : 'false'}
+                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setWantsChildren(e.target.value === 'true')}
+                  >
+                    <option value="">Select option</option>
+                    <option value="true">Yes</option>
+                    <option value="false">No</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {error && (
+            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+              {error}
+            </div>
+          )}
+
+          <div className="flex justify-center">
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="btn-primary px-8 disabled:opacity-50"
+            >
+              {isLoading ? 'Saving...' : 'Continue to Value Rankings'}
+            </button>
+          </div>
+        </form>
       </div>
-    </form>
+    </div>
   );
 }

@@ -9,12 +9,12 @@ jest.mock('next/navigation', () => ({
 describe('Onboarding Phase1 Page', () => {
   it('renders header and form fields', () => {
     render(<Phase1Page />);
-    expect(screen.getByRole('heading', { name: /core information/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /create your profile/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/first name/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/last name/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/age/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/city/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/gender/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /continue to phase 2/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /continue to value rankings/i })).toBeEnabled();
   });
 });

@@ -5,14 +5,11 @@ import { BaseDatabaseClient } from './base';
 import { DatabaseResult, ProfileData, UserData } from './types';
 import { 
   AccessCodeRow as DbAccessCodeRow, 
-  UserRow, 
-  ProfileRow, 
-  MatchRow, 
-  MatchHistoryRow,
+  UserRow,
   PartnerPreferencesRow,
-  CommunityPoolRow
 } from '@/types/db';
 import { AccessCodeRow } from './types';
+import { genId } from '@/lib/uuid';
 
 // Helper function to map from SQLite AccessCodeRow to interface expected by base class
 function mapAccessCodeRow(dbRow: DbAccessCodeRow): AccessCodeRow {
@@ -387,7 +384,7 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
   async getUserById(id: string | number): Promise<DatabaseResult<any>> {
     try {
       const result = this.sqliteDb.prepare(`
-        SELECT id, email, community_pool_id, role, is_active
+        SELECT id, email, community_pool_id, is_active
         FROM users
         WHERE id = ?
       `).get(id) as any;
@@ -396,7 +393,6 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
             id: result.id,
             email: result.email,
             community_pool_id: result.community_pool_id,
-            role: result.role,
             is_active: (result as any).is_active ?? 1,
           }
         : null;
@@ -557,22 +553,23 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
           processedPayload.wantsChildren
         );
       } else {
-        // Update existing profile
+        // Update existing profile - use the new values directly instead of COALESCE
+        // This ensures the form data takes precedence over existing data
         this.sqliteDb.prepare(`
           UPDATE profiles SET
-            first_name = COALESCE(?, first_name),
-            last_name = COALESCE(?, last_name),
-            age = COALESCE(?, age),
-            gender = COALESCE(?, gender),
-            city = COALESCE(?, city),
-            bio = COALESCE(?, bio),
-            willing_to_relocate = COALESCE(?, willing_to_relocate),
-            prayer_frequency = COALESCE(?, prayer_frequency),
-            hijab_view = COALESCE(?, hijab_view),
-            education_level = COALESCE(?, education_level),
-            smoking_view = COALESCE(?, smoking_view),
-            has_children = COALESCE(?, has_children),
-            wants_children = COALESCE(?, wants_children),
+            first_name = ?,
+            last_name = ?,
+            age = ?,
+            gender = ?,
+            city = ?,
+            bio = ?,
+            willing_to_relocate = ?,
+            prayer_frequency = ?,
+            hijab_view = ?,
+            education_level = ?,
+            smoking_view = ?,
+            has_children = ?,
+            wants_children = ?,
             updated_at = datetime('now')
           WHERE user_id = ?
         `).run(
@@ -977,6 +974,161 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
 
   async getMatchesForCurrentUser(_token: string): Promise<any[]> {
     return [];
+  }
+
+  async verifyAccessCode(code: string): Promise<DatabaseResult<any>> {
+    try {
+      // Get access code from SQLite database
+      const accessCodeRow = this.sqliteDb.prepare(`
+        SELECT * FROM access_codes 
+        WHERE code = ?
+      `).get(code.trim().toUpperCase()) as DbAccessCodeRow | undefined;
+      
+      if (!accessCodeRow) {
+        return { data: null, error: { message: 'invalid_code' } };
+      }
+      
+      const isUsed = !!accessCodeRow.is_used;
+      const authToken = await this.issueAuthTokenForCode(accessCodeRow);
+      
+      if (!isUsed) {
+        return { data: { next: 'collect_contact', authToken }, error: null };
+      }
+      
+      // For used codes, check the user's profile completion status
+      try {
+        const userId = await this.userIdFromToken(authToken);
+        const profileResult = await this.getProfileByUserId(userId);
+        
+        if (profileResult.error || !profileResult.data) {
+          return { data: { next: 'phase1', authToken }, error: null };
+        }
+        
+        const profile = profileResult.data;
+        
+        // Check if contact info exists
+        if (!profile.email) {
+          return { data: { next: 'collect_contact', authToken }, error: null };
+        }
+        
+        // Check if phase1 info exists
+        if (!profile.firstName || !profile.lastName || !profile.age || !profile.city || !profile.gender) {
+          return { data: { next: 'phase1', authToken }, error: null };
+        }
+        
+        // Check if phase2 info exists (rankings)
+        if (!profile.deenRank || !profile.familyRank || !profile.careerRank || !profile.financialStabilityRank || !profile.lifestyleRank) {
+          return { data: { next: 'phase2', authToken }, error: null };
+        }
+        
+        // Profile is complete
+        return { data: { next: 'dashboard', authToken }, error: null };
+      } catch (profileError) {
+        // If we can't check profile status, assume they need to start from phase1
+        return { data: { next: 'phase1', authToken }, error: null };
+      }
+    } catch (err: unknown) {
+      const msg = String(err) || '';
+      if (msg.includes('invalid_code')) return { data: null, error: { message: 'invalid_code' } };
+      if (msg.includes('code_already_used')) return { data: null, error: { message: 'code_already_used' } };
+      return { data: null, error: { message: 'server_error' } };
+    }
+  }
+
+  protected async issueAuthTokenForCode(row: any): Promise<string> {
+    
+    try {
+      // Create a minimal user record (let SQLite auto-generate the integer ID)
+      const insertResult = this.sqliteDb.prepare(`
+        INSERT INTO users (email, community_pool_id, created_at, updated_at)
+        VALUES (?, ?, datetime('now'), datetime('now'))
+      `).run(
+        `temp-${genId()}@nawaah.local`, // Temporary email, will be updated in contact step
+        row?.community_pool_id || 1
+      );
+      
+      const userId = insertResult.lastInsertRowid;
+      return `nawaah_token:${userId}`;
+      
+    } catch (insertError) {
+      throw new Error(`Failed to create user: ${insertError}`);
+    }
+  }
+
+  async userIdFromToken(token: string): Promise<string> {
+    // Extract user ID from our simple token format
+    if (token.startsWith('nawaah_token:')) {
+      return token.replace('nawaah_token:', '');
+    }
+    // Fallback for invalid tokens
+    throw new Error('Invalid or expired token');
+  }
+
+  async isUserActive(token: string): Promise<boolean> {
+    try {
+      const userId = await this.userIdFromToken(token);
+      const user = this.sqliteDb.prepare(`SELECT is_active FROM users WHERE id = ?`).get(userId) as { is_active?: number } | undefined;
+      return user ? (user.is_active === 1) : false;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  async getProfileStatus(userId: string | number): Promise<DatabaseResult<any>> {
+    try {
+      const profileResult = await this.getProfileByUserId(userId);
+      
+      if (profileResult.error) {
+        return { data: { hasProfile: false, isComplete: false }, error: null };
+      }
+      
+      const profile = profileResult.data;
+      
+      if (!profile) {
+        return { data: { hasProfile: false, isComplete: false }, error: null };
+      }
+      
+      // Check if profile is complete
+      const isComplete = !!(
+        profile.firstName && profile.lastName && profile.age && 
+        profile.city && profile.gender && profile.deenRank && 
+        profile.familyRank && profile.careerRank && 
+        profile.financialStabilityRank && profile.lifestyleRank
+      );
+      
+      return { data: { hasProfile: true, isComplete }, error: null };
+    } catch (error) {
+      return { data: null, error: { message: error instanceof Error ? error.message : 'Unknown error' } };
+    }
+  }
+
+  async saveContactForCurrentUser({ token, email, phone }: { token: string; email: string; phone?: string }): Promise<DatabaseResult<any>> {
+    try {
+      const userId = await this.userIdFromToken(token);
+      
+      // Update user record with contact info (skip phone for now due to schema issues)
+      this.sqliteDb.prepare(`
+        UPDATE users 
+        SET email = ?, updated_at = datetime('now')
+        WHERE id = ?
+      `).run(
+        email?.trim().toLowerCase() || null,
+        userId
+      );
+      
+      // Mark the access code as used
+      // For SQLite, we need to find the access code by community_pool_id since we don't track owner_user_id
+      this.sqliteDb.prepare(`
+        UPDATE access_codes 
+        SET is_used = 1, used_at = datetime('now')
+        WHERE community_pool_id = (SELECT community_pool_id FROM users WHERE id = ?)
+        AND is_used = 0
+      `).run(userId);
+      
+      return { data: { success: true }, error: null };
+    } catch (error) {
+      return { data: null, error: { message: error instanceof Error ? error.message : 'Unknown error' } };
+    }
   }
 
   async close(): Promise<void> {

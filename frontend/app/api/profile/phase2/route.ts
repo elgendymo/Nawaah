@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { genId } from '@/lib/uuid';
-import { ProductionDatabaseClient } from '@/lib/server/database/production';
-import { Phase2ProfileRequestSchema, Phase2ProfileResponseSchema } from '@/contracts/profile';
+import { DatabaseFactory } from '@/lib/server/database/factory';
+import { Phase2ProfileRequestSchema } from '@/contracts/profile';
 import { log } from '@/lib/log';
 
 interface Phase2Response {
@@ -45,10 +45,10 @@ export async function POST(req: Request): Promise<NextResponse<Phase2Response>> 
     );
   }
 
-  const db = new ProductionDatabaseClient();
+  const db = DatabaseFactory.createClient();
   try {
-    await db.savePhase2Profile({ 
-      token, 
+    const userId = await db.userIdFromToken(token);
+    const result = await db.upsertProfilePhase2(userId, {
       deenRank: payload.deenRank,
       familyRank: payload.familyRank,
       careerRank: payload.careerRank,
@@ -56,9 +56,22 @@ export async function POST(req: Request): Promise<NextResponse<Phase2Response>> 
       lifestyleRank: payload.lifestyleRank
     });
     
+    if (result.error) {
+      log.error('phase2.db_error', { traceId, meta: { error: result.error } });
+      return NextResponse.json<Phase2Response>(
+        { ok: false, next: 'phase2', errorCode: 'server_error', traceId },
+        { status: 500 }
+      );
+    }
+    
     log.info('phase2.saved', { traceId });
-    const response = Phase2ProfileResponseSchema.parse({ ok: true, next: 'dashboard', traceId });
-    return NextResponse.json<Phase2Response>(response);
+    return NextResponse.json<Phase2Response>(
+      { ok: true, next: 'dashboard', traceId },
+      { 
+        status: 200,
+        headers: { 'X-Trace-Id': traceId }
+      }
+    );
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     log.error('phase2.error', { traceId, meta: { error: errorMessage } });

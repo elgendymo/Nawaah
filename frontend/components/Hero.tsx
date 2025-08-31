@@ -17,7 +17,7 @@ export function Hero() {
             <AnimatedStar size={30} speed="medium" />
           </FloatingElement>
           
-          <h1 className="text-4xl md:text-6xl font-heading text-gray-900 mb-4">
+          <h1 className="text-4xl md:text-6xl font-bold text-gray-900 mb-4">
             Find Your{' '}
             <span className="text-gradient-islamic">Halal</span>
             {' '}Match
@@ -75,7 +75,7 @@ export function Hero() {
         {/* Call to Action */}
         <FloatingElement delay={1.2} intensity="subtle">
           <IslamicCard variant="gradient" pattern="arabesque" className="p-8">
-            <h2 className="text-2xl font-heading text-gray-900 mb-4">
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">
               Ready to Begin Your Journey?
             </h2>
             <p className="text-gray-600 mb-6 leading-relaxed">
