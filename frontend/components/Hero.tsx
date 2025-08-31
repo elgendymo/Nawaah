@@ -55,7 +55,7 @@ export function Hero() {
         </div>
 
         {/* Call to Action */}
-        <div className="bg-gradient-to-r from-emerald-50 to-green-50 rounded-2xl p-8 border border-emerald-100">
+        <div className="bg-gradient-to-r from-emerald-50 to-sage-50 rounded-2xl p-8 border border-emerald-100">
           <h2 className="text-2xl font-bold text-gray-900 mb-4">
             Ready to Begin Your Journey?
           </h2>
