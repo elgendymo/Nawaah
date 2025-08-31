@@ -1,4 +1,16 @@
 import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
+import { genId } from '@/lib/uuid';
+import { ProductionDatabaseClient } from '@/lib/server/database/production';
+import { Phase1ProfileRequestSchema, Phase1ProfileResponseSchema } from '@/contracts/profile';
+import { log } from '@/lib/log';
+
+interface Phase1Response {
+  ok: boolean;
+  next: string;
+  errorCode?: string;
+  traceId: string;
+}
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -8,6 +20,59 @@ export async function GET(req: Request): Promise<Response> {
   return NextResponse.json({ error: 'Not implemented' }, { status: 501 });
 }
 
-export async function POST(req: Request): Promise<Response> {
-  return NextResponse.json({ error: 'Not implemented' }, { status: 501 });
+export async function POST(req: Request): Promise<NextResponse<Phase1Response>> {
+  const traceId = req?.headers?.get('x-trace-id') ?? genId();
+  log.info('phase1.start', { traceId });
+  
+  const cookieStore = await cookies();
+  const token = cookieStore.get('auth_token')?.value;
+  if (!token) {
+    log.warn('phase1.unauthorized', { traceId });
+    return NextResponse.json<Phase1Response>(
+      { ok: false, next: 'phase1', errorCode: 'unauthorized', traceId },
+      { status: 401 }
+    );
+  }
+
+  let payload;
+  try {
+    payload = Phase1ProfileRequestSchema.parse(await req.json());
+  } catch (error) {
+    log.warn('phase1.invalid', { traceId });
+    return NextResponse.json<Phase1Response>(
+      { ok: false, next: 'phase1', errorCode: 'invalid_input', traceId },
+      { status: 400 }
+    );
+  }
+
+  const db = new ProductionDatabaseClient();
+  try {
+    await db.savePhase1Profile({ 
+      token, 
+      firstName: payload.firstName,
+      lastName: payload.lastName,
+      age: payload.age,
+      city: payload.city,
+      gender: payload.gender,
+      bio: payload.bio,
+      willingToRelocate: payload.willingToRelocate,
+      prayerFrequency: payload.prayerFrequency,
+      hijabView: payload.hijabView,
+      educationLevel: payload.educationLevel,
+      smokingView: payload.smokingView,
+      hasChildren: payload.hasChildren,
+      wantsChildren: payload.wantsChildren
+    });
+    
+    log.info('phase1.saved', { traceId });
+    const response = Phase1ProfileResponseSchema.parse({ ok: true, next: 'phase2', traceId });
+    return NextResponse.json<Phase1Response>(response);
+  } catch (error: unknown) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    log.error('phase1.error', { traceId, meta: { error: errorMessage } });
+    return NextResponse.json<Phase1Response>(
+      { ok: false, next: 'phase1', errorCode: 'server_error', traceId },
+      { status: 500 }
+    );
+  }
 }

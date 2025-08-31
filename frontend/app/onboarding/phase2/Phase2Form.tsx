@@ -51,7 +51,24 @@ export default function Phase2Form() {
 
       router.push('/dashboard');
     } catch (error: unknown) {
-      setError(getErrorMessage('network_error'));
+      let errorMessage = getErrorMessage('phase2_save_failed');
+      
+      if (error instanceof Error) {
+        // Handle specific API errors
+        if (error.message.includes('501') || error.message.includes('Not implemented')) {
+          errorMessage = 'This feature is currently under development. Please try again later or skip to continue.';
+        } else if (error.message.includes('500')) {
+          errorMessage = 'Server error. Please try again in a moment.';
+        } else if (error.message.includes('404')) {
+          errorMessage = 'Service temporarily unavailable. Please try again later.';
+        } else if (error.message.includes('network') || error.message.includes('fetch')) {
+          errorMessage = getErrorMessage('network_error');
+        } else {
+          errorMessage = error.message;
+        }
+      }
+      
+      setError(errorMessage);
       setIsLoading(false);
     }
   };

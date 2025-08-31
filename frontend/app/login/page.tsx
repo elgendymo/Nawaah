@@ -41,7 +41,7 @@ export default function LoginPage() {
   };
 
   return (
-    <IslamicBackground pattern="star" className="min-h-screen">
+    <IslamicBackground pattern="arabesque" className="min-h-screen">
       <div className="min-h-screen flex flex-col">
         <Header />
         <main className="flex-1 container mx-auto px-4 py-8">
