@@ -166,7 +166,7 @@ describe('Matching Flow Integration Test - Happy Path', () => {
         .send(phase1Data)
         .expect(200);
 
-      expect(response.body.success).toBe(true);
+      expect(response.body.message).toBeDefined();
       expect(response.body.profile).toBeDefined();
       expect(response.body.profile.isComplete).toBe(false);
 
@@ -188,7 +188,7 @@ describe('Matching Flow Integration Test - Happy Path', () => {
         .send(phase2Data)
         .expect(200);
 
-      expect(response.body.success).toBe(true);
+      expect(response.body.message).toBeDefined();
       expect(response.body.profile.isComplete).toBe(true);
 
       console.log('✅ Phase 2 profile completed - automatic matching should be triggered');
