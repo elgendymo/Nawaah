@@ -127,11 +127,22 @@ export const RippleEffect: React.FC<RippleEffectProps> = ({
     if (onClick) onClick();
   };
 
+  const handleKeyPress = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      if (onClick) onClick();
+    }
+  };
+
   return (
     <div
       ref={containerRef}
       className={cn('relative overflow-hidden cursor-pointer', className)}
       onClick={addRipple}
+      onKeyDown={handleKeyPress}
+      role="button"
+      tabIndex={0}
+      aria-pressed="false"
     >
       {children}
       {ripples.map(ripple => (

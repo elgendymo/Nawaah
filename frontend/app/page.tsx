@@ -6,6 +6,9 @@ import { apiFetchClient } from '@/lib/net/apiFetch.client';
 import { AuthForm } from '@/components/AuthForm';
 import { Hero } from '@/components/Hero';
 import { Header } from '@/components/Header';
+import { Footer } from '@/components/layout/Footer';
+import { IslamicBackground } from '@/components/ui/IslamicPatterns';
+import { InViewAnimation } from '@/components/ui/IslamicAnimations';
 
 export default function HomePage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -82,32 +85,47 @@ export default function HomePage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-600"></div>
-      </div>
+      <IslamicBackground pattern="arabesque" className="min-h-screen">
+        <div className="min-h-screen flex items-center justify-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-600"></div>
+        </div>
+      </IslamicBackground>
     );
   }
 
   if (isAuthenticated) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-600"></div>
-      </div>
+      <IslamicBackground pattern="arabesque" className="min-h-screen">
+        <div className="min-h-screen flex items-center justify-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-600"></div>
+        </div>
+      </IslamicBackground>
     );
   }
 
   return (
-    <>
-      <Header />
-      <main className="container mx-auto px-4 py-8">
-        <Hero />
-        {authError && (
-          <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-lg">
-            <p className="text-amber-800 text-sm">{authError}</p>
-          </div>
-        )}
-        <AuthForm />
-      </main>
-    </>
+    <IslamicBackground pattern="star" className="min-h-screen">
+      <div className="min-h-screen flex flex-col">
+        <Header />
+        <main className="flex-1 container mx-auto px-4 py-8">
+          <InViewAnimation animation="fadeIn">
+            <Hero />
+          </InViewAnimation>
+          
+          {authError && (
+            <InViewAnimation animation="slideUp" delay={200}>
+              <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-lg max-w-md mx-auto">
+                <p className="text-amber-800 text-sm">{authError}</p>
+              </div>
+            </InViewAnimation>
+          )}
+          
+          <InViewAnimation animation="slideUp" delay={300}>
+            <AuthForm />
+          </InViewAnimation>
+        </main>
+        <Footer />
+      </div>
+    </IslamicBackground>
   );
 }

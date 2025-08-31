@@ -2,7 +2,7 @@
 
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
-    <html>
+    <html lang="en">
       <body className="h-screen flex flex-col items-center justify-center gap-4 p-4 text-center">
         <h2 className="text-xl font-semibold">Something went wrong</h2>
         <p className="text-sm text-gray-600">{error.message}</p>

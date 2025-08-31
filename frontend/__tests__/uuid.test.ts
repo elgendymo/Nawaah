@@ -1,4 +1,4 @@
-import { genId } from '@/lib/uuid';
+import { genId } from '../src/lib/uuid';
 
 describe('genId', () => {
   it('generates RFC4122 v4 UUIDs', () => {

@@ -1,10 +1,10 @@
-import { ReactNode } from 'react';
+import React from 'react';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { SuspendedScreen } from '@/components/SuspendedScreen';
 import { apiFetch } from '@/lib/net/apiFetch';
 
-export default async function DashboardLayout({ children }: { children: ReactNode }) {
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const cookieStore = await cookies();
   const token = cookieStore.get('auth_token')?.value;
 

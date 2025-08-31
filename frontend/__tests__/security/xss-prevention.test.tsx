@@ -1,8 +1,8 @@
 import '@testing-library/jest-dom';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { Match, EducationLevel } from '@/types';
-import {AuthForm} from '@/components/AuthForm';
-import {MatchCard} from '@/components/MatchCard';
+import { Match, EducationLevel } from '../../types';
+import {AuthForm} from '../../components/AuthForm';
+import {MatchCard} from '../../components/MatchCard';
 
 describe('Security Tests - XSS Prevention', () => {
   test('AuthForm should sanitize malicious input', () => {
@@ -95,7 +95,7 @@ describe('Security Tests - CSRF Protection', () => {
   test('should include CSRF token in requests', () => {
     render(<AuthForm />);
 
-    const submitButton = screen.getByRole('button', { name: /continue/i });
+    const submitButton = screen.getByRole('button', { name: /begin your journey/i });
 
     // Verify button exists and can be clicked
     expect(submitButton).toBeDefined();

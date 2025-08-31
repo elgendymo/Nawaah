@@ -1,8 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { AuthForm } from '@/components/AuthForm';
-import { VerifyAccessNext } from '@/src/contracts/access';
-
-type FetchMock = jest.MockedFunction<typeof fetch>;
+import { AuthForm } from '../components/AuthForm';
+import { VerifyAccessNext } from '../src/contracts/access';
 
 const pushMock = jest.fn();
 jest.mock('next/navigation', () => ({
@@ -32,7 +30,7 @@ describe('AuthForm verifyAccess flow', () => {
     fireEvent.change(screen.getByPlaceholderText(/enter your access key/i), {
       target: { value: 'ABC' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /continue/i }));
+    fireEvent.click(screen.getByRole('button', { name: /begin your journey/i }));
     await waitFor(() => {
       expect(pushMock).toHaveBeenCalledWith(path);
     });
