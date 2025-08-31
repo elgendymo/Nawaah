@@ -27,7 +27,7 @@ function mapAccessCodeRow(dbRow: DbAccessCodeRow): AccessCodeRow {
     expiresAt: null, // Supabase version doesn't track expiration
     lastUsedAt: dbRow.used_at,
     communityPoolId: dbRow.community_pool_id?.toString() || null,
-    isUsed: !!dbRow.is_used
+    isUsed: dbRow.is_used
   };
 }
 
@@ -1368,26 +1368,37 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         // In production, this should be a proper JWT with signing
         let userId = row?.owner_user_id;
         
-        // If no owner_user_id exists, create a new user and associate it
+        // If no owner_user_id exists, we need to create or find the consistent user for this access code
         if (!userId) {
-            userId = genId();
+            // For consistent user identity, generate a deterministic UUID based on the access code
+            // This ensures the same access code always maps to the same user
+            userId = this.generateDeterministicUserId(row?.code);
             
-            // Create a minimal user record
-            const { error } = await this.supabaseClient
+            // Check if this user already exists
+            const { data: existingUser } = await this.supabaseClient
                 .from('users')
-                .insert({
-                    id: userId,
-                    email: `temp-${userId}@nawaah.local`, // Temporary email, will be updated in contact step
-                    community_pool_id: row?.community_pool_id || 1,
-                    created_at: new Date().toISOString(),
-                    updated_at: new Date().toISOString()
-                });
-                
-            if (error && !error.message.includes('duplicate key')) {
-                throw new Error(`Failed to create user: ${error.message}`);
+                .select('id')
+                .eq('id', userId)
+                .maybeSingle();
+            
+            if (!existingUser) {
+                // Create a minimal user record with deterministic ID
+                const { error } = await this.supabaseClient
+                    .from('users')
+                    .insert({
+                        id: userId,
+                        email: `temp-${row?.code?.toLowerCase() || userId}@nawaah.local`,
+                        community_pool_id: row?.community_pool_id || 1,
+                        created_at: new Date().toISOString(),
+                        updated_at: new Date().toISOString()
+                    });
+                    
+                if (error && !error.message.includes('duplicate key')) {
+                    throw new Error(`Failed to create user: ${error.message}`);
+                }
             }
             
-            // Update the access code to associate it with the new user
+            // Update the access code to associate it with the consistent user
             await this.supabaseClient
                 .from('access_codes')
                 .update({ 
@@ -1398,6 +1409,49 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         }
         
         return `nawaah_token:${userId}`;
+    }
+
+    /**
+     * Generate a deterministic user ID based on access code
+     * This ensures the same access code always maps to the same user
+     */
+    private generateDeterministicUserId(accessCode: string): string {
+        if (!accessCode) {
+            return genId(); // Fallback for invalid codes
+        }
+        
+        // Create a consistent UUID based on the access code
+        // Using a simple hash-based approach for deterministic UUID generation
+        const hash = this.hashString(accessCode.toLowerCase());
+        
+        // Format as UUID v4 style (with proper format but deterministic content)
+        return [
+            hash.substring(0, 8),
+            hash.substring(8, 12),
+            '4' + hash.substring(13, 16), // UUID v4 indicator
+            '8' + hash.substring(17, 20), // UUID variant indicator  
+            hash.substring(20, 32)
+        ].join('-');
+    }
+
+    /**
+     * Simple hash function for deterministic ID generation
+     */
+    private hashString(str: string): string {
+        let hash = 0;
+        if (str.length === 0) return '00000000000000000000000000000000';
+        
+        for (let i = 0; i < str.length; i++) {
+            const char = str.charCodeAt(i);
+            hash = ((hash << 5) - hash) + char;
+            hash = hash & hash; // Convert to 32bit integer
+        }
+        
+        // Convert to hex and pad to 32 characters
+        const hex = Math.abs(hash).toString(16);
+        const padded = '0'.repeat(32 - hex.length) + hex;
+        
+        return padded.substring(0, 32);
     }
 
     protected async lookupCodeByUser(userId: string) {
