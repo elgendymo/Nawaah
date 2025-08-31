@@ -1,0 +1,566 @@
+/* Islamic Design System - Enhanced Styles */
+
+/* Import Arabic fonts */
+@import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Scheherazade+New:wght@400;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700;800;900&display=swap');
+
+/* Root variables for Islamic theme */
+:root {
+  /* Golden ratio scale */
+  --golden-ratio: 1.618;
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 0.809rem;  /* Golden ratio */
+  --space-lg: 1.309rem;  /* Golden ratio */
+  --space-xl: 2.118rem;  /* Golden ratio */
+  --space-2xl: 3.427rem; /* Golden ratio */
+
+  /* Islamic color palette */
+  --emerald-50: #ecfdf5;
+  --emerald-100: #d1fae5;
+  --emerald-500: #10b981;
+  --emerald-600: #059669;
+  --emerald-700: #047857;
+  
+  --gold-50: #fffbeb;
+  --gold-100: #fef3c7;
+  --gold-500: #f59e0b;
+  --gold-600: #d97706;
+  
+  --navy-500: #3b82f6;
+  --navy-700: #1d4ed8;
+  --navy-900: #1e3a8a;
+
+  /* Animation durations */
+  --animation-fast: 150ms;
+  --animation-base: 300ms;
+  --animation-slow: 500ms;
+  --animation-slower: 700ms;
+}
+
+/* Typography with Arabic support */
+.font-arabic {
+  font-family: 'Amiri', 'Scheherazade New', 'Noto Naskh Arabic', serif;
+  font-feature-settings: 'liga' 1, 'calt' 1;
+}
+
+.font-heading {
+  font-family: 'Playfair Display', 'Amiri', serif;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.font-body {
+  font-family: 'Inter', 'Noto Sans Arabic', system-ui, sans-serif;
+}
+
+/* RTL support for Arabic text */
+.arabic-text {
+  direction: rtl;
+  text-align: right;
+  font-family: 'Amiri', 'Noto Naskh Arabic', serif;
+  line-height: 2;
+  font-size: 1.1em;
+}
+
+/* Islamic geometric patterns as CSS backgrounds */
+.bg-islamic-pattern {
+  background-image: 
+    repeating-linear-gradient(
+      45deg,
+      transparent,
+      transparent 10px,
+      rgba(16, 185, 129, 0.03) 10px,
+      rgba(16, 185, 129, 0.03) 20px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      transparent,
+      transparent 10px,
+      rgba(245, 158, 11, 0.03) 10px,
+      rgba(245, 158, 11, 0.03) 20px
+    );
+}
+
+.bg-arabesque-pattern {
+  background-image: 
+    radial-gradient(circle at 20% 50%, rgba(16, 185, 129, 0.05) 0%, transparent 50%),
+    radial-gradient(circle at 80% 50%, rgba(245, 158, 11, 0.05) 0%, transparent 50%),
+    radial-gradient(circle at 50% 20%, rgba(59, 130, 246, 0.05) 0%, transparent 50%),
+    radial-gradient(circle at 50% 80%, rgba(59, 130, 246, 0.05) 0%, transparent 50%);
+}
+
+.bg-geometric-pattern {
+  background-image: 
+    linear-gradient(30deg, #10b981 12%, transparent 12.5%, transparent 87%, #10b981 87.5%, #10b981),
+    linear-gradient(150deg, #10b981 12%, transparent 12.5%, transparent 87%, #10b981 87.5%, #10b981),
+    linear-gradient(30deg, #10b981 12%, transparent 12.5%, transparent 87%, #10b981 87.5%, #10b981),
+    linear-gradient(150deg, #10b981 12%, transparent 12.5%, transparent 87%, #10b981 87.5%, #10b981),
+    linear-gradient(60deg, #f59e0b 25%, transparent 25.5%, transparent 75%, #f59e0b 75%, #f59e0b),
+    linear-gradient(60deg, #f59e0b 25%, transparent 25.5%, transparent 75%, #f59e0b 75%, #f59e0b);
+  background-size: 80px 140px;
+  background-position: 0 0, 0 0, 40px 70px, 40px 70px, 0 0, 40px 70px;
+  opacity: 0.05;
+}
+
+/* Islamic arch shapes */
+.islamic-arch {
+  border-radius: 50% 50% 0 0;
+}
+
+.islamic-arch-inverse {
+  border-radius: 0 0 50% 50%;
+}
+
+.islamic-pointed-arch {
+  clip-path: polygon(50% 0%, 100% 50%, 100% 100%, 0% 100%, 0% 50%);
+}
+
+/* Modesty blur effects */
+.modesty-blur-light {
+  filter: blur(4px);
+  transition: filter var(--animation-base) ease-in-out;
+}
+
+.modesty-blur-medium {
+  filter: blur(8px);
+  transition: filter var(--animation-base) ease-in-out;
+}
+
+.modesty-blur-heavy {
+  filter: blur(16px);
+  transition: filter var(--animation-base) ease-in-out;
+}
+
+.modesty-blur-light:hover,
+.modesty-blur-medium:hover,
+.modesty-blur-heavy:hover {
+  filter: blur(2px);
+}
+
+/* Prayer time indicator */
+.prayer-indicator {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.prayer-indicator::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--emerald-500);
+  animation: pulse-prayer 2s infinite;
+}
+
+@keyframes pulse-prayer {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(1.2);
+  }
+}
+
+/* Enhanced animations */
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes float-subtle {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes float-strong {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-15px);
+  }
+}
+
+@keyframes breathing {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 0.9;
+  }
+}
+
+@keyframes breathing-strong {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 0.8;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slide-right {
+  from {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes blink {
+  0%, 50% {
+    opacity: 1;
+  }
+  51%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes slow-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes reverse-spin {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes ripple {
+  0% {
+    transform: scale(0);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(4);
+    opacity: 0;
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes pulse-soft {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.8;
+  }
+}
+
+/* Animation utility classes */
+.animate-float {
+  animation: float 3s ease-in-out infinite;
+}
+
+.animate-float-subtle {
+  animation: float-subtle 3s ease-in-out infinite;
+}
+
+.animate-float-strong {
+  animation: float-strong 3s ease-in-out infinite;
+}
+
+.animate-breathing {
+  animation: breathing 3s ease-in-out infinite;
+}
+
+.animate-breathing-strong {
+  animation: breathing-strong 3s ease-in-out infinite;
+}
+
+.animate-fade-in {
+  animation: fade-in 0.5s ease-out;
+}
+
+.animate-slide-up {
+  animation: slide-up 0.5s ease-out;
+}
+
+.animate-slide-right {
+  animation: slide-right 0.5s ease-out;
+}
+
+.animate-scale-in {
+  animation: scale-in 0.5s ease-out;
+}
+
+.animate-blink {
+  animation: blink 1s step-end infinite;
+}
+
+.animate-slow-spin {
+  animation: slow-spin 20s linear infinite;
+}
+
+.animate-reverse-spin {
+  animation: reverse-spin 30s linear infinite;
+}
+
+.animate-ripple {
+  animation: ripple 0.6s ease-out;
+}
+
+.animate-shimmer {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.2) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 2s linear infinite;
+}
+
+.animate-pulse-soft {
+  animation: pulse-soft 2s ease-in-out infinite;
+}
+
+/* Islamic dividers */
+.islamic-divider-dots {
+  position: relative;
+  text-align: center;
+  margin: 2rem 0;
+}
+
+.islamic-divider-dots::before {
+  content: '◆ ◆ ◆';
+  color: var(--emerald-500);
+  font-size: 0.75rem;
+  letter-spacing: 0.5rem;
+}
+
+.islamic-divider-ornament {
+  position: relative;
+  text-align: center;
+  margin: 2rem 0;
+}
+
+.islamic-divider-ornament::before {
+  content: '❦';
+  color: var(--gold-500);
+  font-size: 1.5rem;
+}
+
+/* Gradient text effects */
+.text-gradient-islamic {
+  background: linear-gradient(135deg, var(--emerald-600) 0%, var(--gold-500) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.text-gradient-heaven {
+  background: linear-gradient(135deg, var(--emerald-500) 0%, var(--navy-500) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Islamic card styles */
+.islamic-card-glow {
+  position: relative;
+  background: white;
+  border-radius: 1rem;
+  overflow: hidden;
+}
+
+.islamic-card-glow::before {
+  content: '';
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  right: -2px;
+  bottom: -2px;
+  background: linear-gradient(45deg, var(--emerald-500), var(--gold-500), var(--navy-500));
+  border-radius: 1rem;
+  opacity: 0;
+  transition: opacity var(--animation-base);
+  z-index: -1;
+}
+
+.islamic-card-glow:hover::before {
+  opacity: 0.3;
+  animation: slow-spin 4s linear infinite;
+}
+
+/* Enhanced shadow utilities */
+.shadow-islamic-sm {
+  box-shadow: 
+    0 1px 3px 0 rgba(16, 185, 129, 0.1),
+    0 1px 2px 0 rgba(16, 185, 129, 0.06);
+}
+
+.shadow-islamic-md {
+  box-shadow: 
+    0 4px 6px -1px rgba(16, 185, 129, 0.1),
+    0 2px 4px -1px rgba(16, 185, 129, 0.06);
+}
+
+.shadow-islamic-lg {
+  box-shadow: 
+    0 10px 15px -3px rgba(16, 185, 129, 0.15),
+    0 4px 6px -2px rgba(16, 185, 129, 0.05);
+}
+
+.shadow-islamic-glow {
+  box-shadow: 
+    0 0 20px rgba(16, 185, 129, 0.3),
+    0 0 40px rgba(245, 158, 11, 0.1);
+}
+
+/* Hover effects */
+.hover-lift {
+  transition: transform var(--animation-base) ease-in-out;
+}
+
+.hover-lift:hover {
+  transform: translateY(-4px);
+}
+
+.hover-glow {
+  transition: box-shadow var(--animation-base) ease-in-out;
+}
+
+.hover-glow:hover {
+  box-shadow: 0 0 20px rgba(16, 185, 129, 0.3);
+}
+
+/* Focus styles for accessibility */
+.focus-islamic:focus {
+  outline: none;
+  ring: 2px;
+  ring-offset: 2px;
+  ring-color: var(--emerald-500);
+  ring-opacity: 0.5;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--emerald-50);
+  border-radius: 5px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, var(--emerald-400), var(--emerald-600));
+  border-radius: 5px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, var(--emerald-500), var(--emerald-700));
+}
+
+/* Loading states */
+.skeleton-islamic {
+  background: linear-gradient(
+    90deg,
+    var(--emerald-50) 0%,
+    var(--emerald-100) 50%,
+    var(--emerald-50) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 2s linear infinite;
+}
+
+/* Responsive Islamic patterns */
+@media (min-width: 768px) {
+  .md\:bg-islamic-pattern {
+    background-size: 150px 150px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .lg\:bg-islamic-pattern {
+    background-size: 200px 200px;
+  }
+}
+
+/* Print styles for Islamic patterns */
+@media print {
+  .bg-islamic-pattern,
+  .bg-arabesque-pattern,
+  .bg-geometric-pattern {
+    background: none !important;
+  }
+}
+
+/* Dark mode support (if needed) */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --emerald-50: #064e3b;
+    --emerald-100: #065f46;
+    --emerald-500: #34d399;
+    --emerald-600: #6ee7b7;
+    --emerald-700: #a7f3d0;
+  }
+}

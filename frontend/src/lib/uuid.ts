@@ -5,7 +5,7 @@ export function genId(): string {
     if (typeof c.randomUUID === 'function') return c.randomUUID();
     // RFC4122 v4 fallback
     const a = new Uint8Array(16); c.getRandomValues(a);
-    a[6] = (a[6] & 0x0f) | 0x40; a[8] = (a[8] & 0x3f) | 0x80;
+    a[6] = (a[6]! & 0x0f) | 0x40; a[8] = (a[8]! & 0x3f) | 0x80;
     const b = Array.from(a, x => x.toString(16).padStart(2, '0')).join('');
     return `${b.slice(0,8)}-${b.slice(8,12)}-${b.slice(12,16)}-${b.slice(16,20)}-${b.slice(20)}`;
   }
