@@ -5,8 +5,6 @@ import { apiPost } from '@/lib/net/apiFetch.client';
 import { Phase1ProfileRequestSchema, Phase1ProfileResponseSchema, type Phase1ProfileRequest, type Phase1ProfileResponse } from '@/contracts/profile';
 import { getErrorMessage } from '@/lib/ui/errorMap';
 
-type RouteMap = Record<'phase1' | 'phase2' | 'dashboard', string>;
-
 export default function Phase1Form() {
   const [firstName, setFirstName] = useState<string>('');
   const [lastName, setLastName] = useState<string>('');
@@ -31,8 +29,8 @@ export default function Phase1Form() {
       }
       
       const requestData: Phase1ProfileRequest = {
-        first_name: firstName,
-        last_name: lastName,
+        firstName,
+        lastName,
         age: parseInt(age, 10),
         city,
         gender: gender as 'male' | 'female' | 'other',
@@ -46,25 +44,13 @@ export default function Phase1Form() {
         return;
       }
       
-      const response = await apiPost<Phase1ProfileRequest, Phase1ProfileResponse>(
+      await apiPost<Phase1ProfileRequest, Phase1ProfileResponse>(
         '/api/profile/phase1',
         requestData,
         Phase1ProfileResponseSchema
       );
 
-      if (!response.ok) {
-        setError(getErrorMessage(response.errorCode ?? 'phase1_save_failed'));
-        setIsLoading(false);
-        return;
-      }
-      
-      const routeMap: RouteMap = {
-        phase1: '/onboarding/phase1',
-        phase2: '/onboarding/phase2',
-        dashboard: '/dashboard'
-      };
-
-      router.push(routeMap[response.next] ?? '/onboarding/phase2');
+      router.push('/onboarding/phase2');
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : getErrorMessage('phase1_save_failed');
       setError(errorMessage);

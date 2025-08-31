@@ -29,11 +29,11 @@ export default function Phase2Form() {
 
     try {
       const requestData: Phase2ProfileRequest = {
-        deen_rank: parseInt(rankings.deenRank, 10),
-        family_rank: parseInt(rankings.familyRank, 10),
-        career_rank: parseInt(rankings.careerRank, 10),
-        financial_stability_rank: parseInt(rankings.financialStabilityRank, 10),
-        lifestyle_rank: parseInt(rankings.lifestyleRank, 10),
+        deenRank: parseInt(rankings.deenRank, 10),
+        familyRank: parseInt(rankings.familyRank, 10),
+        careerRank: parseInt(rankings.careerRank, 10),
+        financialStabilityRank: parseInt(rankings.financialStabilityRank, 10),
+        lifestyleRank: parseInt(rankings.lifestyleRank, 10),
       };
 
       const validationResult = Phase2ProfileRequestSchema.safeParse(requestData);
@@ -43,17 +43,11 @@ export default function Phase2Form() {
         return;
       }
 
-      const response = await apiPost<Phase2ProfileRequest, Phase2ProfileResponse>(
+      await apiPost<Phase2ProfileRequest, Phase2ProfileResponse>(
         '/api/profile/phase2',
         requestData,
         Phase2ProfileResponseSchema
       );
-
-      if (!response.ok) {
-        setError(getErrorMessage(response.errorCode ?? 'phase2_save_failed'));
-        setIsLoading(false);
-        return;
-      }
 
       router.push('/dashboard');
     } catch (error: unknown) {
