@@ -1225,8 +1225,14 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 _claim: false,
             });
             if (r.error) return { data: null, error: { message: 'server_error' } };
-            const isUsed = r.data?.[0]?.is_used ?? false;
-            const authToken = await this.issueAuthTokenForCode(r.data?.[0]);
+            
+            const accessCodeData = r.data?.[0];
+            if (!accessCodeData) {
+                return { data: null, error: { message: 'invalid_code' } };
+            }
+            
+            const isUsed = accessCodeData.is_used ?? false;
+            const authToken = await this.issueAuthTokenForCode(accessCodeData);
             
             if (!isUsed) {
                 return { data: { next: 'collect_contact', authToken }, error: null };
@@ -1238,13 +1244,19 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 const profileResult = await this.getProfileByUserId(userId);
                 
                 if (profileResult.error || !profileResult.data) {
+                    // No profile found - ensure we create one
+                    await this.ensureProfileExists(userId);
                     return { data: { next: 'phase1', authToken }, error: null };
                 }
                 
                 const profile = profileResult.data;
                 
-                // Check if contact info exists
-                if (!profile.email) {
+                // Check if contact info exists - we get email from the user record, not profile
+                const userResult = await this.getUserById(userId);
+                const userEmail = userResult.data?.email;
+                
+                // If email is still temporary, redirect to collect contact
+                if (!userEmail || userEmail.includes('@nawaah.local')) {
                     return { data: { next: 'collect_contact', authToken }, error: null };
                 }
                 
@@ -1261,7 +1273,13 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 // Profile is complete
                 return { data: { next: 'dashboard', authToken }, error: null };
             } catch (profileError) {
-                // If we can't check profile status, assume they need to start from phase1
+                // If we can't check profile status, ensure profile exists and start from phase1
+                try {
+                    const userId = await this.userIdFromToken(authToken);
+                    await this.ensureProfileExists(userId);
+                } catch {
+                    // Ignore profile creation errors
+                }
                 return { data: { next: 'phase1', authToken }, error: null };
             }
         } catch (err: unknown) {
@@ -1350,7 +1368,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         // In production, this should be a proper JWT with signing
         let userId = row?.owner_user_id;
         
-        // If no owner_user_id exists (fresh access code), create a new user
+        // If no owner_user_id exists, create a new user and associate it
         if (!userId) {
             userId = genId();
             
@@ -1368,6 +1386,15 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
             if (error && !error.message.includes('duplicate key')) {
                 throw new Error(`Failed to create user: ${error.message}`);
             }
+            
+            // Update the access code to associate it with the new user
+            await this.supabaseClient
+                .from('access_codes')
+                .update({ 
+                    owner_user_id: userId,
+                    updated_at: new Date().toISOString()
+                })
+                .eq('code', row?.code);
         }
         
         return `nawaah_token:${userId}`;
