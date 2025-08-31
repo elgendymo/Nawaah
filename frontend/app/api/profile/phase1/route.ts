@@ -48,6 +48,8 @@ export async function POST(req: Request): Promise<NextResponse> {
   const db = new ProductionDatabaseClient();
   try {
     const userId = await db.userIdFromToken(token);
+    log.info('phase1.user_extracted', { traceId, meta: { userId, tokenPrefix: token?.substring(0, 20) + '...' } });
+    
     const result = await db.upsertProfilePhase1(userId, {
       firstName: payload.firstName,
       lastName: payload.lastName,

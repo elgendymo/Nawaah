@@ -1304,12 +1304,40 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     }
 
     async userIdFromToken(token: string): Promise<string> {
-        // TODO: verify JWT or session lookup
-        return token;
+        // Extract user ID from our simple token format
+        if (token.startsWith('nawaah_token:')) {
+            return token.replace('nawaah_token:', '');
+        }
+        // Fallback for invalid tokens - this should not happen in normal flow
+        throw new Error('Invalid or expired token');
     }
 
-    protected async issueAuthTokenForCode(_row: any): Promise<string> {
-        return genId();
+    protected async issueAuthTokenForCode(row: any): Promise<string> {
+        // Create a simple token that encodes the user ID
+        // In production, this should be a proper JWT with signing
+        let userId = row?.owner_user_id;
+        
+        // If no owner_user_id exists (fresh access code), create a new user
+        if (!userId) {
+            userId = genId();
+            
+            // Create a minimal user record
+            const { error } = await this.supabaseClient
+                .from('users')
+                .insert({
+                    id: userId,
+                    email: `temp-${userId}@nawaah.local`, // Temporary email, will be updated in contact step
+                    community_pool_id: row?.community_pool_id || 1,
+                    created_at: new Date().toISOString(),
+                    updated_at: new Date().toISOString()
+                });
+                
+            if (error && !error.message.includes('duplicate key')) {
+                throw new Error(`Failed to create user: ${error.message}`);
+            }
+        }
+        
+        return `nawaah_token:${userId}`;
     }
 
     protected async lookupCodeByUser(userId: string) {
