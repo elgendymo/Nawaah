@@ -31,8 +31,8 @@ export default function Phase1Form() {
       }
       
       const requestData: Phase1ProfileRequest = {
-        firstName,
-        lastName,
+        first_name: firstName,
+        last_name: lastName,
         age: parseInt(age, 10),
         city,
         gender: gender as 'male' | 'female' | 'other',

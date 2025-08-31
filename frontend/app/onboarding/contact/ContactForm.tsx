@@ -62,7 +62,7 @@ export default function ContactForm() {
       <div className="text-center mb-4">
         <h1 className="text-3xl font-bold text-gray-900 mb-2">Contact details</h1>
         <p className="text-gray-600 text-sm">
-          Used only for communication about your matches. No marketing. Optional phone helps organizers reach you faster.
+          We only use your email/phone to update you about your matchmaking progress. No spam, no sharing.
         </p>
       </div>
       <div>

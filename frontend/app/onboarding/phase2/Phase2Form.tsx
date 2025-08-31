@@ -1,7 +1,14 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { apiFetchClient } from '@/lib/net/apiFetch.client';
+import { apiPost } from '@/lib/net/apiFetch.client';
+import {
+  Phase2ProfileRequestSchema,
+  Phase2ProfileResponseSchema,
+  type Phase2ProfileRequest,
+  type Phase2ProfileResponse,
+} from '@/contracts/profile';
+import { getErrorMessage } from '@/lib/ui/errorMap';
 
 export default function Phase2Form() {
   const [rankings, setRankings] = useState({
@@ -19,27 +26,38 @@ export default function Phase2Form() {
     e.preventDefault();
     setIsLoading(true);
     setError('');
-    
+
     try {
-      const response = await apiFetchClient('/api/profile/phase2', {
-        method: 'POST',
-        body: {
-          deenRank: parseInt(rankings.deenRank),
-          familyRank: parseInt(rankings.familyRank),
-          careerRank: parseInt(rankings.careerRank),
-          financialStabilityRank: parseInt(rankings.financialStabilityRank),
-          lifestyleRank: parseInt(rankings.lifestyleRank),
-        },
-      });
+      const requestData: Phase2ProfileRequest = {
+        deen_rank: parseInt(rankings.deenRank, 10),
+        family_rank: parseInt(rankings.familyRank, 10),
+        career_rank: parseInt(rankings.careerRank, 10),
+        financial_stability_rank: parseInt(rankings.financialStabilityRank, 10),
+        lifestyle_rank: parseInt(rankings.lifestyleRank, 10),
+      };
+
+      const validationResult = Phase2ProfileRequestSchema.safeParse(requestData);
+      if (!validationResult.success) {
+        setError(getErrorMessage('invalid_input'));
+        setIsLoading(false);
+        return;
+      }
+
+      const response = await apiPost<Phase2ProfileRequest, Phase2ProfileResponse>(
+        '/api/profile/phase2',
+        requestData,
+        Phase2ProfileResponseSchema
+      );
 
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to save rankings');
+        setError(getErrorMessage(response.errorCode ?? 'phase2_save_failed'));
+        setIsLoading(false);
+        return;
       }
 
       router.push('/dashboard');
-    } catch (error) {
-      setError(error instanceof Error ? error.message : 'Failed to save your preferences. Please try again.');
+    } catch (error: unknown) {
+      setError(getErrorMessage('network_error'));
       setIsLoading(false);
     }
   };
