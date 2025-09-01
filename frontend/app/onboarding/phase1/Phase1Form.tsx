@@ -48,7 +48,7 @@ export default function Phase1Form() {
     
     try {
       // Validate required enum fields
-      if (!['male', 'female', 'other'].includes(gender)) {
+      if (!['male', 'female'].includes(gender)) {
         setError('Please select a valid gender');
         setIsLoading(false);
         return;
@@ -65,7 +65,7 @@ export default function Phase1Form() {
         lastName,
         age: parseInt(age, 10),
         city,
-        gender: gender as 'male' | 'female' | 'other',
+        gender: gender as 'male' | 'female',
         bio: bio || undefined,
         willingToRelocate: willingToRelocate as 'yes' | 'no' | 'maybe',
         prayerFrequency: prayerFrequency as '5_times' | '4_times' | '3_times' | '2_times' | '1_time' | 'irregular',
@@ -216,7 +216,6 @@ export default function Phase1Form() {
                   <option value="">Select gender</option>
                   <option value="male">Male</option>
                   <option value="female">Female</option>
-                  <option value="other">Other</option>
                 </select>
               </div>
 

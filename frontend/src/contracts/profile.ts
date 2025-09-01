@@ -6,7 +6,7 @@ export const Phase1ProfileRequestSchema = z.object({
   lastName: z.string().min(1).max(50),
   age: z.number().int().min(18).max(120),
   city: z.string().min(1).max(100),
-  gender: z.enum(['male', 'female', 'other']),
+  gender: z.enum(['male', 'female']),
   bio: z.string().max(500).optional(),
   willingToRelocate: z.enum(['yes', 'no', 'maybe']),
   prayerFrequency: z.enum(['5_times', '4_times', '3_times', '2_times', '1_time', 'irregular']),
