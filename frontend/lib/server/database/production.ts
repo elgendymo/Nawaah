@@ -1453,7 +1453,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         const { data } = await this.supabaseClient
             .from('access_codes')
             .select('code')
-            .eq('user_id', userId)
+            .eq('owner_user_id', userId)
             .maybeSingle();
         return data;
     }
