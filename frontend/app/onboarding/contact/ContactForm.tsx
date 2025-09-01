@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiPost } from '@/lib/net/apiFetch.client';
 import { ContactUpsertResponseSchema, type ContactUpsertResponse, type ContactUpsertRequest } from '@/contracts/contact';
@@ -15,15 +15,16 @@ export default function ContactForm() {
   const [phone, setPhone] = useState<string>('');
   const [error, setError] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [emailError, setEmailError] = useState<boolean>(false);
   const router = useRouter();
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setIsLoading(true);
     setError('');
     try {
       if (!FLAGS.NEW_ACCESS_FLOW) {
-        const res = await saveContact({ email, phone });
+        const res = await saveContact({ email: email || undefined, phone: phone || undefined });
         if (!res.ok) {
           setError(getErrorMessage(res.errorCode ?? 'server_error'));
           setIsLoading(false);
@@ -32,9 +33,14 @@ export default function ContactForm() {
         router.push('/onboarding/phase1');
         return;
       }
+      if (email && emailError) {
+        setIsLoading(false);
+        return;
+      }
+
       const response = await apiPost<ContactUpsertRequest, ContactUpsertResponse>(
         '/api/onboarding/contact',
-        { email, phone },
+        { email: email || undefined, phone: phone || undefined },
         ContactUpsertResponseSchema
       );
       
@@ -77,24 +83,37 @@ export default function ContactForm() {
   return (
     <form onSubmit={handleSubmit} className="card space-y-4 max-w-md mx-auto">
       <div className="text-center mb-4">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">Contact details</h1>
+        <h1 className="text-3xl font-bold text-gray-900 mb-2">Stay in touch</h1>
         <p className="text-gray-600 text-sm">
-          We only use your email/phone to update you about your matchmaking progress. No spam, no sharing.
+          We'll use your email or phone only to keep you updated on your progress.
         </p>
       </div>
       <div>
         <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
-          Email *
+          Email (optional)
         </label>
         <input
           id="email"
           type="email"
-          required
-          className="input-field"
+          className={`input-field ${emailError ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : ''}`}
           value={email}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
+          onChange={(e: ChangeEvent<HTMLInputElement>) => {
+            const value = e.target.value;
+            setEmail(value);
+            if (value === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+              setEmailError(false);
+            } else {
+              setEmailError(true);
+            }
+          }}
+          aria-invalid={emailError}
           aria-describedby={error ? 'contact-error' : undefined}
         />
+        {emailError && (
+          <p className="mt-2 text-sm text-red-600" role="alert">
+            Please enter a valid email address.
+          </p>
+        )}
       </div>
       <div>
         <label htmlFor="phone" className="block text-sm font-medium text-gray-700 mb-2">
@@ -105,7 +124,7 @@ export default function ContactForm() {
           type="tel"
           className="input-field"
           value={phone}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPhone(e.target.value)}
+          onChange={(e: ChangeEvent<HTMLInputElement>) => setPhone(e.target.value)}
         />
       </div>
       {error && (

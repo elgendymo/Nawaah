@@ -17,7 +17,7 @@ export async function verifyAccess(code: string): Promise<VerifyAccessResponse> 
 }
 
 export async function saveContact(payload: {
-  email: string;
+  email?: string;
   phone?: string;
 }): Promise<{ ok: boolean; next: VerifyAccessNext; errorCode?: string; traceId: string }> {
   try {

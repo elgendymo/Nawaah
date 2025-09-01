@@ -1102,7 +1102,7 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
     }
   }
 
-  async saveContactForCurrentUser({ token, email, phone }: { token: string; email: string; phone?: string }): Promise<DatabaseResult<any>> {
+  async saveContactForCurrentUser({ token, email, phone }: { token: string; email?: string; phone?: string }): Promise<DatabaseResult<any>> {
     try {
       const userId = await this.userIdFromToken(token);
       

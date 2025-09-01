@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const ContactUpsertRequestSchema = z.object({
-  email: z.string().email(),
+  email: z.string().email().optional(),
   phone: z.string().optional(),
 });
 export type ContactUpsertRequest = z.infer<typeof ContactUpsertRequestSchema>;
