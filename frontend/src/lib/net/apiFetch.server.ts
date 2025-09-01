@@ -1,5 +1,5 @@
 import { headers as nextHeaders } from 'next/headers';
-import cookie from 'cookie';
+import * as cookie from 'cookie';
 import { genId } from '@/lib/uuid';
 import { z, ZodSchema } from 'zod';
 import { resolveAppOrigin } from '@/config/origin';
