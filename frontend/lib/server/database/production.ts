@@ -218,19 +218,41 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
             const args = { _code: normalized, _claim: false };
             
             const { data, error } = await this.supabaseClient.rpc('rpc_verify_claim_code', args);
-            
+
             if (error) {
-                const handledError = this.handleSupabaseError(error, 'getAccessCode');
                 const msg = error.message || '';
-                
-                // Return specific error types for business logic
+
+                // If the code was already claimed, fall back to direct lookup instead of
+                // treating it as a hard error. This allows previously claimed codes to
+                // be verified again (e.g. returning users).
+                if (msg.includes('code_already_used')) {
+                    const { data: existing, error: fetchError } = await this.supabaseClient
+                        .from('access_codes')
+                        .select('*')
+                        .eq('code', normalized)
+                        .maybeSingle();
+
+                    if (fetchError) {
+                        const handledFetchError = this.handleSupabaseError(fetchError, 'getAccessCodeFallback');
+                        return this.formatError(handledFetchError);
+                    }
+
+                    if (!existing) {
+                        return this.formatError(new Error('code_already_used'));
+                    }
+
+                    const validation = this.validateResponse<DbAccessCodeRow>(existing, AccessCodeSchema, 'getAccessCode');
+                    if (!validation.success) {
+                        return this.formatError(validation.error);
+                    }
+
+                    return this.formatSuccess(mapAccessCodeRow(validation.data));
+                }
+
+                const handledError = this.handleSupabaseError(error, 'getAccessCode');
                 if (msg.includes('invalid_code')) {
                     return this.formatError(new Error('invalid_code'));
                 }
-                if (msg.includes('code_already_used')) {
-                    return this.formatError(new Error('code_already_used'));
-                }
-                
                 return this.formatError(handledError);
             }
             
