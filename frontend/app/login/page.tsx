@@ -104,7 +104,6 @@ export default function LoginPage() {
                     fullWidth
                     isLoading={isLoading}
                     loadingText="Verifying your access..."
-                    pattern
                     leftIcon={<Key className="h-5 w-5" />}
                   >
                     Begin Your Journey
