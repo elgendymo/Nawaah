@@ -37,8 +37,9 @@ export async function getUserByAccessCode(code: string): Promise<AuthContext | n
     // Try to find user via users table if ownerUserId not present
     const usersRes = await db.getUsersByAccessCode(normalized);
     if (usersRes.error) throw new Error(usersRes.error.message);
-    if (usersRes.data && usersRes.data.length > 0) {
-      userId = String(usersRes.data[0].id);
+    const firstUser = usersRes.data?.[0];
+    if (firstUser) {
+      userId = String(firstUser.id);
     }
     if (!userId) {
       // Create deterministic user for first-time access code

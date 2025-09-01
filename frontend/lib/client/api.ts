@@ -1,5 +1,5 @@
 import { apiPost } from '@/lib/net/apiFetch.client';
-import { VerifyAccessResponseSchema, VerifyAccessRequestSchema } from '@/src/contracts/access';
+import { VerifyAccessResponseSchema } from '@/src/contracts/access';
 import { ContactUpsertResponseSchema } from '@/src/contracts/contact';
 import type { VerifyAccessResponse, VerifyAccessNext } from '@/src/contracts/access';
 
@@ -12,7 +12,14 @@ export async function verifyAccess(code: string): Promise<VerifyAccessResponse> 
       VerifyAccessResponseSchema
     );
   } catch {
-    return { ok: false, next: 'collect_contact', errorCode: 'server_error', traceId: '' };
+    return {
+      ok: false,
+      next: 'collect_contact',
+      progress: { contact: false, phase1: false, phase2: false },
+      userId: '',
+      errorCode: 'server_error',
+      traceId: ''
+    };
   }
 }
 
