@@ -26,17 +26,17 @@ export function Hero() {
             A faith-first marriage platform for serious Muslims
           </p>
           <p className="text-lg text-emerald-600 font-arabic mb-4 arabic-text">
-            جذورها في القيم الإسلامية ، تنمو من خلال الوضوح ، تتطابق مع الغرض
+            متجذّرة في القيم الإسلامية، يقوّيها الثقة، وتنمو في رحاب الأمة.
           </p>
           <p className="text-sm text-gray-500 italic mb-8">
-            "Rooted in Islamic values, grown through clarity, matched with purpose"
+            "Rooted in Islamic values, strengthened by trust, and nurtured within the Ummah"
           </p>
         </div>
 
         {/* Value Propositions */}
-        <div className="grid md:grid-cols-3 gap-8 mb-12">
-          <FloatingElement delay={0.5} intensity="subtle">
-            <IslamicCard variant="bordered" pattern="subtle" hoverable className="text-center hover-lift">
+        <div className="grid md:grid-cols-3 gap-8 mb-12 items-stretch">
+          <FloatingElement delay={0.5} intensity="subtle" className="h-full">
+            <IslamicCard variant="bordered" pattern="subtle" hoverable className="text-center hover-lift h-full flex flex-col">
               <div className="bg-emerald-100 p-3 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
                 <Shield className="h-8 w-8 text-emerald-600" />
               </div>
@@ -47,8 +47,8 @@ export function Hero() {
             </IslamicCard>
           </FloatingElement>
 
-          <FloatingElement delay={0.7} intensity="subtle">
-            <IslamicCard variant="bordered" pattern="subtle" hoverable className="text-center hover-lift">
+          <FloatingElement delay={0.7} intensity="subtle" className="h-full">
+            <IslamicCard variant="bordered" pattern="subtle" hoverable className="text-center hover-lift h-full flex flex-col">
               <div className="bg-gold-100 p-3 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
                 <TreePine className="h-8 w-8 text-gold-600" />
               </div>
@@ -59,8 +59,8 @@ export function Hero() {
             </IslamicCard>
           </FloatingElement>
 
-          <FloatingElement delay={0.9} intensity="subtle">
-            <IslamicCard variant="bordered" pattern="subtle" hoverable className="text-center hover-lift">
+          <FloatingElement delay={0.9} intensity="subtle" className="h-full">
+            <IslamicCard variant="bordered" pattern="subtle" hoverable className="text-center hover-lift h-full flex flex-col">
               <div className="bg-blue-100 p-3 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
                 <Users className="h-8 w-8 text-blue-600" />
               </div>
