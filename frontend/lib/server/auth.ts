@@ -32,11 +32,23 @@ export async function getUserByAccessCode(code: string): Promise<AuthContext | n
   if (!codeRes.data) return null;
   const accessRow: any = codeRes.data;
 
+  // If the access code has already been used but isn't bound to a user,
+  // treat it as invalid to prevent downstream errors.
+  if (accessRow.isUsed && !accessRow.ownerUserId) {
+    return null;
+  }
+
   let userId: string | null = accessRow.ownerUserId || null;
   if (!userId) {
     // Try to find user via users table if ownerUserId not present
     const usersRes = await db.getUsersByAccessCode(normalized);
-    if (usersRes.error) throw new Error(usersRes.error.message);
+    if (usersRes.error) {
+      // Handle cases where the code is invalid or already used
+      if (['invalid_code', 'code_already_used'].includes(usersRes.error.message)) {
+        return null;
+      }
+      throw new Error(usersRes.error.message);
+    }
     const firstUser = usersRes.data?.[0];
     if (firstUser) {
       userId = String(firstUser.id);
