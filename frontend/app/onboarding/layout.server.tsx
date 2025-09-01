@@ -1,5 +1,5 @@
 import React from 'react';
-import { headers } from 'next/headers';
+import { headers, cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { SuspendedScreen } from '@/components/SuspendedScreen';
 import { apiFetch } from '@/lib/net/apiFetch';
@@ -10,7 +10,8 @@ export default async function OnboardingLayout({
   children: React.ReactNode;
 }) {
   const hdrs = await headers();
-  const code = hdrs.get('x-access-code');
+  const cookieStore = await cookies();
+  const code = hdrs.get('x-access-code') || cookieStore.get('access_code')?.value;
 
   if (!code) {
     redirect('/login');

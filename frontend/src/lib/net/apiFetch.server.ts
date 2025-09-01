@@ -1,4 +1,5 @@
 import { headers as nextHeaders } from 'next/headers';
+import cookie from 'cookie';
 import { genId } from '@/lib/uuid';
 import { z, ZodSchema } from 'zod';
 import { resolveAppOrigin } from '@/config/origin';
@@ -40,7 +41,9 @@ export const apiFetchServer: Fetcher = async (path, init = {}) => {
   const traceId = incoming.get('x-trace-id') ?? genId();
   headers.set('x-internal', '1');
   headers.set('x-trace-id', traceId);
-  const code = incoming.get('x-access-code') || incoming.get('authorization');
+  const cookieHeader = incoming.get('cookie');
+  const cookieCode = cookieHeader ? cookie.parse(cookieHeader)['access_code'] : undefined;
+  const code = incoming.get('x-access-code') || incoming.get('authorization') || cookieCode;
   if (code && !headers.has('x-access-code')) headers.set('x-access-code', code);
   
   let body: string | FormData | undefined;

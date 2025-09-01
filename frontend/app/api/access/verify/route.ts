@@ -60,6 +60,7 @@ export async function POST(req: Request) {
 
     const res = NextResponse.json(resBody);
     res.headers.set('X-Trace-Id', traceId);
+    res.cookies.set('access_code', payload.code, { path: '/', httpOnly: true });
 
     logger.info('Access code verification successful', {
       meta: {

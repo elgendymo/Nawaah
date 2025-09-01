@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { createHash } from 'crypto';
 import { DatabaseFactory } from '@/lib/server/database/factory';
 
 export const AuthProgressSchema = z.object({
@@ -36,6 +37,27 @@ export async function getUserByAccessCode(code: string): Promise<AuthContext | n
     const usersRes = await db.getUsersByAccessCode(normalized);
     if (usersRes.data && usersRes.data.length > 0) {
       userId = String(usersRes.data[0].id);
+    }
+    if (!userId) {
+      // Create deterministic user for first-time access code
+      const hash = createHash('sha256').update(normalized).digest('hex');
+      userId = [
+        hash.slice(0, 8),
+        hash.slice(8, 12),
+        hash.slice(12, 16),
+        hash.slice(16, 20),
+        hash.slice(20, 32),
+      ].join('-');
+      const email = `temp-${normalized}@nawaah.local`;
+      const createRes = await db.createUserWithId(
+        userId,
+        email,
+        accessRow.communityPoolId || 1
+      );
+      if (createRes.error && !createRes.error.message.includes('duplicate')) {
+        return null;
+      }
+      await db.claimAccessCode(normalized, userId);
     }
   }
   if (!userId) return null;
