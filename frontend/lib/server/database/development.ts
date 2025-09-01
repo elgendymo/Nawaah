@@ -999,32 +999,48 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       try {
         const userId = await this.userIdFromToken(authToken);
         const profileResult = await this.getProfileByUserId(userId);
-        
+
         if (profileResult.error || !profileResult.data) {
+          // Ensure a profile exists for the user before starting phase1
+          try {
+            await this.ensureProfileExists(userId);
+          } catch {
+            // ignore profile creation failures in dev
+          }
           return { data: { next: 'phase1', authToken }, error: null };
         }
-        
+
         const profile = profileResult.data;
-        
-        // Check if contact info exists
-        if (!profile.email) {
+
+        // Get user email from users table
+        const userResult = await this.getUserById(userId);
+        const userEmail = userResult.data?.email;
+
+        // Check if contact info exists (email is stored on user record)
+        if (!userEmail || userEmail.includes('@nawaah.local')) {
           return { data: { next: 'collect_contact', authToken }, error: null };
         }
-        
+
+        // If profile is marked complete, go straight to dashboard
+        if (profile.isComplete) {
+          return { data: { next: 'dashboard', authToken }, error: null };
+        }
+
         // Check if phase1 info exists
         if (!profile.firstName || !profile.lastName || !profile.age || !profile.city || !profile.gender) {
           return { data: { next: 'phase1', authToken }, error: null };
         }
-        
-        // Check if phase2 info exists (rankings)
-        if (!profile.deenRank || !profile.familyRank || !profile.careerRank || !profile.financialStabilityRank || !profile.lifestyleRank) {
-          return { data: { next: 'phase2', authToken }, error: null };
-        }
-        
-        // Profile is complete
-        return { data: { next: 'dashboard', authToken }, error: null };
+
+        // If phase1 is complete but profile not yet complete, proceed to phase2
+        return { data: { next: 'phase2', authToken }, error: null };
       } catch (profileError) {
-        // If we can't check profile status, assume they need to start from phase1
+        // If we can't check profile status, ensure profile exists and start from phase1
+        try {
+          const userId = await this.userIdFromToken(authToken);
+          await this.ensureProfileExists(userId);
+        } catch {
+          // ignore errors
+        }
         return { data: { next: 'phase1', authToken }, error: null };
       }
     } catch (err: unknown) {
