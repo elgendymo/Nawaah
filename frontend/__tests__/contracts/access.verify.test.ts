@@ -15,15 +15,12 @@ class Response extends FetchResponse {
 (global as any).Response = Response;
 (global as any).Headers = Headers;
 
-jest.mock('@/lib/server/database/factory', () => ({
-  DatabaseFactory: {
-    createClient: jest.fn().mockReturnValue({
-      verifyAccessCode: jest.fn(async () => ({ 
-        error: null, 
-        data: { next: 'collect_contact', authToken: 't' } 
-      })),
-    }),
-  },
+jest.mock('@/lib/server/auth', () => ({
+  getUserByAccessCode: jest.fn(async () => ({
+    userId: '1',
+    communityPoolId: '1',
+    progress: { contact: false, phase1: false, phase2: false },
+  })),
 }));
 
 describe('access verify contract', () => {

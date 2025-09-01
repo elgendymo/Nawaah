@@ -15,10 +15,8 @@ class Response extends FetchResponse {
 (global as any).Response = Response;
 (global as any).Headers = Headers;
 
-jest.mock('next/headers', () => ({
-  cookies: jest.fn(async () => ({
-    get: () => ({ value: 't' }),
-  })),
+jest.mock('@/lib/server/auth', () => ({
+  getAuthFromRequest: jest.fn().mockResolvedValue({ userId: '1', communityPoolId: '1', progress: { contact: false, phase1: false, phase2: false } }),
 }));
 
 jest.mock('@/lib/server/database/production', () => ({
@@ -32,7 +30,7 @@ describe('contact upsert contract', () => {
     const { POST } = await import('@/app/api/onboarding/contact/route');
     const req = {
       method: 'POST',
-      headers: new Headers({ 'content-type': 'application/json', cookie: 'auth_token=t' }),
+      headers: new Headers({ 'content-type': 'application/json', 'x-access-code': 'abc' }),
       json: async () => ({ email: 'a@b.com' }),
     } as any;
     const res = await POST(req);
@@ -44,7 +42,7 @@ describe('contact upsert contract', () => {
     const { POST } = await import('@/app/api/onboarding/contact/route');
     const req = {
       method: 'POST',
-      headers: new Headers({ 'content-type': 'application/json', cookie: 'auth_token=t' }),
+      headers: new Headers({ 'content-type': 'application/json', 'x-access-code': 'abc' }),
       json: async () => ({}),
     } as any;
     const res = await POST(req);

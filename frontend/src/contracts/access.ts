@@ -20,6 +20,13 @@ export type VerifyAccessErrorCode = z.infer<typeof VerifyAccessErrorCode>;
 export const VerifyAccessResponseSchema = z.object({
   ok: z.boolean(),
   next: VerifyAccessNext,
+  progress: z.object({
+    contact: z.boolean(),
+    phase1: z.boolean(),
+    phase2: z.boolean(),
+  }),
+  userId: z.string(),
+  poolId: z.string().optional(),
   errorCode: VerifyAccessErrorCode.optional(),
   traceId: z.string(),
 });

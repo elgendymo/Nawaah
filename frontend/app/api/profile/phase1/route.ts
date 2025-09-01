@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import { genId } from '@/lib/uuid';
 import { DatabaseFactory } from '@/lib/server/database/factory';
 import { Phase1ProfileRequestSchema, Phase1ProfileResponseSchema } from '@/contracts/profile';
 import { log } from '@/lib/log';
+import { getAuthFromRequest } from '@/lib/server/auth';
 
 interface Phase1Response {
   ok: boolean;
@@ -24,9 +24,8 @@ export async function POST(req: Request): Promise<NextResponse> {
   const traceId = req?.headers?.get('x-trace-id') ?? genId();
   log.info('phase1.start', { traceId });
   
-  const cookieStore = await cookies();
-  const token = cookieStore.get('auth_token')?.value;
-  if (!token) {
+  const auth = await getAuthFromRequest(req);
+  if (!auth) {
     log.warn('phase1.unauthorized', { traceId });
     return NextResponse.json<Phase1Response>(
       { ok: false, next: 'phase1', errorCode: 'unauthorized', traceId },
@@ -47,8 +46,8 @@ export async function POST(req: Request): Promise<NextResponse> {
 
   const db = DatabaseFactory.createClient();
   try {
-    const userId = await db.userIdFromToken(token);
-    log.info('phase1.user_extracted', { traceId, meta: { userId, tokenPrefix: token?.substring(0, 20) + '...' } });
+    const userId = auth.userId;
+    log.info('phase1.user_extracted', { traceId, meta: { userId } });
     
     const result = await db.upsertProfilePhase1(userId, {
       firstName: payload.firstName,

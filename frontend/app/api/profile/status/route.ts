@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import { genId } from '@/lib/uuid';
 import { DatabaseFactory } from '@/lib/server/database/factory';
 import { log } from '@/lib/log';
+import { getAuthFromRequest } from '@/lib/server/auth';
 
 interface ProfileStatusResponse {
   hasProfile: boolean;
@@ -22,19 +22,18 @@ export async function GET(req: Request): Promise<NextResponse<ProfileStatusRespo
   const traceId = req?.headers?.get('x-trace-id') ?? genId();
   log.info('profile.status.start', { traceId });
   
-  const cookieStore = await cookies();
-  const token = cookieStore.get('auth_token')?.value;
-  if (!token) {
+  const auth = await getAuthFromRequest(req);
+  if (!auth) {
     log.warn('profile.status.unauthorized', { traceId });
     return NextResponse.json<ProfileStatusResponse>(
-      { 
-        hasProfile: false, 
+      {
+        hasProfile: false,
         isComplete: false,
         hasContact: false,
         hasPhase1: false,
         hasPhase2: false,
-        errorCode: 'unauthorized', 
-        traceId 
+        errorCode: 'unauthorized',
+        traceId
       },
       { status: 401 }
     );
@@ -42,8 +41,7 @@ export async function GET(req: Request): Promise<NextResponse<ProfileStatusRespo
 
   const db = DatabaseFactory.createClient();
   try {
-    // First get the userId from the token
-    const userId = await db.userIdFromToken(token);
+    const userId = auth.userId;
     const result = await db.getProfileStatus(userId);
     
     if (result.error) {

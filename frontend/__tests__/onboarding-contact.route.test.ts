@@ -12,33 +12,26 @@ describe('onboarding contact API', () => {
     jest.clearAllMocks();
   });
 
-  it('returns 401 without cookie', async () => {
-    jest.doMock('next/headers', () => ({ cookies: jest.fn().mockResolvedValue({ get: () => undefined }) }));
+  it('returns 401 without header', async () => {
+    jest.doMock('@/lib/server/auth', () => ({ getAuthFromRequest: jest.fn().mockResolvedValue(null) }));
     jest.doMock('next/server', () => ({ NextResponse: { json: (d: any, init?: any) => ({ ...d, status: init?.status || 200 }) } }));
     const { POST } = await import('../app/api/onboarding/contact/route');
-    const req = { json: async () => ({ email: 'a@b.com' }) } as any;
+    const req = { json: async () => ({ email: 'a@b.com' }), headers: new Headers() } as any;
     const res = await POST(req);
     expect(res.status).toBe(401);
   });
 
-  it('returns 200 with cookie', async () => {
+  it('returns 200 with header', async () => {
     const saveMock = jest.fn().mockResolvedValue({ data: {}, error: null });
-    
-    jest.doMock('next/headers', () => ({ 
-      cookies: jest.fn().mockResolvedValue({ 
-        get: jest.fn().mockReturnValue({ value: 'token' }) 
-      }) 
+    jest.doMock('@/lib/server/auth', () => ({ getAuthFromRequest: jest.fn().mockResolvedValue({ userId: '1', communityPoolId: '1', progress: { contact: false, phase1: false, phase2: false } }) }));
+    jest.doMock('next/server', () => ({
+      NextResponse: {
+        json: (data: any, init?: any) => ({
+          ...data,
+          status: init?.status || 200
+        })
+      }
     }));
-    
-    jest.doMock('next/server', () => ({ 
-      NextResponse: { 
-        json: (data: any, init?: any) => ({ 
-          ...data, 
-          status: init?.status || 200 
-        }) 
-      } 
-    }));
-    
     jest.doMock('@/lib/server/database/factory', () => ({
       DatabaseFactory: {
         createClient: jest.fn().mockReturnValue({
@@ -46,12 +39,8 @@ describe('onboarding contact API', () => {
         }),
       },
     }));
-    
     const { POST } = await import('../app/api/onboarding/contact/route');
-    const req = { 
-      json: async () => ({ email: 'a@b.com' }),
-      headers: { get: () => null }
-    } as any;
+    const req = { json: async () => ({ email: 'a@b.com' }), headers: new Headers({ 'x-access-code': 'abc' }) } as any;
     const res = await POST(req);
     expect(res.status).toBe(200);
     expect(saveMock).toHaveBeenCalled();

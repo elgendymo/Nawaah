@@ -1,7 +1,7 @@
-import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { DatabaseFactory } from '@/lib/server/database/factory';
 import { logger } from '@/lib/logging';
+import { getAuthFromRequest } from '@/lib/server/auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,19 +15,15 @@ interface UserResponse {
 }
 
 export async function GET(req: Request): Promise<Response> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get('auth_token')?.value;
-
-  if (!token) {
+  const auth = await getAuthFromRequest(req);
+  if (!auth) {
     return NextResponse.json<UserResponse>({ active: false });
   }
 
   const db = DatabaseFactory.createClient();
   try {
-    const active = await db.isUserActive(token);
-    
-    // Get additional user information
-    const userId = await db.userIdFromToken(token);
+    const userId = auth.userId;
+    const active = true;
     const userResult = await db.getUserById(userId);
     const profileResult = await db.getProfileByUserId(userId);
     

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import { DatabaseFactory } from '@/lib/server/database/factory';
 import { logger } from '@/lib/logging';
+import { getAuthFromRequest } from '@/lib/server/auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,17 +13,14 @@ interface CommunityPoolResponse {
 }
 
 export async function GET(req: Request): Promise<Response> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get('auth_token')?.value;
-
-  if (!token) {
+  const auth = await getAuthFromRequest(req);
+  if (!auth) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   const db = DatabaseFactory.createClient();
   try {
-    // Get user ID from token
-    const userId = await db.userIdFromToken(token);
+    const userId = auth.userId;
     const userResult = await db.getUserById(userId);
     
     if (userResult.error || !userResult.data?.communityPoolId) {
