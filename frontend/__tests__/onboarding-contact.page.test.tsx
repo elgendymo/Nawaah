@@ -9,7 +9,7 @@ jest.mock('next/navigation', () => ({
 describe('Onboarding Contact Page', () => {
   it('renders header and form fields', () => {
     render(<ContactPage />);
-    expect(screen.getByRole('heading', { name: /contact details/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /stay in touch/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/email/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /save & continue/i })).toBeEnabled();
   });

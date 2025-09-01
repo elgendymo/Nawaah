@@ -128,7 +128,7 @@ export interface IDatabaseClient {
   updateMatchScore?(seekerId: string, candidateId: string, newScore: number): Promise<DatabaseResult<any>>;
 
   // Contact operations
-  saveContactForCurrentUser(params: { token: string; email: string; phone?: string }): Promise<DatabaseResult<any>>;
+  saveContactForCurrentUser(params: { token: string; email?: string; phone?: string }): Promise<DatabaseResult<any>>;
 
   // Token operations
   userIdFromToken(token: string): Promise<string>;

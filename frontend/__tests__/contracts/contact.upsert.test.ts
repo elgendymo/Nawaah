@@ -45,7 +45,7 @@ describe('contact upsert contract', () => {
     const req = {
       method: 'POST',
       headers: new Headers({ 'content-type': 'application/json', cookie: 'auth_token=t' }),
-      json: async () => ({}),
+      json: async () => ({ email: 'not-an-email' }),
     } as any;
     const res = await POST(req);
     expect(res.status).toBe(400);
