@@ -40,8 +40,8 @@ export const apiFetchServer: Fetcher = async (path, init = {}) => {
   const traceId = incoming.get('x-trace-id') ?? genId();
   headers.set('x-internal', '1');
   headers.set('x-trace-id', traceId);
-  const cookie = incoming.get('cookie');
-  if (cookie && !headers.has('cookie')) headers.set('cookie', cookie);
+  const code = incoming.get('x-access-code') || incoming.get('authorization');
+  if (code && !headers.has('x-access-code')) headers.set('x-access-code', code);
   
   let body: string | FormData | undefined;
   if (init.body && typeof init.body === 'object' && !(init.body instanceof FormData)) {
@@ -51,7 +51,7 @@ export const apiFetchServer: Fetcher = async (path, init = {}) => {
     body = init.body as string | FormData | undefined;
   }
   
-  return fetch(url, { ...init, headers, body, cache: 'no-store', credentials: 'include' });
+  return fetch(url, { ...init, headers, body, cache: 'no-store' });
 };
 
 /**

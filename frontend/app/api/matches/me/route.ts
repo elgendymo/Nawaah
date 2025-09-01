@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import { genId } from '@/lib/uuid';
 import { DatabaseFactory } from '@/lib/server/database';
 import { logger } from '@/lib/logging';
+import { getAuthFromRequest } from '@/lib/server/auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -12,9 +12,8 @@ export async function GET(req: Request): Promise<Response> {
   const traceId = req?.headers?.get('x-trace-id') ?? genId();
   logger.info('matches.me.start', { traceId });
   
-  const cookieStore = await cookies();
-  const token = cookieStore.get('auth_token')?.value;
-  if (!token) {
+  const auth = await getAuthFromRequest(req);
+  if (!auth) {
     logger.warn('matches.me.unauthorized', { traceId });
     return NextResponse.json(
       { error: 'Unauthorized' },
@@ -24,7 +23,7 @@ export async function GET(req: Request): Promise<Response> {
 
   const db = DatabaseFactory.createClient();
   try {
-    const userId = await db.userIdFromToken(token);
+    const userId = auth.userId;
     const result = await db.getMatchesForSeeker(userId);
     const matches = result.error ? [] : (result.data || []);
     

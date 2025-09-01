@@ -20,10 +20,15 @@ describe('AuthForm verifyAccess flow', () => {
 
   it.each(cases)('routes to %s variant', async (next, path) => {
     process.env.NEXT_PUBLIC_APP_URL = 'https://app.test';
+    const storage: Record<string, string> = {};
+    (global as any).localStorage = {
+      setItem: (k: string, v: string) => { storage[k] = v; },
+      getItem: (k: string) => storage[k],
+    };
     (global.fetch as any) = jest.fn(() =>
       Promise.resolve({
         ok: true,
-        json: () => Promise.resolve({ ok: true, next, traceId: 't' }),
+        json: () => Promise.resolve({ ok: true, next, progress: { contact: false, phase1: false, phase2: false }, userId: '1', poolId: '1', traceId: 't' }),
       }) as any
     );
     render(<AuthForm />);

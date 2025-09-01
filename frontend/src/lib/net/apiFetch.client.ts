@@ -36,6 +36,10 @@ export const apiFetchClient: Fetcher = async (path, init = {}) => {
   const headers = new Headers(init.headers);
   headers.set('x-internal', '1');
   headers.set('x-trace-id', (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : genId()));
+  const code = typeof window !== 'undefined' ? localStorage.getItem('access_code') : null;
+  if (code) {
+    headers.set('X-Access-Code', code);
+  }
   
   let body: string | FormData | undefined;
   if (init.body && typeof init.body === 'object' && !(init.body instanceof FormData)) {
@@ -45,7 +49,7 @@ export const apiFetchClient: Fetcher = async (path, init = {}) => {
     body = init.body as string | FormData | undefined;
   }
   
-  return fetch(url, { ...init, headers, body, cache: 'no-store', credentials: 'include' });
+  return fetch(url, { ...init, headers, body, cache: 'no-store' });
 };
 
 /**

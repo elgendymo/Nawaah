@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import { genId } from '@/lib/uuid';
 import { DatabaseFactory } from '@/lib/server/database/factory';
 import { ContactUpsertRequestSchema, ContactUpsertResponseSchema } from '@/contracts/contact';
 import { log } from '@/lib/log';
+import { getAuthFromRequest } from '@/lib/server/auth';
 
 interface ContactResponse {
   ok: boolean;
@@ -19,9 +19,8 @@ export const revalidate = 0;
 export async function POST(req: Request): Promise<NextResponse<ContactResponse>> {
   const traceId = req?.headers?.get('x-trace-id') ?? genId();
   log.info('contact.start', { traceId });
-  const cookieStore = await cookies();
-  const token = cookieStore.get('auth_token')?.value;
-  if (!token) {
+  const auth = await getAuthFromRequest(req);
+  if (!auth) {
     log.warn('contact.unauthorized', { traceId });
     return NextResponse.json<ContactResponse>(
       { ok: false, next: 'collect_contact', errorCode: 'unauthorized', traceId },
@@ -40,6 +39,7 @@ export async function POST(req: Request): Promise<NextResponse<ContactResponse>>
   }
   const db = DatabaseFactory.createClient();
   try {
+    const token = `nawaah_token:${auth.userId}`;
     await db.saveContactForCurrentUser({ token, email: payload.email, phone: payload.phone });
     log.info('contact.saved', { traceId });
     const response = ContactUpsertResponseSchema.parse({ ok: true, next: 'phase1', traceId });

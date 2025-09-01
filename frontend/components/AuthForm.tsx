@@ -57,17 +57,24 @@ export function AuthForm() {
         { code: normalizedCode },
         VerifyAccessResponseSchema
       );
-      
+
       if (!response.ok) {
         const errorMessage = getErrorMessage(response.errorCode ?? 'server_error');
         setError(errorMessage);
         logger.warn('Access code verification failed', {
-          meta: { 
+          meta: {
             errorCode: response.errorCode,
             traceId: response.traceId
           }
         });
         return;
+      }
+
+      // Persist the code locally for future requests
+      try {
+        localStorage.setItem('access_code', normalizedCode);
+      } catch {
+        // ignore storage errors
       }
       
       const routeMap: RouteMap = {
