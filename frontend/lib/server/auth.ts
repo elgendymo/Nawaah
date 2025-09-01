@@ -28,13 +28,15 @@ export async function getUserByAccessCode(code: string): Promise<AuthContext | n
   const normalized = normalize(code);
 
   const codeRes = await db.getAccessCode(normalized);
-  if (codeRes.error || !codeRes.data) return null;
+  if (codeRes.error) throw new Error(codeRes.error.message);
+  if (!codeRes.data) return null;
   const accessRow: any = codeRes.data;
 
   let userId: string | null = accessRow.ownerUserId || null;
   if (!userId) {
     // Try to find user via users table if ownerUserId not present
     const usersRes = await db.getUsersByAccessCode(normalized);
+    if (usersRes.error) throw new Error(usersRes.error.message);
     if (usersRes.data && usersRes.data.length > 0) {
       userId = String(usersRes.data[0].id);
     }
@@ -55,21 +57,26 @@ export async function getUserByAccessCode(code: string): Promise<AuthContext | n
         accessRow.communityPoolId || 1
       );
       if (createRes.error && !createRes.error.message.includes('duplicate')) {
-        return null;
+        throw new Error(createRes.error.message);
       }
       const claimRes = await db.claimAccessCode(normalized, userId);
       if (claimRes.error) {
-        return null;
+        if (['code_already_used', 'invalid_code'].includes(claimRes.error.message)) {
+          return null;
+        }
+        throw new Error(claimRes.error.message);
       }
     }
   }
   if (!userId) return null;
 
   const userRes = await db.getUserById(userId);
-  if (userRes.error || !userRes.data) return null;
+  if (userRes.error) throw new Error(userRes.error.message);
+  if (!userRes.data) return null;
   const user = userRes.data as any;
 
   const profileRes = await db.getProfileByUserId(userId);
+  if (profileRes.error) throw new Error(profileRes.error.message);
   const profile = profileRes.data as any;
 
   const progress = {
