@@ -57,7 +57,10 @@ export async function getUserByAccessCode(code: string): Promise<AuthContext | n
       if (createRes.error && !createRes.error.message.includes('duplicate')) {
         return null;
       }
-      await db.claimAccessCode(normalized, userId);
+      const claimRes = await db.claimAccessCode(normalized, userId);
+      if (claimRes.error) {
+        return null;
+      }
     }
   }
   if (!userId) return null;
