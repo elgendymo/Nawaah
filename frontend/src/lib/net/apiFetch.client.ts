@@ -45,7 +45,7 @@ export const apiFetchClient: Fetcher = async (path, init = {}) => {
     body = init.body as string | FormData | undefined;
   }
   
-  return fetch(url, { ...init, headers, body, cache: 'no-store' });
+  return fetch(url, { ...init, headers, body, cache: 'no-store', credentials: 'include' });
 };
 
 /**
