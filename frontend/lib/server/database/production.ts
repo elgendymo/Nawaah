@@ -1,54 +1,28 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { BaseDatabaseClient } from './base';
-import { DatabaseResult, UserData, ProfileData } from './types';
+import { DatabaseResult, UserData, ProfileData, AccessCodeRow as AccessCodeRowBase } from './types';
 import { envConfig } from '../envConfig';
 import { genId } from '@/lib/uuid';
-import { 
-  AccessCodeRow as DbAccessCodeRow, 
-  UserRow
-} from '@/types/db';
-import { AccessCodeRow } from './types';
 import {
-  AccessCodeSchema,
-  UserSchema
+    AccessCodeRow as DbAccessCodeRow,
+    UserRow,
+} from '@/types/db';
+import {
+    AccessCodeSchema,
+    UserSchema,
 } from '@/types/schemas';
 
-/** ---------- Helpers & Types ---------- **/
+/* ========================
+ * Helpers & Local Types
+ * ====================== */
 
-// Helper function to map from Supabase AccessCodeRow to interface expected by base class
-function mapAccessCodeRow(dbRow: DbAccessCodeRow): AccessCodeRow {
-  return {
-    id: dbRow.id.toString(),
-    code: dbRow.code,
-    useCount: dbRow.is_used ? 1 : 0,
-    reusable: false, // Supabase version doesn't track reusable flag
-    ownerUserId: dbRow.owner_user_id,
-    revoked: false, // Supabase version doesn't track revoked flag
-    expiresAt: null, // Supabase version doesn't track expiration
-    lastUsedAt: dbRow.used_at,
-    communityPoolId: dbRow.community_pool_id?.toString() || null,
-    isUsed: dbRow.is_used
-  };
-}
+type Json = Record<string, unknown> | unknown[] | string | number | boolean | null;
 
-// Remove duplicate UserRow - using imported one from @/types/db
-
-// Type for Supabase errors
-interface SupabaseError {
-  message: string;
-  details?: string;
-  hint?: string;
-  code?: string;
-}
-
-// Type guard for Supabase errors
-function isSupabaseError(error: unknown): error is SupabaseError {
-  return (
-    typeof error === 'object' && 
-    error !== null && 
-    'message' in error &&
-    typeof (error as any).message === 'string'
-  );
+interface SupabaseErrorLike {
+    message: string;
+    details?: string;
+    hint?: string;
+    code?: string;
 }
 
 const PROFILE_SELECT_FIELDS = `
@@ -95,14 +69,41 @@ const PARTNER_PREFS_SELECT = `
   updatedAt:updated_at
 `;
 
-function asOk<T>(data: T): DatabaseResult<T> {
-    return { data, error: null };
-}
-function asErr<T>(message: string): DatabaseResult<T> {
-    return { data: (null as unknown as T), error: { message } };
+const asOk = <T>(data: T): DatabaseResult<T> => ({ data, error: null });
+const asErr = <T>(message: string): DatabaseResult<T> => ({ data: (null as unknown as T), error: { message } });
+
+const isSupabaseErr = (e: unknown): e is SupabaseErrorLike =>
+    typeof e === 'object' && e !== null && 'message' in e && typeof (e as any).message === 'string';
+
+/** Normalize RPC response that might be:
+ *  - a single row object
+ *  - an array of one (or zero) row(s)
+ *  - null/undefined
+ */
+function normalizeRpcRow<T = any>(data: unknown): T | null {
+    if (data == null) return null;
+    if (Array.isArray(data)) return (data.length ? (data[0] as T) : null);
+    return data as T;
 }
 
-/** ---------- Client ---------- **/
+/** Access code DB → Base type mapper */
+function mapAccessCodeRow(dbRow: DbAccessCodeRow): AccessCodeRowBase {
+    return {
+        id: String(dbRow.id),
+        code: dbRow.code,
+        useCount: dbRow.is_used ? 1 : 0,
+        reusable: false,                 // not tracked in Supabase schema
+        ownerUserId: dbRow.owner_user_id ?? null,
+        revoked: false,                  // not tracked in Supabase schema
+        expiresAt: null,                 // not tracked in Supabase schema
+        lastUsedAt: dbRow.used_at ?? null,
+        communityPoolId: dbRow.community_pool_id != null ? String(dbRow.community_pool_id) : null,        isUsed: !!dbRow.is_used,
+    };
+}
+
+/* ========================
+ * Client
+ * ====================== */
 
 export class ProductionDatabaseClient extends BaseDatabaseClient {
     private _supabaseClient: SupabaseClient | null = null;
@@ -127,267 +128,180 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
             throw new Error('SUPABASE_SERVICE_ROLE_KEY is required for production');
         }
 
-        // Temporary debug log
+        // Minimal diagnostic (safe)
         // eslint-disable-next-line no-console
         console.log('Supabase client config:', {
             url: supabaseUrl,
             hasServiceKey: Boolean(supabaseKey),
         });
 
-        return createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } });
+        return createClient(supabaseUrl, supabaseKey, {
+            auth: { persistSession: false },
+        });
     }
 
-    /**
-     * Type-safe validation of Supabase query responses with Zod
-     */
-    private validateResponse<T>(
-        data: unknown, 
-        schema: any, 
-        context: string
-    ): { success: true; data: T } | { success: false; error: Error } {
-        try {
-            const result = schema.safeParse(data);
-            if (result.success) {
-                return { success: true, data: result.data };
-            } else {
-                return { 
-                    success: false, 
-                    error: new Error(`Invalid data structure in ${context}. Please try again.`)
-                };
-            }
-        } catch (err) {
-            return { 
-                success: false, 
-                error: new Error(`Data validation failed for ${context}`)
-            };
-        }
+    /* ========================
+     * Validation / Error shaping
+     * ====================== */
+
+    private validate<T>(data: unknown, schema: any, ctx: string): { ok: true; data: T } | { ok: false; err: Error } {
+        const r = schema.safeParse(data);
+        if (r.success) return { ok: true, data: r.data };
+        return { ok: false, err: new Error(`Invalid data structure in ${ctx}`) };
     }
 
-    /**
-     * Type-safe error handling for Supabase operations
-     */
     private handleSupabaseError(error: unknown, context: string): Error {
-        if (isSupabaseError(error)) {
-            // Log full error details for debugging, return user-friendly message
-            console.error('Supabase error details:', {
-                context,
-                message: error.message,
-                details: error.details,
-                code: error.code,
-                hint: error.hint
-            });
-            
-            // Return user-friendly error messages
-            if (error.message?.includes('duplicate key value')) {
-                return new Error('This record already exists.');
-            }
-            if (error.message?.includes('foreign key constraint')) {
-                return new Error('Invalid reference data.');
-            }
-            if (error.message?.includes('check constraint')) {
-                return new Error('Invalid data values.');
-            }
-            
-            return new Error('Database operation failed. Please try again.');
-        } else if (error instanceof Error) {
-            return error;
-        } else {
-            return new Error('An unexpected error occurred.');
+        if (isSupabaseErr(error)) {
+            // eslint-disable-next-line no-console
+            console.error('Supabase error:', { context, ...error });
+            const msg = error.message ?? '';
+            if (/duplicate key value/i.test(msg)) return new Error('duplicate');
+            if (/foreign key/i.test(msg)) return new Error('invalid_fk');
+            if (/permission denied/i.test(msg)) return new Error('permission_denied');
+            return new Error('db_failed');
         }
+        if (error instanceof Error) return error;
+        return new Error('unknown_error');
     }
 
-    /**
-     * Format successful DatabaseResult
-     */
-    private formatSuccess<T>(data: T): DatabaseResult<T> {
-        return { data, error: null };
-    }
+    /* ========================
+     * Access Codes
+     * ====================== */
 
-    /**
-     * Format error DatabaseResult
-     */
-    private formatError<T>(error: Error): DatabaseResult<T> {
-        return { data: null as unknown as T, error };
-    }
-
-    /** ---------- Access Codes ---------- **/
-
-    async getAccessCode(code: string): Promise<DatabaseResult<AccessCodeRow | null>> {
+    async getAccessCode(code: string): Promise<DatabaseResult<AccessCodeRowBase | null>> {
         try {
             const normalized = code.trim().toLowerCase();
-            const args = { _code: normalized, _claim: false };
-
-            const { data, error } = await this.supabaseClient.rpc('rpc_verify_claim_code', args);
+            const { data, error } = await this.supabaseClient.rpc('rpc_verify_claim_code', {
+                _code: normalized,
+                _claim: false,
+            });
 
             if (error) {
-                // If the RPC is unavailable or returns an error (e.g. code already used),
-                // fall back to a direct lookup of the access code. This ensures that
-                // previously claimed codes and environments without the RPC still work.
-                const { data: existing, error: fetchError } = await this.supabaseClient
+                // fallback direct read (RLS safe under service role)
+                const { data: row, error: fetchError } = await this.supabaseClient
                     .from('access_codes')
                     .select('*')
                     .eq('code', normalized)
                     .maybeSingle();
 
-                if (fetchError) {
-                    const handledFetchError = this.handleSupabaseError(fetchError, 'getAccessCodeFallback');
-                    return this.formatError(handledFetchError);
-                }
+                if (fetchError) return asErr(this.handleSupabaseError(fetchError, 'getAccessCode.fallback').message);
+                if (!row) return asOk<AccessCodeRowBase | null>(null);
 
-                if (!existing) {
-                    return this.formatError(new Error('invalid_code'));
-                }
+                const v = this.validate<DbAccessCodeRow>(row, AccessCodeSchema, 'getAccessCode.fallback');
+                if (!v.ok) return asErr(v.err.message);
 
-                const validation = this.validateResponse<DbAccessCodeRow>(existing, AccessCodeSchema, 'getAccessCode');
-                if (!validation.success) {
-                    return this.formatError(validation.error);
-                }
-
-                return this.formatSuccess(mapAccessCodeRow(validation.data));
+                return asOk(mapAccessCodeRow(v.data));
             }
 
-            if (!data) {
-                return this.formatSuccess<AccessCodeRow | null>(null);
-            }
+            const row = normalizeRpcRow<DbAccessCodeRow>(data);
+            if (!row) return asOk<AccessCodeRowBase | null>(null);
 
-            // Validate the RPC response with Zod schema
-            const validation = this.validateResponse<DbAccessCodeRow>(data, AccessCodeSchema, 'getAccessCode');
+            const v = this.validate<DbAccessCodeRow>(row, AccessCodeSchema, 'getAccessCode.rpc');
+            if (!v.ok) return asErr(v.err.message);
 
-            if (!validation.success) {
-                return this.formatError(validation.error);
-            }
-
-            return this.formatSuccess(mapAccessCodeRow(validation.data));
-        } catch (error: unknown) {
-            return this.formatError(this.handleSupabaseError(error, 'getAccessCode'));
+            return asOk(mapAccessCodeRow(v.data));
+        } catch (e) {
+            return asErr(this.handleSupabaseError(e, 'getAccessCode').message);
         }
     }
 
-    async claimAccessCode(code: string, userId: string): Promise<DatabaseResult<AccessCodeRow>> {
+    async claimAccessCode(code: string, userId: string): Promise<DatabaseResult<AccessCodeRowBase>> {
         try {
             const normalized = code.trim().toLowerCase();
-            const args = { _code: normalized, _bind_user_id: userId, _claim: true };
-            
-            const { data, error } = await this.supabaseClient.rpc('rpc_verify_claim_code', args);
-            
+            const { data, error } = await this.supabaseClient.rpc('rpc_verify_claim_code', {
+                _code: normalized,
+                _bind_user_id: userId,
+                _claim: true,
+            });
+
             if (error) {
-                const handledError = this.handleSupabaseError(error, 'claimAccessCode');
-                const msg = error.message || '';
-                
-                // Return specific error types for business logic
-                if (msg.includes('invalid_code')) {
-                    return this.formatError(new Error('invalid_code'));
-                }
-                if (msg.includes('code_already_used')) {
-                    return this.formatError(new Error('code_already_used'));
-                }
-                
-                return this.formatError(handledError);
+                const msg = error.message ?? '';
+                if (/invalid_code/i.test(msg)) return asErr('invalid_code');
+                if (/already_used|code_already_used/i.test(msg)) return asErr('code_already_used');
+                return asErr(this.handleSupabaseError(error, 'claimAccessCode').message);
             }
 
-            if (!data) {
-                return this.formatError(new Error('No data returned from claim operation'));
-            }
+            const row = normalizeRpcRow<DbAccessCodeRow>(data);
+            if (!row) return asErr('claim_failed');
 
-            // Validate the RPC response with Zod schema
-            const validation = this.validateResponse<DbAccessCodeRow>(data, AccessCodeSchema, 'claimAccessCode');
-            
-            if (!validation.success) {
-                return this.formatError(validation.error);
-            }
+            const v = this.validate<DbAccessCodeRow>(row, AccessCodeSchema, 'claimAccessCode.rpc');
+            if (!v.ok) return asErr(v.err.message);
 
-            return this.formatSuccess(mapAccessCodeRow(validation.data));
-        } catch (error: unknown) {
-            return this.formatError(this.handleSupabaseError(error, 'claimAccessCode'));
+            return asOk(mapAccessCodeRow(v.data));
+        } catch (e) {
+            return asErr(this.handleSupabaseError(e, 'claimAccessCode').message);
         }
     }
 
     async markAccessCodeAsUsed(code: string): Promise<DatabaseResult<{ success: true }>> {
         try {
             const normalized = code.trim().toLowerCase();
-            const args = { _code: normalized, _claim: true };
-            // Temporary debug log
-            // eslint-disable-next-line no-console
-            console.log('markAccessCodeAsUsed args:', {
-                keys: Object.keys(args),
-                hasServiceKey: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
+            const { error } = await this.supabaseClient.rpc('rpc_verify_claim_code', {
+                _code: normalized,
+                _claim: true,
             });
-            const { error } = await this.supabaseClient.rpc('rpc_verify_claim_code', args);
             if (error) {
-                const msg = error.message || '';
-                if (msg.includes('invalid_code')) return asErr('invalid_code');
-                if (msg.includes('code_already_used')) return asErr('code_already_used');
-                // eslint-disable-next-line no-console
-                console.error('markAccessCodeAsUsed error:', {
-                    status: (error as any).status,
-                    code: error.code,
-                    message: error.message,
-                });
+                const msg = error.message ?? '';
+                if (/invalid_code/i.test(msg)) return asErr('invalid_code');
+                if (/already_used|code_already_used/i.test(msg)) return asErr('code_already_used');
                 return asErr('server_error');
             }
             return asOk({ success: true });
-        } catch (e: unknown) {
+        } catch {
             return asErr('server_error');
         }
     }
 
-    /** ---------- Users ---------- **/
+    /* ========================
+     * Users
+     * ====================== */
 
-    async createUser(email: string, communityPoolId: number | string, role: string = 'SEEKER'): Promise<DatabaseResult<UserRow>> {
+    async createUser(email: string, communityPoolId: string | number, role: string = 'SEEKER'): Promise<DatabaseResult<UserRow>> {
         try {
             const now = new Date().toISOString();
             const { data, error } = await this.supabaseClient
                 .from('users')
-                .insert({ 
-                    email, 
-                    community_pool_id: communityPoolId, 
-                    role, 
+                .insert({
+                    email: email?.trim().toLowerCase(),
+                    community_pool_id: communityPoolId,
+                    role,
                     is_active: true,
-                    created_at: now, 
-                    updated_at: now 
+                    created_at: now,
+                    updated_at: now,
                 })
                 .select(`
-                    id, email, phone,
-                    community_pool_id,
-                    is_active,
-                    role,
-                    created_at,
-                    updated_at
-                `)
+          id, email, phone,
+          community_pool_id,
+          is_active,
+          role,
+          created_at,
+          updated_at
+        `)
                 .maybeSingle();
 
-            if (error) {
-                return this.formatError(this.handleSupabaseError(error, 'createUser'));
-            }
-            
-            if (!data) {
-                return this.formatError(new Error('Failed to create user - no data returned'));
-            }
+            if (error) return asErr(this.handleSupabaseError(error, 'createUser').message);
+            if (!data) return asErr('create_failed');
 
-            // Validate response with Zod schema
-            const validation = this.validateResponse<UserRow>(data, UserSchema, 'createUser');
-            
-            if (!validation.success) {
-                return this.formatError(validation.error);
-            }
+            const v = this.validate<UserRow>(data, UserSchema, 'createUser.select');
+            if (!v.ok) return asErr(v.err.message);
 
-            return this.formatSuccess(validation.data);
-        } catch (error: unknown) {
-            return this.formatError(this.handleSupabaseError(error, 'createUser'));
+            return asOk(v.data);
+        } catch (e) {
+            return asErr(this.handleSupabaseError(e, 'createUser').message);
         }
     }
 
     async createUserWithId(
         id: string | number,
         email: string,
-        communityPoolId: number | string,
-        role: string = 'SEEKER'
+        communityPoolId: string | number,
+        role: string = 'SEEKER',
     ): Promise<DatabaseResult<UserData>> {
         try {
             const now = new Date().toISOString();
             const { data, error } = await this.supabaseClient
                 .from('users')
-                .insert({ id, email, community_pool_id: communityPoolId, role, created_at: now, updated_at: now })
+                .insert({ id, email: email?.trim().toLowerCase(), community_pool_id: communityPoolId, role, created_at: now, updated_at: now })
                 .select(`
           id, email,
           communityPoolId:community_pool_id,
@@ -399,8 +313,8 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
             if (error) {
                 const msg = error.message ?? '';
-                if (/duplicate|unique|already exists/i.test(msg)) {
-                    // Return existing by id or email
+                if (/duplicate|unique|exists/i.test(msg)) {
+                    // try byId
                     const byId = await this.supabaseClient
                         .from('users')
                         .select(`
@@ -411,9 +325,9 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
             `)
                         .eq('id', id)
                         .maybeSingle();
-
                     if (byId.data) return asOk(byId.data as UserData);
 
+                    // try byEmail
                     const byEmail = await this.supabaseClient
                         .from('users')
                         .select(`
@@ -422,11 +336,11 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
               createdAt:created_at,
               updatedAt:updated_at
             `)
-                        .eq('email', email)
+                        .eq('email', email?.trim().toLowerCase())
                         .maybeSingle();
 
                     if (byEmail.data) {
-                        // Ensure updated_at is set (don't attempt to change id)
+                        // ensure ping update
                         const patched = await this.supabaseClient
                             .from('users')
                             .update({ updated_at: now })
@@ -438,17 +352,15 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 updatedAt:updated_at
               `)
                             .maybeSingle();
-
-                        if (patched.data) return asOk(patched.data as UserData);
-                        return asOk(byEmail.data as UserData);
+                        return asOk((patched.data ?? byEmail.data) as UserData);
                     }
                 }
                 return asErr(msg || 'createUserWithId failed');
             }
 
-            if (!data) return asErr('Failed to create user');
+            if (!data) return asErr('createUserWithId failed');
             return asOk(data as UserData);
-        } catch (e: unknown) {
+        } catch (e) {
             return asErr(String(e) ?? 'createUserWithId failed');
         }
     }
@@ -458,20 +370,19 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
             const { data, error } = await this.supabaseClient
                 .from('users')
                 .select('id, email, role, community_pool_id')
-                .eq('email', email)
+                .eq('email', email?.trim().toLowerCase())
                 .maybeSingle();
 
             if (error) return asErr(error.message);
-            if (data) {
-                return asOk({
-                    id: data.id,
-                    email: data.email,
-                    role: data.role,
-                    communityPoolId: data.community_pool_id,
-                } as UserData);
-            }
-            return asOk(null);
-        } catch (e: unknown) {
+            if (!data) return asOk(null);
+
+            return asOk({
+                id: data.id,
+                email: data.email,
+                role: data.role,
+                communityPoolId: data.community_pool_id,
+            } as UserData);
+        } catch (e) {
             return asErr(String(e) ?? 'getUserByEmail failed');
         }
     }
@@ -485,22 +396,21 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 .maybeSingle();
 
             if (error) return asErr(error.message);
-            if (data) {
-                return asOk({
-                    id: data.id,
-                    email: data.email,
-                    role: data.role,
-                    communityPoolId: data.community_pool_id,
-                    isActive: data.is_active,
-                } as UserData);
-            }
-            return asOk(null);
-        } catch (e: unknown) {
+            if (!data) return asOk(null);
+
+            return asOk({
+                id: data.id,
+                email: data.email,
+                role: data.role,
+                communityPoolId: data.community_pool_id,
+                isActive: data.is_active,
+            } as UserData);
+        } catch (e) {
             return asErr(String(e) ?? 'getUserById failed');
         }
     }
 
-    async getUsersByCommunityPool(poolId: number | string): Promise<DatabaseResult<UserData[]>> {
+    async getUsersByCommunityPool(poolId: string | number): Promise<DatabaseResult<UserData[]>> {
         try {
             const { data, error } = await this.supabaseClient
                 .from('users')
@@ -513,8 +423,8 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 .eq('community_pool_id', poolId);
 
             if (error) return asErr(error.message);
-            return asOk(((data ?? []) as unknown) as UserData[]);
-        } catch (e: unknown) {
+            return asOk((data ?? []) as unknown as UserData[]);
+        } catch (e) {
             return asErr(String(e) ?? 'getUsersByCommunityPool failed');
         }
     }
@@ -522,20 +432,16 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     async getUsersByAccessCode(accessCode: string): Promise<DatabaseResult<UserData[]>> {
         try {
             const normalized = accessCode.trim().toLowerCase();
-            // Temporary debug log
-            // eslint-disable-next-line no-console
-            console.log('getUsersByAccessCode debug:', { normalized });
-            const { data: row, error: codeErr } = await this.supabaseClient.rpc('rpc_verify_claim_code', {
-                _code: normalized,
-                _claim: false,
-            });
-
-            if (codeErr) return asErr(codeErr.message);
-            if (!row) return asErr('invalid_code');
-            const accessCodeData: any = row;
-            if (accessCodeData.use_count > 0) return asErr('code_already_used');
-
             const { data, error } = await this.supabaseClient
+                .from('access_codes')
+                .select('community_pool_id')
+                .eq('code', normalized)
+                .maybeSingle();
+
+            if (error) return asErr(error.message);
+            if (!data?.community_pool_id) return asErr('invalid_code');
+
+            const { data: users, error: uerr } = await this.supabaseClient
                 .from('users')
                 .select(`
           id, email,
@@ -543,11 +449,11 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
           createdAt:created_at,
           updatedAt:updated_at
         `)
-                .eq('community_pool_id', accessCodeData.community_pool_id);
+                .eq('community_pool_id', data.community_pool_id);
 
-            if (error) return asErr(error.message);
-            return asOk(((data ?? []) as unknown) as UserData[]);
-        } catch (e: unknown) {
+            if (uerr) return asErr(uerr.message);
+            return asOk((users ?? []) as unknown as UserData[]);
+        } catch (e) {
             return asErr(String(e) ?? 'getUsersByAccessCode failed');
         }
     }
@@ -555,22 +461,24 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     async upsertUserOnAuth(userId: string, email: string, communityPoolId?: string): Promise<DatabaseResult<UserData>> {
         try {
             const now = new Date().toISOString();
-            const payload: any = {
+            const payload: Record<string, unknown> = {
                 id: userId,
-                email,
+                email: email?.trim().toLowerCase(),
                 is_active: true,
                 updated_at: now,
             };
             if (communityPoolId) payload.community_pool_id = communityPoolId;
+
             const { data, error } = await this.supabaseClient
                 .from('users')
                 .upsert(payload, { onConflict: 'id' })
                 .select(`id, email, communityPoolId:community_pool_id, isActive:is_active`)
                 .maybeSingle();
+
             if (error) return asErr(error.message);
             if (!data) return asErr('upsert_failed');
             return asOk(data as UserData);
-        } catch (e: unknown) {
+        } catch (e) {
             return asErr(String(e) ?? 'upsertUserOnAuth failed');
         }
     }
@@ -582,16 +490,20 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 .select('id, user_id')
                 .eq('user_id', userId)
                 .maybeSingle();
+
             if (error) return asErr(error.message);
             if (data) return asOk({ id: data.id, userId } as ProfileData);
+
+            const now = new Date().toISOString();
             const { data: inserted, error: insertErr } = await this.supabaseClient
                 .from('profiles')
-                .insert({ user_id: userId, first_name: 'Unknown', is_complete: false })
+                .insert({ id: genId(), user_id: userId, first_name: 'Unknown', is_complete: false, created_at: now, updated_at: now })
                 .select('id, user_id')
                 .maybeSingle();
+
             if (insertErr) return asErr(insertErr.message);
             return asOk({ id: inserted?.id, userId } as ProfileData);
-        } catch (e: unknown) {
+        } catch (e) {
             return asErr(String(e) ?? 'ensureProfileExists failed');
         }
     }
@@ -600,18 +512,21 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         try {
             const { data, error } = await this.supabaseClient
                 .from('users')
-                .update({ is_active: isActive })
+                .update({ is_active: isActive, updated_at: new Date().toISOString() })
                 .eq('id', userId)
                 .select('is_active')
                 .maybeSingle();
+
             if (error) return asErr(error.message);
             return asOk({ isActive: data!.is_active });
-        } catch (e: unknown) {
+        } catch (e) {
             return asErr(String(e) ?? 'setUserActiveStatus failed');
         }
     }
 
-    /** ---------- Profiles ---------- **/
+    /* ========================
+     * Profiles
+     * ====================== */
 
     async getProfileByUserId(userId: string | number): Promise<DatabaseResult<any>> {
         try {
@@ -623,7 +538,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
             if (error) return asErr(error.message);
             return asOk(data ? this.mapProfileRow(data) : null);
-        } catch (e: unknown) {
+        } catch (e) {
             return asErr(String(e) ?? 'getProfileByUserId failed');
         }
     }
@@ -631,15 +546,11 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     async upsertProfilePhase1(userId: string | number, payload: any): Promise<DatabaseResult<any>> {
         try {
             const now = new Date().toISOString();
-
-            // Validate required fields
-            for (const field of ['firstName', 'lastName', 'age', 'gender', 'city']) {
+            for (const field of ['firstName', 'lastName', 'age', 'gender', 'city'] as const) {
                 if (payload[field] === undefined || payload[field] === null || payload[field] === '') {
-                    return asErr(`Required field '${field}' is missing or empty`);
+                    return asErr(`missing_${field}`);
                 }
             }
-
-            // Find existing profile
             const { data: existing } = await this.supabaseClient
                 .from('profiles')
                 .select('id')
@@ -658,24 +569,12 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 hijab_view: payload.hijabView ?? null,
                 education_level: payload.educationLevel ?? null,
                 smoking_view: payload.smokingView ?? null,
-                has_children:
-                    payload.hasChildren === undefined || payload.hasChildren === null
-                        ? false
-                        : typeof payload.hasChildren === 'string'
-                            ? payload.hasChildren === 'true'
-                            : Boolean(payload.hasChildren),
-                wants_children:
-                    payload.wantsChildren === undefined || payload.wantsChildren === null
-                        ? false
-                        : typeof payload.wantsChildren === 'string'
-                            ? payload.wantsChildren === 'true'
-                            : Boolean(payload.wantsChildren),
+                has_children: typeof payload.hasChildren === 'string' ? payload.hasChildren === 'true' : !!payload.hasChildren,
+                wants_children: typeof payload.wantsChildren === 'string' ? payload.wantsChildren === 'true' : !!payload.wantsChildren,
                 updated_at: now,
             };
 
-            if (processed.age < 18 || processed.age > 100) {
-                return asErr('Age must be between 18 and 100');
-            }
+            if (processed.age < 18 || processed.age > 100) return asErr('invalid_age');
 
             if (existing) {
                 const upd = await this.supabaseClient
@@ -684,17 +583,15 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                     .eq('user_id', userId)
                     .select(PROFILE_SELECT_FIELDS)
                     .maybeSingle();
-
                 if (upd.error) return asErr(upd.error.message);
                 return asOk(upd.data ? this.mapProfileRow(upd.data) : null);
             } else {
-                const explicitId = genId();
                 const insertData = {
-                    id: explicitId,
+                    id: genId(),
                     user_id: userId,
                     ...processed,
                     created_at: now,
-                    // required default rankings
+                    // default ranks
                     deen_rank: 1,
                     family_rank: 2,
                     career_rank: 3,
@@ -702,17 +599,15 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                     lifestyle_rank: 5,
                     is_complete: false,
                 };
-
                 const ins = await this.supabaseClient
                     .from('profiles')
                     .insert(insertData)
                     .select(PROFILE_SELECT_FIELDS)
                     .maybeSingle();
-
                 if (ins.error) return asErr(ins.error.message);
                 return asOk(ins.data ? this.mapProfileRow(ins.data) : null);
             }
-        } catch (e: unknown) {
+        } catch (e) {
             return asErr(String(e) ?? 'upsertProfilePhase1 failed');
         }
     }
@@ -720,7 +615,6 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     async upsertProfilePhase2(userId: string | number, payload: any): Promise<DatabaseResult<any>> {
         try {
             const now = new Date().toISOString();
-
             const { data: existing } = await this.supabaseClient
                 .from('profiles')
                 .select('id')
@@ -728,11 +622,11 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 .maybeSingle();
 
             const updatePayload = {
-                deen_rank: payload.deenRank != null ? payload.deenRank : null,
-                family_rank: payload.familyRank != null ? payload.familyRank : null,
-                career_rank: payload.careerRank != null ? payload.careerRank : null,
-                financial_stability_rank: payload.financialStabilityRank != null ? payload.financialStabilityRank : null,
-                lifestyle_rank: payload.lifestyleRank != null ? payload.lifestyleRank : null,
+                deen_rank: payload.deenRank ?? null,
+                family_rank: payload.familyRank ?? null,
+                career_rank: payload.careerRank ?? null,
+                financial_stability_rank: payload.financialStabilityRank ?? null,
+                lifestyle_rank: payload.lifestyleRank ?? null,
                 is_complete: true,
                 completed_at: now,
                 updated_at: now,
@@ -745,13 +639,11 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                     .eq('user_id', userId)
                     .select(PROFILE_SELECT_FIELDS)
                     .maybeSingle();
-
                 if (upd.error) return asErr(upd.error.message);
                 return asOk(upd.data ? this.mapProfileRow(upd.data) : null);
             } else {
-                const explicitId = genId();
                 const insertData = {
-                    id: explicitId,
+                    id: genId(),
                     user_id: userId,
                     first_name: 'Unknown',
                     last_name: 'Unknown',
@@ -769,52 +661,50 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                     created_at: now,
                     ...updatePayload,
                 };
-
                 const ins = await this.supabaseClient
                     .from('profiles')
                     .insert(insertData)
                     .select(PROFILE_SELECT_FIELDS)
                     .maybeSingle();
-
                 if (ins.error) return asErr(ins.error.message);
                 return asOk(ins.data ? this.mapProfileRow(ins.data) : null);
             }
-        } catch (e: unknown) {
+        } catch (e) {
             return asErr(String(e) ?? 'upsertProfilePhase2 failed');
         }
     }
 
-    /** ---------- Pools & Health ---------- **/
+    /* ========================
+     * Pools & Health
+     * ====================== */
 
-    async getCommunityPoolById(poolId: number | string): Promise<DatabaseResult<any>> {
+    async getCommunityPoolById(poolId: string | number): Promise<DatabaseResult<any>> {
         try {
             const { data, error } = await this.supabaseClient
                 .from('community_pools')
                 .select('id, name, location, description')
                 .eq('id', poolId)
                 .maybeSingle();
-
             if (error) return asErr(error.message);
             return asOk(data ?? null);
-        } catch (e: unknown) {
+        } catch (e) {
             return asErr(String(e) ?? 'getCommunityPoolById failed');
         }
     }
 
     async healthCheck(): Promise<{ status: 'ok' | 'error'; database: 'sqlite' | 'supabase'; message?: string }> {
         try {
-            const { error } = await this.supabaseClient
-                .from('users')
-                .select('*', { count: 'exact', head: true });
-
+            const { error } = await this.supabaseClient.from('users').select('*', { count: 'exact', head: true });
             if (error) return { status: 'error', database: 'supabase', message: error.message };
             return { status: 'ok', database: 'supabase' };
-        } catch (e: unknown) {
+        } catch (e) {
             return { status: 'error', database: 'supabase', message: String(e) ?? 'Unknown error' };
         }
     }
 
-    /** ---------- Partner Preferences ---------- **/
+    /* ========================
+     * Partner Preferences
+     * ====================== */
 
     async getPartnerPreferences(userId: string | number): Promise<DatabaseResult<any>> {
         try {
@@ -824,9 +714,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 .eq('user_id', userId)
                 .maybeSingle();
 
-            if (result.error && result.error.code !== 'PGRST116') {
-                return asErr(result.error.message);
-            }
+            if (result.error && result.error.code !== 'PGRST116') return asErr(result.error.message);
 
             const data = result.data
                 ? {
@@ -844,7 +732,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 : null;
 
             return asOk(data);
-        } catch (e: unknown) {
+        } catch (e) {
             return asErr(String(e) ?? 'getPartnerPreferences failed');
         }
     }
@@ -866,8 +754,8 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 accept_smoking: payload.acceptSmoking ? JSON.stringify(payload.acceptSmoking) : null,
                 accept_has_children: payload.acceptHasChildren ? JSON.stringify(payload.acceptHasChildren) : null,
                 accept_wants_children: payload.acceptWantsChildren ? JSON.stringify(payload.acceptWantsChildren) : null,
-                age_min: payload.ageMin || null,
-                age_max: payload.ageMax || null,
+                age_min: payload.ageMin ?? null,
+                age_max: payload.ageMax ?? null,
                 importance_overrides: payload.importanceOverrides ? JSON.stringify(payload.importanceOverrides) : null,
                 deal_breakers: payload.dealBreakers ? JSON.stringify(payload.dealBreakers) : null,
                 updated_at: new Date().toISOString(),
@@ -880,26 +768,25 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                     .eq('user_id', userId)
                     .select(PARTNER_PREFS_SELECT)
                     .maybeSingle();
-
                 if (upd.error) return asErr(upd.error.message);
                 return asOk(upd.data);
             } else {
-                const explicitId = genId();
                 const ins = await this.supabaseClient
                     .from('partner_preferences')
-                    .insert({ id: explicitId, ...preferencesData, created_at: new Date().toISOString() })
+                    .insert({ id: genId(), ...preferencesData, created_at: new Date().toISOString() })
                     .select(PARTNER_PREFS_SELECT)
                     .maybeSingle();
-
                 if (ins.error) return asErr(ins.error.message);
                 return asOk(ins.data);
             }
-        } catch (e: unknown) {
+        } catch (e) {
             return asErr(String(e) ?? 'upsertPartnerPreferences failed');
         }
     }
 
-    /** ---------- Matching data ---------- **/
+    /* ========================
+     * Matching data
+     * ====================== */
 
     async getMatchingCandidates(filters: { communityPoolId: string; seekerId: string; gender: string }): Promise<DatabaseResult<any[]>> {
         try {
@@ -934,7 +821,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
             if (result.error) return asErr(result.error.message);
             return asOk(result.data || []);
-        } catch (e: unknown) {
+        } catch (e) {
             return asErr(String(e) ?? 'getMatchingCandidates failed');
         }
     }
@@ -964,7 +851,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
             if (result.error) return asErr(result.error.message);
             return asOk(result.data ?? null);
-        } catch (e: unknown) {
+        } catch (e) {
             return asErr(String(e) ?? 'getProfileForMatching failed');
         }
     }
@@ -992,7 +879,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
             }));
 
             return asOk(prefs);
-        } catch (e: unknown) {
+        } catch (e) {
             return asErr(String(e) ?? 'getCandidatePreferences failed');
         }
     }
@@ -1023,7 +910,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
             if (error) return asErr(error.message);
             return asOk(data);
-        } catch (e: unknown) {
+        } catch (e) {
             return asErr(String(e) ?? 'insertMatchHistory failed');
         }
     }
@@ -1040,7 +927,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
             if (error) return asErr(error.message);
             return asOk((data?.matchRound as number) || 0);
-        } catch (e: unknown) {
+        } catch (e) {
             return asErr(String(e) ?? 'getMaxMatchRound failed');
         }
     }
@@ -1055,7 +942,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
             if (error) return asErr(error.message);
             return asOk((data?.communityPoolId as string) ?? null);
-        } catch (e: unknown) {
+        } catch (e) {
             return asErr(String(e) ?? 'getUserCommunityPool failed');
         }
     }
@@ -1086,7 +973,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 : null;
 
             return asOk(data);
-        } catch (e: unknown) {
+        } catch (e) {
             return asErr(String(e) ?? 'getCandidatePreferencesSingle failed');
         }
     }
@@ -1101,7 +988,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
             if (error) return asErr(error.message);
             return asOk(data);
-        } catch (e: unknown) {
+        } catch (e) {
             return asErr(String(e) ?? 'insertMatchRecord failed');
         }
     }
@@ -1116,7 +1003,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
             if (error) return asErr(error.message);
             return asOk(data);
-        } catch (e: unknown) {
+        } catch (e) {
             return asErr(String(e) ?? 'insertMatchExplanation failed');
         }
     }
@@ -1135,20 +1022,17 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
             if (error) return asErr(error.message);
             return asOk(data);
-        } catch (e: unknown) {
+        } catch (e) {
             return asErr(String(e) ?? 'updateMatchRound failed');
         }
     }
 
     async getAllCommunityPools(): Promise<DatabaseResult<any[]>> {
         try {
-            const { data, error } = await this.supabaseClient
-                .from('community_pools')
-                .select('id');
-
+            const { data, error } = await this.supabaseClient.from('community_pools').select('id');
             if (error) return asErr(error.message);
             return asOk(data ?? []);
-        } catch (e: unknown) {
+        } catch (e) {
             return asErr(String(e) ?? 'getAllCommunityPools failed');
         }
     }
@@ -1167,7 +1051,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
             if (error) return asErr(error.message);
             return asOk(data ?? []);
-        } catch (e: unknown) {
+        } catch (e) {
             return asErr(String(e) ?? 'getActiveSeekers failed');
         }
     }
@@ -1179,10 +1063,9 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                 .select('is_active')
                 .eq('id', userId)
                 .maybeSingle();
+
             if (userErr) return asErr(userErr.message);
-            if (!userRow || userRow.is_active === false) {
-                return { data: [], error: { message: 'account_suspended' } };
-            }
+            if (!userRow || userRow.is_active === false) return { data: [], error: { message: 'account_suspended' } };
 
             const { data, error } = await this.supabaseClient
                 .from('matches')
@@ -1225,107 +1108,97 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
             }));
 
             return asOk(matches);
-        } catch (e: unknown) {
+        } catch (e) {
             return asErr(String(e) ?? 'getMatchesForSeeker failed');
         }
     }
 
-    async verifyAccessCode(code: string): Promise<DatabaseResult<any>> {
+    /* ========================
+     * Access-code “always login” flow
+     * ====================== */
+
+    async verifyAccessCode(code: string): Promise<DatabaseResult<{ next: 'collect_contact' | 'phase1' | 'phase2' | 'dashboard'; authToken: string }>> {
         try {
-            const r = await this.supabaseClient.rpc('rpc_verify_claim_code', {
-                _code: code.trim().toLowerCase(),
-                _claim: false,
-            });
-            if (r.error) return { data: null, error: { message: 'server_error' } };
-            
-            const accessCodeData = r.data?.[0];
-            if (!accessCodeData) {
-                return { data: null, error: { message: 'invalid_code' } };
+            const normalized = code.trim().toLowerCase();
+
+            // 1) Lookup via RPC (works if function exists), otherwise fallback table query
+            const rpc = await this.supabaseClient.rpc('rpc_verify_claim_code', { _code: normalized, _claim: false });
+            if (rpc.error && rpc.error.code && rpc.error.code !== 'PGRST202') {
+                // real failure (permissions etc.)
+                return { data: null as any, error: { message: 'server_error' } };
             }
-            
-            const isUsed = accessCodeData.is_used ?? false;
-            const authToken = await this.issueAuthTokenForCode(accessCodeData);
-            
-            if (!isUsed) {
-                return { data: { next: 'collect_contact', authToken }, error: null };
+
+            let row = normalizeRpcRow<DbAccessCodeRow>(rpc.data);
+            if (!row) {
+                const fb = await this.supabaseClient
+                    .from('access_codes')
+                    .select('*')
+                    .eq('code', normalized)
+                    .maybeSingle();
+                if (fb.error) return asErr('server_error');
+                row = fb.data as DbAccessCodeRow | null;
             }
-            
-            // For used codes, check the user's profile completion status
-            try {
-                const userId = await this.userIdFromToken(authToken);
-                const profileResult = await this.getProfileByUserId(userId);
-                
-                if (profileResult.error || !profileResult.data) {
-                    // No profile found - ensure we create one
-                    await this.ensureProfileExists(userId);
-                    return { data: { next: 'phase1', authToken }, error: null };
-                }
-                
-                const profile = profileResult.data;
-                
-                // Check if contact info exists - we get email from the user record, not profile
-                const userResult = await this.getUserById(userId);
-                const userEmail = userResult.data?.email;
-                
-                // If email is still temporary, redirect to collect contact
-                if (!userEmail || userEmail.includes('@nawaah.local')) {
-                    return { data: { next: 'collect_contact', authToken }, error: null };
-                }
-                
-                // Check if profile is marked as complete (this gets set to true when phase2 is completed)
-                if (profile.isComplete) {
-                    return { data: { next: 'dashboard', authToken }, error: null };
-                }
-                
-                // Check if phase1 info exists
-                if (!profile.firstName || !profile.lastName || !profile.age || !profile.city || !profile.gender) {
-                    return { data: { next: 'phase1', authToken }, error: null };
-                }
-                
-                // If phase1 is complete but profile is not marked complete, go to phase2
-                return { data: { next: 'phase2', authToken }, error: null };
-            } catch (profileError) {
-                // If we can't check profile status, ensure profile exists and start from phase1
-                try {
-                    const userId = await this.userIdFromToken(authToken);
-                    await this.ensureProfileExists(userId);
-                } catch {
-                    // Ignore profile creation errors
-                }
-                return { data: { next: 'phase1', authToken }, error: null };
+            if (!row) return asErr('invalid_code');
+
+            // 2) Issue a deterministic auth token backed by a stable user (owner_user_id)
+            const authToken = await this.issueAuthTokenForCode(row);
+
+            // 3) Decide next step based on email & profile completeness
+            const userId = await this.userIdFromToken(authToken);
+
+            // Contact email present?
+            const userRes = await this.getUserById(userId);
+            const email = userRes.data?.email ?? '';
+            const hasRealEmail = !!email && !/@nawaah\.local$/i.test(email);
+
+            if (!hasRealEmail) {
+                return asOk({ next: 'collect_contact', authToken });
             }
-        } catch (err: unknown) {
-            const msg = String(err) || '';
-            if (msg.includes('invalid_code')) return { data: null, error: { message: 'invalid_code' } };
-            if (msg.includes('code_already_used')) return { data: null, error: { message: 'code_already_used' } };
-            return { data: null, error: { message: 'server_error' } };
+
+            // Profile status
+            const profileRes = await this.getProfileByUserId(userId);
+            const profile = profileRes.data;
+
+            if (!profile) {
+                await this.ensureProfileExists(userId); // best-effort
+                return asOk({ next: 'phase1', authToken });
+            }
+
+            if (profile.isComplete) {
+                return asOk({ next: 'dashboard', authToken });
+            }
+
+            // Phase 1 presence?
+            const hasPhase1Core =
+                !!profile.firstName &&
+                !!profile.lastName &&
+                !!profile.age &&
+                !!profile.gender &&
+                !!profile.city;
+
+            if (!hasPhase1Core) return asOk({ next: 'phase1', authToken });
+            return asOk({ next: 'phase2', authToken });
+        } catch (e) {
+            const msg = (e as Error)?.message ?? '';
+            if (/invalid_code/i.test(msg)) return asErr('invalid_code');
+            if (/code_already_used/i.test(msg)) return asErr('code_already_used');
+            return asErr('server_error');
         }
     }
 
-    async getProfileStatus(userId: string | number): Promise<DatabaseResult<any>> {
+    async getProfileStatus(userId: string | number): Promise<DatabaseResult<{ hasProfile: boolean; isComplete: boolean }>> {
         try {
             const profileResult = await this.getProfileByUserId(userId);
-            
-            if (profileResult.error) {
-                return { data: { hasProfile: false, isComplete: false }, error: null };
-            }
-            
+            if (profileResult.error) return asOk({ hasProfile: false, isComplete: false });
             const profile = profileResult.data;
-            
-            if (!profile) {
-                return { data: { hasProfile: false, isComplete: false }, error: null };
-            }
-            
-            // Use the database's isComplete field which gets set to true when phase2 is completed
-            const isComplete = profile.isComplete || false;
-            
-            return { data: { hasProfile: true, isComplete }, error: null };
-        } catch (error) {
-            return { data: null, error: { message: error instanceof Error ? error.message : 'Unknown error' } };
+            if (!profile) return asOk({ hasProfile: false, isComplete: false });
+            return asOk({ hasProfile: true, isComplete: !!profile.isComplete });
+        } catch (e) {
+            return asErr((e as Error)?.message ?? 'profile_status_failed');
         }
     }
 
-    async saveContactForCurrentUser({ token, email, phone }: { token: string; email: string; phone?: string }): Promise<DatabaseResult<any>> {
+    async saveContactForCurrentUser({ token, email, phone }: { token: string; email: string; phone?: string }): Promise<DatabaseResult<{ success: true }>> {
         try {
             const userId = await this.userIdFromToken(token);
             await this.supabaseClient
@@ -1336,148 +1209,105 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                     updated_at: new Date().toISOString(),
                 })
                 .eq('id', userId);
+
+            // Bind code → user (idempotent)
             const codeRow = await this.lookupCodeByUser(userId);
-            if (codeRow) {
+            if (codeRow?.code) {
                 await this.supabaseClient.rpc('rpc_verify_claim_code', {
                     _code: codeRow.code,
                     _bind_user_id: userId,
                     _claim: true,
                 });
             }
-            return { data: { success: true }, error: null };
-        } catch (error) {
-            return { data: null, error: { message: error instanceof Error ? error.message : 'Unknown error' } };
+            return asOk({ success: true });
+        } catch (e) {
+            return asErr((e as Error)?.message ?? 'contact_save_failed');
         }
     }
 
-
     async isUserActive(token: string) {
         const userId = await this.userIdFromToken(token);
-        const { data } = await this.supabaseClient
-            .from('users')
-            .select('is_active')
-            .eq('id', userId)
-            .maybeSingle();
+        const { data } = await this.supabaseClient.from('users').select('is_active').eq('id', userId).maybeSingle();
         return data?.is_active !== false;
     }
 
     async userIdFromToken(token: string): Promise<string> {
-        // Extract user ID from our simple token format
-        if (token.startsWith('nawaah_token:')) {
-            return token.replace('nawaah_token:', '');
-        }
-        // Fallback for invalid tokens - this should not happen in normal flow
+        if (token.startsWith('nawaah_token:')) return token.replace('nawaah_token:', '');
         throw new Error('Invalid or expired token');
     }
 
     protected async issueAuthTokenForCode(row: any): Promise<string> {
-        // Create a simple token that encodes the user ID
-        // In production, this should be a proper JWT with signing
-        let userId = row?.owner_user_id;
-        
-        // If no owner_user_id exists, we need to create or find the consistent user for this access code
+        let userId = row?.owner_user_id as string | null;
+
         if (!userId) {
-            // For consistent user identity, generate a deterministic UUID based on the access code
-            // This ensures the same access code always maps to the same user
             userId = this.generateDeterministicUserId(row?.code);
-            
-            // Check if this user already exists
-            const { data: existingUser } = await this.supabaseClient
-                .from('users')
-                .select('id')
-                .eq('id', userId)
-                .maybeSingle();
-            
-            if (!existingUser) {
-                // Create a minimal user record with deterministic ID
-                const { error } = await this.supabaseClient
-                    .from('users')
-                    .insert({
-                        id: userId,
-                        email: `temp-${row?.code?.toLowerCase() || userId}@nawaah.local`,
-                        community_pool_id: row?.community_pool_id || 1,
-                        created_at: new Date().toISOString(),
-                        updated_at: new Date().toISOString()
-                    });
-                    
-                if (error && !error.message.includes('duplicate key')) {
-                    throw new Error(`Failed to create user: ${error.message}`);
+            // ensure user exists (idempotent)
+            const existing = await this.supabaseClient.from('users').select('id').eq('id', userId).maybeSingle();
+            if (!existing.data) {
+                const now = new Date().toISOString();
+                const ins = await this.supabaseClient.from('users').insert({
+                    id: userId,
+                    email: `temp-${(row?.code ?? userId).toLowerCase()}@nawaah.local`,
+                    community_pool_id: row?.community_pool_id ?? null,
+                    is_active: true,
+                    created_at: now,
+                    updated_at: now,
+                });
+                if (ins.error && !/duplicate/i.test(ins.error.message ?? '')) {
+                    throw new Error(`Failed to create user: ${ins.error.message}`);
                 }
             }
-            
-            // Update the access code to associate it with the consistent user
+            // bind access code to the owner user id (ignore updated_at if not present)
             await this.supabaseClient
                 .from('access_codes')
-                .update({ 
-                    owner_user_id: userId,
-                    updated_at: new Date().toISOString()
-                })
+                .update({ owner_user_id: userId })
                 .eq('code', row?.code);
         }
-        
+
         return `nawaah_token:${userId}`;
     }
 
-    /**
-     * Generate a deterministic user ID based on access code
-     * This ensures the same access code always maps to the same user
-     */
     private generateDeterministicUserId(accessCode: string): string {
-        if (!accessCode) {
-            return genId(); // Fallback for invalid codes
-        }
-        
-        // Create a consistent UUID based on the access code
-        // Using a simple hash-based approach for deterministic UUID generation
+        if (!accessCode) return genId();
         const hash = this.hashString(accessCode.toLowerCase());
-        
-        // Format as UUID v4 style (with proper format but deterministic content)
+        // format pseudo-v4
         return [
             hash.substring(0, 8),
             hash.substring(8, 12),
-            '4' + hash.substring(13, 16), // UUID v4 indicator
-            '8' + hash.substring(17, 20), // UUID variant indicator  
-            hash.substring(20, 32)
+            '4' + hash.substring(13, 16),
+            '8' + hash.substring(17, 20),
+            hash.substring(20, 32),
         ].join('-');
     }
 
-    /**
-     * Simple hash function for deterministic ID generation
-     */
     private hashString(str: string): string {
-        let hash = 0;
-        if (str.length === 0) return '00000000000000000000000000000000';
-        
+        let h = 0;
         for (let i = 0; i < str.length; i++) {
-            const char = str.charCodeAt(i);
-            hash = ((hash << 5) - hash) + char;
-            hash = hash & hash; // Convert to 32bit integer
+            h = ((h << 5) - h) + str.charCodeAt(i);
+            h |= 0;
         }
-        
-        // Convert to hex and pad to 32 characters
-        const hex = Math.abs(hash).toString(16);
-        const padded = '0'.repeat(32 - hex.length) + hex;
-        
-        return padded.substring(0, 32);
+        const hex = Math.abs(h).toString(16);
+        return (hex.padStart(32, '0')).slice(0, 32);
     }
 
     protected async lookupCodeByUser(userId: string) {
+        // Access codes bind to owner_user_id (not user_id)
         const { data } = await this.supabaseClient
             .from('access_codes')
             .select('code')
-            .eq('user_id', userId)
+            .eq('owner_user_id', userId)
             .maybeSingle();
-        return data;
+        return data as { code: string } | null;
     }
 
     async close(): Promise<void> {
-        // no-op for Supabase client
+        // no-op
     }
 
-    /** ---------- Row mappers ---------- **/
-    // Must be protected or public to be compatible with BaseDatabaseClient (not private).
+    /* ========================
+     * Row mapper
+     * ====================== */
     protected mapProfileRow(row: any) {
-        // Row already camelCased via SELECT aliases; keep as-is for now
-        return row;
+        return row; // already camel-cased by SELECT aliases
     }
 }
