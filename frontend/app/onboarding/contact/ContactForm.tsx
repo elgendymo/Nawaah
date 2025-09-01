@@ -15,12 +15,20 @@ export default function ContactForm() {
   const [phone, setPhone] = useState<string>('');
   const [error, setError] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isEmailValid, setIsEmailValid] = useState<boolean>(true);
   const router = useRouter();
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setIsLoading(true);
     setError('');
+
+    if (!/\S+@\S+\.\S+/.test(email)) {
+      setIsEmailValid(false);
+      setError('Please enter a valid email.');
+      setIsLoading(false);
+      return;
+    }
     try {
       if (!FLAGS.NEW_ACCESS_FLOW) {
         const res = await saveContact({ email, phone });
@@ -77,9 +85,9 @@ export default function ContactForm() {
   return (
     <form onSubmit={handleSubmit} className="card space-y-4 max-w-md mx-auto">
       <div className="text-center mb-4">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">Contact details</h1>
+        <h1 className="text-3xl font-bold text-gray-900 mb-2">Stay in touch</h1>
         <p className="text-gray-600 text-sm">
-          We only use your email/phone to update you about your matchmaking progress. No spam, no sharing.
+          We'll use your email and phone only to send updates about your match progress.
         </p>
       </div>
       <div>
@@ -90,9 +98,14 @@ export default function ContactForm() {
           id="email"
           type="email"
           required
-          className="input-field"
+          className={`input-field ${isEmailValid ? '' : 'border-red-500 focus:ring-red-500 focus:border-red-500'}`}
           value={email}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+            setEmail(e.target.value);
+            setIsEmailValid(/\S+@\S+\.\S+/.test(e.target.value));
+            if (error) setError('');
+          }}
+          aria-invalid={!isEmailValid}
           aria-describedby={error ? 'contact-error' : undefined}
         />
       </div>
@@ -117,15 +130,7 @@ export default function ContactForm() {
           {error}
         </div>
       )}
-      <div className="flex gap-4">
-        <button
-          type="button"
-          className="btn-secondary w-full"
-          onClick={() => router.push('/onboarding/phase1')}
-          disabled={isLoading}
-        >
-          Skip
-        </button>
+      <div>
         <button
           type="submit"
           className="btn-primary w-full disabled:opacity-50"
