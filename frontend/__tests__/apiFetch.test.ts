@@ -30,5 +30,6 @@ describe('apiFetch helpers', () => {
     expect(url2).toBe('http://localhost/api/bar');
     expect(init2.cache).toBe('no-store');
     expect(init2.headers.get('x-internal')).toBe('1');
+    expect(init2.credentials).toBe('include');
   });
 });
