@@ -11,13 +11,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, errorCode: 'bad_request' }, { status: 400 });
     }
     const res = NextResponse.json({ ok: true });
-    // 30 days, HttpOnly, SameSite=Lax so it works on same-site navigations
+    // 90 days, HttpOnly, Secure, SameSite=Lax so it works on same-site navigations
     res.cookies.set('auth_token', token, {
       httpOnly: true,
       secure: true,
       sameSite: 'lax',
       path: '/',
-      maxAge: 60 * 60 * 24 * 30,
+      maxAge: 60 * 60 * 24 * 90,
     });
     return res;
   } catch {

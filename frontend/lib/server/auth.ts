@@ -110,18 +110,35 @@ export async function getUserByAccessCode(code: string): Promise<AuthContext | n
  */
 export async function getAuthFromRequest(req: Request): Promise<AuthContext | null> {
   const headers = req.headers ?? new Headers();
-  const header = headers.get('x-access-code') ?? headers.get('authorization');
-  if (header) {
-    let code = header.trim();
+  
+  // First check for Authorization header (Bearer token or AccessCode)
+  const authHeader = headers.get('authorization');
+  if (authHeader) {
+    const header = authHeader.trim();
     const bearerPrefix = 'bearer ';
     const accessPrefix = 'accesscode ';
-    const lower = code.toLowerCase();
+    const lower = header.toLowerCase();
+    
     if (lower.startsWith(bearerPrefix)) {
-      code = code.slice(bearerPrefix.length).trim();
+      const token = header.slice(bearerPrefix.length).trim();
+      // Check if it's an auth token (starts with 'nawaah_token:' or similar pattern)
+      if (token.includes('nawaah_token:') || token.length > 20) {
+        // Handle as auth token
+        const authContext = await resolveAuthFromToken(token);
+        if (authContext) return authContext;
+      }
+      // If not an auth token, treat as access code
+      return getUserByAccessCode(token);
     } else if (lower.startsWith(accessPrefix)) {
-      code = code.slice(accessPrefix.length).trim();
+      const code = header.slice(accessPrefix.length).trim();
+      return getUserByAccessCode(code);
     }
-    return getUserByAccessCode(code);
+  }
+  
+  // Check for legacy x-access-code header
+  const xAccessCode = headers.get('x-access-code');
+  if (xAccessCode) {
+    return getUserByAccessCode(xAccessCode.trim());
   }
 
   // Fallback to auth_token cookie for session-based auth
@@ -129,6 +146,11 @@ export async function getAuthFromRequest(req: Request): Promise<AuthContext | nu
   const match = cookieHeader.match(/auth_token=([^;]+)/i);
   if (!match || !match[1]) return null;
   const token = decodeURIComponent(match[1]);
+  
+  return resolveAuthFromToken(token);
+}
+
+async function resolveAuthFromToken(token: string): Promise<AuthContext | null> {
   const db = DatabaseFactory.createClient();
   try {
     const userId = await db.userIdFromToken(token);

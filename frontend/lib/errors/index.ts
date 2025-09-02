@@ -171,8 +171,13 @@ export const CommonErrors = {
   accountSuspended: (traceId?: string) =>
     ErrorFactory.createErrorResponse(ErrorCode.ACCOUNT_SUSPENDED, traceId),
 
-  notEligible: (traceId?: string, next?: string) =>
-    ErrorFactory.createErrorResponse(ErrorCode.NOT_ELIGIBLE, traceId, undefined, next),
+  notEligible: (traceId?: string, next?: string) => ({
+    ok: false,
+    code: 'NOT_ELIGIBLE',
+    next: next || 'contact',
+    message: ErrorMessages[ErrorCode.NOT_ELIGIBLE],
+    traceId: traceId || genId(),
+  }),
     
   networkError: (traceId?: string) => 
     ErrorFactory.createErrorResponse(ErrorCode.NETWORK_ERROR, traceId),

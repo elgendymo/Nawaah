@@ -20,7 +20,7 @@ export async function POST(req: Request) {
       `auth_token=${encodeURIComponent(token)}`,
       'Path=/',
       'HttpOnly',
-      process.env.NODE_ENV === 'production' ? 'Secure' : '',
+      'Secure',
       'SameSite=Lax',
       `Max-Age=${60 * 60 * 24 * 90}`,
     ];

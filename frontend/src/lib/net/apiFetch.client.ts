@@ -76,7 +76,8 @@ export async function apiGet<T>(
   const data = await response.json();
   
   // Handle NOT_ELIGIBLE responses as successful 200s, not errors
-  if (response.status === 200 && data && typeof data === 'object' && data.errorCode === 'not_eligible') {
+  if (response.status === 200 && data && typeof data === 'object' && 
+      (data.errorCode === 'not_eligible' || data.code === 'NOT_ELIGIBLE')) {
     const validation = schema.safeParse(data);
     if (!validation.success) {
       const traceId = response.headers.get('x-trace-id') || undefined;
@@ -231,11 +232,11 @@ export async function apiDelete<T = void>(
 /**
  * Helper function to check if API response indicates user is not eligible
  */
-export function isNotEligible(response: any): response is { errorCode: 'not_eligible'; next: string; message: string; traceId: string; ok: false } {
+export function isNotEligible(response: any): response is { code: 'NOT_ELIGIBLE'; next: string; message: string; traceId: string; ok: false } {
   return (
     response &&
     typeof response === 'object' &&
-    response.errorCode === 'not_eligible' &&
+    (response.code === 'NOT_ELIGIBLE' || response.errorCode === 'not_eligible') &&
     typeof response.next === 'string' &&
     response.ok === false
   );
