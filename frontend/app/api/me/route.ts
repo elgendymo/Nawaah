@@ -7,9 +7,10 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET() {
-  const h = headers();
+  const h = await headers();
   const bearer = h.get('authorization') || '';
-  const cookieToken = cookies().get('auth_token')?.value;
+  const cookieStore = await cookies();
+  const cookieToken = cookieStore.get('auth_token')?.value;
 
   let token = bearer.toLowerCase().startsWith('bearer ')
     ? bearer.slice(7)

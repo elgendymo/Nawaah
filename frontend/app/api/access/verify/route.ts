@@ -8,9 +8,12 @@ export async function POST(req: Request) {
   const body = await req.json();
   const code = String(body.code ?? '').trim().toLowerCase();
 
-  const { ok, next, token, errorCode } = await verifyAccessAndIssueToken(code);
+  const { ok, next, token, progress, userId, poolId, errorCode, traceId } = await verifyAccessAndIssueToken(code);
 
-  const res = NextResponse.json({ ok, next, errorCode }, { headers: { 'Cache-Control': 'no-store' } });
+  const res = NextResponse.json(
+    { ok, next, progress, userId, poolId, authToken: token, errorCode, traceId },
+    { headers: { 'Cache-Control': 'no-store' } }
+  );
 
   if (ok && token) {
     const parts = [

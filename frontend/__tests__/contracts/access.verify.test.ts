@@ -22,7 +22,6 @@ import { DatabaseFactory } from '@/lib/server/database';
 
 const mockDb = {
   verifyAccessCode: jest.fn(),
-  userIdFromToken: jest.fn(),
   close: jest.fn(),
 };
 
@@ -30,8 +29,16 @@ const mockDb = {
 
 describe('access verify contract', () => {
   it('returns schema on valid payload', async () => {
-    mockDb.verifyAccessCode.mockResolvedValue({ data: { next: 'phase1', authToken: 't' }, error: null });
-    mockDb.userIdFromToken.mockResolvedValue('1');
+    mockDb.verifyAccessCode.mockResolvedValue({
+      data: {
+        next: 'phase1',
+        authToken: 't',
+        progress: { contact: false, phase1: false, phase2: false },
+        userId: 'u1',
+        poolId: 'p1',
+      },
+      error: null,
+    });
     const { POST } = await import('@/app/api/access/verify/route');
     const req = {
       method: 'POST',
@@ -43,6 +50,11 @@ describe('access verify contract', () => {
     expect(res.status).toBe(200);
     expect(json.ok).toBe(true);
     expect(json.next).toBe('phase1');
+    expect(json.userId).toBe('u1');
+    expect(json.progress).toEqual({ contact: false, phase1: false, phase2: false });
+    expect(json.authToken).toBe('t');
+    expect(json.poolId).toBe('p1');
+    expect(json.traceId).toBeDefined();
     expect(res.headers.get('set-cookie')).toMatch(/auth_token=/);
   });
 

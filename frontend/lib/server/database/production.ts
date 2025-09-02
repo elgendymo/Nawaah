@@ -1117,7 +1117,7 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
      * Access-code “always login” flow
      * ====================== */
 
-    async verifyAccessCode(code: string): Promise<DatabaseResult<{ next: 'collect_contact' | 'phase1' | 'phase2' | 'dashboard'; authToken: string }>> {
+    async verifyAccessCode(code: string): Promise<DatabaseResult<{ next: 'collect_contact' | 'phase1' | 'phase2' | 'dashboard'; authToken: string; progress: { contact: boolean; phase1: boolean; phase2: boolean }; userId: string; poolId?: string }>> {
         try {
             const normalized = code.trim().toLowerCase();
 
@@ -1142,42 +1142,52 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
 
             // 2) Issue a deterministic auth token backed by a stable user (owner_user_id)
             const authToken = await this.issueAuthTokenForCode(row);
-
-            // 3) Decide next step based on email & profile completeness
             const userId = await this.userIdFromToken(authToken);
 
-            // Contact email present?
+            // 3) Determine progress and next step based on stored data
             const userRes = await this.getUserById(userId);
             const email = userRes.data?.email ?? '';
             const hasRealEmail = !!email && !/@nawaah\.local$/i.test(email);
 
-            if (!hasRealEmail) {
-                return asOk({ next: 'collect_contact', authToken });
-            }
-
-            // Profile status
             const profileRes = await this.getProfileByUserId(userId);
             const profile = profileRes.data;
 
-            if (!profile) {
+            const hasPhase1Core = !!(
+                profile?.firstName &&
+                profile.lastName &&
+                profile.age &&
+                profile.gender &&
+                profile.city
+            );
+
+            const progress = {
+                contact: hasRealEmail,
+                phase1: hasPhase1Core,
+                phase2: !!profile?.isComplete,
+            };
+
+            let next: 'collect_contact' | 'phase1' | 'phase2' | 'dashboard';
+
+            if (!progress.contact) {
+                next = 'collect_contact';
+            } else if (!profile) {
                 await this.ensureProfileExists(userId); // best-effort
-                return asOk({ next: 'phase1', authToken });
+                next = 'phase1';
+            } else if (progress.phase2) {
+                next = 'dashboard';
+            } else if (!progress.phase1) {
+                next = 'phase1';
+            } else {
+                next = 'phase2';
             }
 
-            if (profile.isComplete) {
-                return asOk({ next: 'dashboard', authToken });
-            }
-
-            // Phase 1 presence?
-            const hasPhase1Core =
-                !!profile.firstName &&
-                !!profile.lastName &&
-                !!profile.age &&
-                !!profile.gender &&
-                !!profile.city;
-
-            if (!hasPhase1Core) return asOk({ next: 'phase1', authToken });
-            return asOk({ next: 'phase2', authToken });
+            return asOk({
+                next,
+                authToken,
+                progress,
+                userId,
+                poolId: row.community_pool_id ? String(row.community_pool_id) : undefined,
+            });
         } catch (e) {
             const msg = (e as Error)?.message ?? '';
             if (/invalid_code/i.test(msg)) return asErr('invalid_code');
