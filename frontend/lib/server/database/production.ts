@@ -1113,6 +1113,23 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         }
     }
 
+    async getMatchRoundInfo(userId: string): Promise<DatabaseResult<{ matchRound: number; lastRunAt: string | null }>> {
+        try {
+            const { data, error } = await this.supabaseClient
+                .from('match_rounds')
+                .select('matchRound:match_round, lastRunAt:updated_at')
+                .eq('seeker_id', userId)
+                .maybeSingle();
+            if (error) return asErr(error.message);
+            return asOk({
+                matchRound: data?.matchRound ?? 0,
+                lastRunAt: data?.lastRunAt ?? null,
+            });
+        } catch (e) {
+            return asErr(String(e) ?? 'getMatchRoundInfo failed');
+        }
+    }
+
     /* ========================
      * Access-code “always login” flow
      * ====================== */

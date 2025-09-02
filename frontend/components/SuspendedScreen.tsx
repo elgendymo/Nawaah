@@ -3,7 +3,11 @@
 import { useRouter } from 'next/navigation';
 import { apiFetchClient } from '@/lib/net/apiFetch.client';
 
-export function SuspendedScreen() {
+interface Props {
+  traceId?: string;
+}
+
+export function SuspendedScreen({ traceId }: Props) {
   const router = useRouter();
 
   const handleSignOut = async () => {
@@ -20,6 +24,9 @@ export function SuspendedScreen() {
       <button onClick={handleSignOut} className="btn-primary mt-4">
         Sign out
       </button>
+      {traceId && (
+        <p className="mt-2 text-xs text-gray-500">Trace: {traceId}</p>
+      )}
     </div>
   );
 }

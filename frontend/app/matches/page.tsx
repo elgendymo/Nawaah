@@ -12,8 +12,8 @@ export default function MatchesPage() {
   const loadMatches = useCallback(async () => {
     try {
       const response = await apiFetchClient('/api/matches/me');
-      if (response.ok) {
-        const data = await response.json();
+      const data = await response.json();
+      if (data.ok) {
         setMatches(data.matches || []);
       }
     } catch (error) {
@@ -42,7 +42,7 @@ export default function MatchesPage() {
   }
 
   if (matches.length === 0) {
-    return <div className="p-4">No matches yet, please wait</div>;
+    return <div className="p-4">No matches yet, we’ll notify you when new ones are available</div>;
   }
 
   return (
