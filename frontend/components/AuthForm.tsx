@@ -96,7 +96,7 @@ export function AuthForm() {
                     <h2 className="text-2xl font-heading text-gray-900 mb-2">Welcome to Nawaah</h2>
                     <p className="text-emerald-600 font-arabic text-lg mb-3">أهلاً وسهلاً</p>
                     <p className="text-gray-600 leading-relaxed">
-                        Enter your access key to begin. We’ll guide you through a respectful, Shariah-compliant process.
+                        Enter your access key to begin your journey. We’ll guide you through a respectful, Shariah-compliant process.
                     </p>
                 </div>
 
