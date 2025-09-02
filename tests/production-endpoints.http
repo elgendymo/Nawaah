@@ -1,208 +1,126 @@
-### Production API Tests for Nawaah Platform
-### Base URL: https://nawaah.vercel.app
-
-### 1. Test CSRF Token Endpoint
-GET https://nawaah.vercel.app/api/csrf-token
-Content-Type: application/json
-
-###
-
-### 2. Test Access Code Verification - Valid Code (DEMO002)
-POST https://nawaah.vercel.app/api/auth/verify-code
-Content-Type: application/json
-
-{
-  "accessCode": "DEMO001"
-}
+### Nawaah Production API Tests (Aligned)
+@base = https://nawaah.vercel.app
+@admin_key = dev-admin-key-not-secure
+# Manually paste the auth token from /api/access/verify into {{auth_token}} below
+@auth_token = nawaah_token:PASTE_FROM_VERIFY
 
 ###
-
-### 3. Test Access Code Verification - Invalid Code
-POST https://nawaah.vercel.app/api/auth/verify-code
+# 1) Access Code: VALID (example: PROD001 / PROD002 / PROD003 / PROD004 / PROD005 / PROD006)
+POST {{base}}/api/access/verify
 Content-Type: application/json
 
 {
-  "accessCode": "INVALID123"
+  "code": "PROD001"
 }
 
 ###
-
-### 4. Test Access Code Verification - Empty Code
-POST https://nawaah.vercel.app/api/auth/verify-code
+# 2) Access Code: INVALID
+POST {{base}}/api/access/verify
 Content-Type: application/json
 
 {
-  "accessCode": ""
+  "code": "INVALID123"
 }
 
 ###
+# 3) Access Code: EMPTY
+POST {{base}}/api/access/verify
+Content-Type: application/json
 
-### 5. Test Access Code Verification - Missing Code
-POST https://nawaah.vercel.app/api/auth/verify-code
+{
+  "code": ""
+}
+
+###
+# 4) Access Code: MISSING FIELD
+POST {{base}}/api/access/verify
 Content-Type: application/json
 
 {}
 
 ###
-
-### 6. Test User Registration (use after verifying access code)
-POST https://nawaah.vercel.app/api/auth/register
+# 5) Bridge token → HttpOnly cookie for SSR (paste token from step 1)
+POST {{base}}/api/auth/session
 Content-Type: application/json
 
 {
-  "email": "test@example.com",
-  "accessCode": "DEMO002",
-  "name": "Test User"
+  "token": "{{auth_token}}"
 }
 
 ###
-
-### 7. Test User Login
-POST https://nawaah.vercel.app/api/auth/login
+# 6) Save Contact (Phase: collect_contact → phase1)
+POST {{base}}/api/onboarding/contact
 Content-Type: application/json
 
 {
-  "email": "test@example.com",
-  "password": "testpassword123"
+  "email": "test+prod001@example.com",
+  "phone": "+10000000000"
 }
 
 ###
-
-### 8. Test Health Check
-GET https://nawaah.vercel.app/api/health
-
-###
-
-### 9. Test OPTIONS request for CORS
-OPTIONS https://nawaah.vercel.app/api/auth/verify-code
-Origin: https://nawaah.vercel.app
-
-###
-
-### 10. Test with different access codes
-POST https://nawaah.vercel.app/api/auth/verify-code
-Content-Type: application/json
-
-{
-  "accessCode": "INV001"
-}
-
-###
-
-POST https://nawaah.vercel.app/api/auth/verify-code
-Content-Type: application/json
-
-{
-  "accessCode": "INV002"
-}
-
-###
-
-POST https://nawaah.vercel.app/api/auth/verify-code
-Content-Type: application/json
-
-{
-  "accessCode": "INV003"
-}
-
-###
-
-### 11. Test Profile Phase1 - Valid Data (requires authentication)
-### Note: Must be logged in first using register/login endpoints above
-POST https://nawaah.vercel.app/api/profile/phase1
-Content-Type: application/json
-
-{
-  "firstName": "Ahmed",
-  "lastName": "Ali",
-  "age": 28,
-  "gender": "MALE",
-  "city": "Cairo",
-  "bio": "Software engineer passionate about technology and Islamic values",
-  "willingToRelocate": "WITHIN_COUNTRY",
-  "prayerFrequency": "FIVE_TIMES_DAILY",
-  "hijabView": "OBLIGATORY",
-  "educationLevel": "BACHELORS",
-  "smokingView": "NEVER",
-  "hasChildren": false,
-  "wantsChildren": true
-}
-
-###
-
-### 12. Test Profile Phase1 - Female Profile (requires authentication)
-POST https://nawaah.vercel.app/api/profile/phase1
+# 7) Profile Phase1 (lowercase enums per current backend)
+POST {{base}}/api/profile/phase1
 Content-Type: application/json
 
 {
   "firstName": "Fatima",
   "lastName": "Hassan",
-  "age": 25,
-  "gender": "FEMALE",
-  "city": "Alexandria",
-  "bio": "Teacher who loves working with children and community involvement",
-  "willingToRelocate": "YES",
-  "prayerFrequency": "REGULARLY",
-  "hijabView": "PERSONAL_CHOICE",
-  "educationLevel": "MASTERS",
-  "smokingView": "NEVER",
+  "age": 28,
+  "gender": "female",
+  "city": "Amsterdam",
+  "bio": "Teacher who values Islamic principles and family.",
+  "willingToRelocate": "maybe",
+  "prayerFrequency": "5_times",
+  "hijabView": "required",
+  "educationLevel": "bachelors",
+  "smokingView": "never",
   "hasChildren": false,
   "wantsChildren": true
 }
 
 ###
-
-### 13. Test Profile Phase1 - Minimal Required Data
-POST https://nawaah.vercel.app/api/profile/phase1
+# 8) Profile Phase1: Minimal valid
+POST {{base}}/api/profile/phase1
 Content-Type: application/json
 
 {
   "firstName": "Omar",
   "lastName": "Mohamed",
   "age": 30,
-  "gender": "MALE",
-  "city": "Giza",
-  "willingToRelocate": "NO",
-  "prayerFrequency": "SOMETIMES",
-  "hijabView": "UNIMPORTANT",
-  "educationLevel": "HIGH_SCHOOL",
-  "smokingView": "NO_PREFERENCE"
+  "gender": "male",
+  "city": "Rotterdam",
+  "willingToRelocate": "no",
+  "prayerFrequency": "irregular",
+  "hijabView": "not_required",
+  "educationLevel": "high_school",
+  "smokingView": "rarely",
+  "hasChildren": false,
+  "wantsChildren": false
 }
 
 ###
-
-### 14. Test Profile Phase1 - Invalid Data (should fail)
-POST https://nawaah.vercel.app/api/profile/phase1
+# 9) Profile Phase1: INVALID (should return validation-style error)
+POST {{base}}/api/profile/phase1
 Content-Type: application/json
 
 {
   "firstName": "",
   "lastName": "Test",
   "age": 16,
-  "gender": "INVALID_GENDER",
+  "gender": "invalid_gender",
   "city": "",
-  "willingToRelocate": "INVALID_PREFERENCE",
-  "prayerFrequency": "INVALID_FREQUENCY",
-  "hijabView": "INVALID_VIEW",
-  "educationLevel": "INVALID_EDUCATION",
-  "smokingView": "INVALID_SMOKING"
+  "willingToRelocate": "invalid",
+  "prayerFrequency": "invalid",
+  "hijabView": "invalid",
+  "educationLevel": "invalid",
+  "smokingView": "invalid",
+  "hasChildren": false,
+  "wantsChildren": true
 }
 
 ###
-
-### 15. Test Profile Phase1 - Missing Required Fields
-POST https://nawaah.vercel.app/api/profile/phase1
-Content-Type: application/json
-
-{
-  "firstName": "John",
-  "bio": "Missing required fields"
-}
-
-###
-
-### 16. Test Profile Phase2 - Valid Rankings (requires Phase1 completion first)
-POST https://nawaah.vercel.app/api/profile/phase2
+# 10) Profile Phase2 (complete profile)
+POST {{base}}/api/profile/phase2
 Content-Type: application/json
 
 {
@@ -214,9 +132,8 @@ Content-Type: application/json
 }
 
 ###
-
-### 17. Test Profile Phase2 - Invalid Rankings (duplicate values)
-POST https://nawaah.vercel.app/api/profile/phase2
+# 11) Profile Phase2: INVALID (duplicate ranks)
+POST {{base}}/api/profile/phase2
 Content-Type: application/json
 
 {
@@ -228,256 +145,84 @@ Content-Type: application/json
 }
 
 ###
-
-### 18. Test Profile Status (requires authentication)
-GET https://nawaah.vercel.app/api/profile/status
-
-###
-
-### 19. Test Get Profile (requires authentication)
-GET https://nawaah.vercel.app/api/profile
+# 12) Profile Status (requires cookie from /api/auth/session)
+GET {{base}}/api/profile/status
 
 ###
-
-### 20. Test Batch Matching Trigger - GET Documentation
-### Check what the trigger-batch endpoint expects
-GET https://nawaah.vercel.app/api/matches/trigger-batch
+# 13) Get Profile (requires cookie)
+GET {{base}}/api/profile
 
 ###
+# 14) My Community Pool (requires cookie)
+GET {{base}}/api/community/my-pool
 
-### 21. Test Trigger Matching for Community (Admin/Internal API)
-### This endpoint triggers the matching algorithm for a specific community
-### Requires admin authentication and processes all active seekers in the community pool
-POST https://nawaah.vercel.app/api/matches/trigger-batch
+###
+# 15) Get My Matches (requires cookie)
+GET {{base}}/api/matches/me
+
+###
+# 16) Trigger Matching (Admin)
+POST {{base}}/api/matches/trigger-batch
 Content-Type: application/json
-Authorization: Bearer dev-admin-key-not-secure
+Authorization: Bearer {{admin_key}}
 
 {
-  "communityPoolId": "prod-test-community-001",
+  "communityPoolId": "9dffdf5d-dd81-4cf1-acb9-18efcbbaac8e",
   "triggeredBy": "production-test",
   "force": true
 }
 
 ###
-
-### 22. Test Batch Matching with Environment Admin Key
-### Test with production admin key (if set in environment)
-@ADMIN_API_KEY = dev-admin-key-not-secure
-POST https://nawaah.vercel.app/api/matches/trigger-batch
-Content-Type: application/json
-Authorization: Bearer {{ADMIN_API_KEY}}
-
-{
-  "communityPoolId": "prod-test-community-001",
-  "triggeredBy": "env-admin-key"
-}
-
-###
-
-### 23. Test Batch Matching - Missing Authentication (should fail)
-POST https://nawaah.vercel.app/api/matches/trigger-batch
+# 17) Trigger Matching - Missing Auth (401)
+POST {{base}}/api/matches/trigger-batch
 Content-Type: application/json
 
 {
-  "communityPoolId": "prod-test-community-001"
+  "communityPoolId": "9dffdf5d-dd81-4cf1-acb9-18efcbbaac8e"
 }
 
 ###
-
-### 24. Test Batch Matching - Invalid Admin Key (should fail)
-POST https://nawaah.vercel.app/api/matches/trigger-batch
+# 18) Trigger Matching - Invalid Admin Key (401)
+POST {{base}}/api/matches/trigger-batch
 Content-Type: application/json
 Authorization: Bearer invalid-admin-key
 
 {
-  "communityPoolId": "prod-test-community-001"
+  "communityPoolId": "9dffdf5d-dd81-4cf1-acb9-18efcbbaac8e"
 }
 
 ###
-
-### 25. Test Batch Matching - Missing communityPoolId (should fail)
-POST https://nawaah.vercel.app/api/matches/trigger-batch
+# 19) Trigger Matching - Missing communityPoolId (400)
+POST {{base}}/api/matches/trigger-batch
 Content-Type: application/json
-Authorization: Bearer dev-admin-key-not-secure
+Authorization: Bearer {{admin_key}}
 
 {
   "triggeredBy": "missing-pool-test"
 }
 
 ###
-
-### 26. Test Batch Matching - Empty Community Pool
-### Test with a community that has no active seekers
-POST https://nawaah.vercel.app/api/matches/trigger-batch
+# 20) Generate Matches for Specific User (Admin)
+POST {{base}}/api/matches/generate
 Content-Type: application/json
-Authorization: Bearer dev-admin-key-not-secure
-
-{
-  "communityPoolId": "9dffdf5d-dd81-4cf1-acb9-18efcbbaac8e",
-  "triggeredBy": "empty-pool-test"
-}
-
-###
-
-### 27. Test Generate Matches for Specific User (Admin API)
-POST https://nawaah.vercel.app/api/matches/generate
-Content-Type: application/json
-Authorization: Bearer dev-admin-key-not-secure
+Authorization: Bearer {{admin_key}}
 
 {
   "seekerId": "user-seeker-001",
-  "communityPoolId": "prod-test-community-001",
+  "communityPoolId": "9dffdf5d-dd81-4cf1-acb9-18efcbbaac8e",
   "maxMatches": 4
 }
 
 ###
-
-### 28. Test Get Matches for User (requires authentication as seeker)
-GET https://nawaah.vercel.app/api/matches/me
-
-###
-
-### 29. Test Get Specific User Matches (Admin API)
-GET https://nawaah.vercel.app/api/matches/user-seeker-001
-Authorization: Bearer dev-admin-key-not-secure
+# 21) Admin: Get Specific User Matches
+GET {{base}}/api/matches/user-seeker-001
+Authorization: Bearer {{admin_key}}
 
 ###
-
-### 30. Test Batch Matching Result Verification
-### After running batch matching, verify the results by checking individual seeker matches
-GET https://nawaah.vercel.app/api/matches/user-seeker-001
-Authorization: Bearer dev-admin-key-not-secure
+# 22) Health Check (db ping)
+GET {{base}}/api/health?check=db
 
 ###
-
-### 31. Test Match Round Information
-### Check current match round and history for debugging
-GET https://nawaah.vercel.app/api/matches/rounds/user-seeker-001
-Authorization: Bearer dev-admin-key-not-secure
-
-###
-
-### 32. Test Access Code Re-entry (existing completed user)
-POST https://nawaah.vercel.app/api/access/verify
-Content-Type: application/json
-
-{
-  "code": "PROD001"
-}
-
-###
-
-### 33. Test Another Existing User Re-entry
-POST https://nawaah.vercel.app/api/access/verify
-Content-Type: application/json
-
-{
-  "code": "PROD002"
-}
-
-###
-
-### 34. Test New User Registration with Unused Code
-POST https://nawaah.vercel.app/api/access/verify
-Content-Type: application/json
-
-{
-  "code": "PROD006"
-}
-
-###
-
-### 35. Test Community Pool Info
-GET https://nawaah.vercel.app/api/community/my-pool
-
-###
-
-### 36. Test Match Explanations (if available)
-GET https://nawaah.vercel.app/api/matches/explanations/match-001
-Authorization: Bearer dev-admin-key-not-secure
-
-###
-
-### 37. Test Health Check with Database
-GET https://nawaah.vercel.app/api/health?check=db
-
-###
-
-### PRODUCTION TEST USERS - Use these access codes:
-### PROD001 - Fatima Hassan (fatima.hassan@test.com) - Completed profile, Female Seeker, Amsterdam
-### PROD002 - Aisha Ahmed (aisha.ahmed@test.com) - Completed profile, Female Seeker, Rotterdam  
-### PROD003 - Zahra Ali (zahra.ali@test.com) - Completed profile, Female Seeker, The Hague
-### PROD004 - Omar Mohamed (omar.mohamed@test.com) - Completed profile, Male Candidate, Amsterdam
-### PROD005 - Ahmed Ibrahim (ahmed.ibrahim@test.com) - Completed profile, Male Candidate, Rotterdam
-### PROD006 - Unused code for new registration
-### PROD007 - Unused code for new registration
-###
-### Expected matches:
-### - Fatima (PROD001) should see matches with Omar and Ahmed
-### - Aisha (PROD002) should see matches with Ahmed and Omar
-### - Zahra (PROD003) should see matches with Omar
-### - Males (PROD004, PROD005) should see their match status but not initiate matches
-###
-### === BATCH MATCHING IMPLEMENTATION NOTES ===
-###
-### The /api/matches/trigger-batch endpoint has been fully implemented with:
-###
-### ✅ Key Features:
-### - Automatic match round detection and increment
-### - Sophisticated matching algorithm with multi-threshold scoring (70%→50%→30% fallback)
-### - MMR (Maximal Marginal Relevance) for diverse match selection
-### - CSP (Constraint Satisfaction Problem) filtering for user preferences
-### - Comprehensive error handling and logging
-### - Individual seeker failure isolation
-### - Real-time match counting with current round filtering
-###
-### 🔐 Authentication:
-### - Requires Bearer token authentication
-### - Accepts: 'dev-admin-key-not-secure' (development) or ADMIN_API_KEY (production)
-### - Returns 401 for invalid/missing authentication
-###
-### 📋 Request Format:
-### {
-###   "communityPoolId": "string (required)",
-###   "triggeredBy": "string (optional, defaults to 'api')",
-###   "force": "boolean (optional, defaults to false)"
-### }
-###
-### 📊 Response Format:
-### {
-###   "success": true,
-###   "communityPoolId": "pool-id",
-###   "seekers": 3,
-###   "successful": 2,
-###   "totalMatches": 5,
-###   "results": [
-###     {
-###       "seekerId": "user-1",
-###       "matches": 3,
-###       "success": true,
-###       "message": "Matching completed"
-###     }
-###   ],
-###   "triggeredBy": "admin"
-### }
-###
-### ⚠️ Error Responses:
-### - 400: Missing communityPoolId
-### - 401: Unauthorized (invalid admin key)
-### - 500: Database errors, matching service failures
-###
-### 🧪 Test Coverage:
-### - 17 comprehensive unit tests covering all business logic
-### - Edge cases: empty pools, database failures, individual seeker errors
-### - Authorization validation and request/response structure testing
-###
-### 📈 Performance:
-### - Handles large candidate pools efficiently
-### - Batches multiple seekers in single operation
-### - Optimized database queries with proper error isolation
-###
-### 💾 Database Operations:
-### - Creates match records with compatibility scores
-### - Generates match explanations with reasoning
-### - Updates match round tracking
-### - Maintains audit trail with logging
+# 23) OPTIONS (CORS preflight) for /api/access/verify
+OPTIONS {{base}}/api/access/verify
+Origin: {{base}}
