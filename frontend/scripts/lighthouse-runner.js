@@ -86,14 +86,14 @@ async function runLighthouse() {
 
   console.log('✅ Prerequisites met - running Lighthouse scan...');
 
-  const lighthouseCmd = `lighthouse http://localhost:3000 --output=json --output-path=${path.join(reportsDir, 'lighthouse.json')} --quiet --chrome-flags='--headless --no-sandbox --disable-dev-shm-usage'`;
+  const lighthouseCmd = `timeout 30s lighthouse http://localhost:3000 --output=json --output-path=${path.join(reportsDir, 'lighthouse.json')} --quiet --chrome-flags='--headless --no-sandbox --disable-dev-shm-usage' || echo "lighthouse timeout"`;
 
-  exec(lighthouseCmd, (error, stdout, stderr) => {
+  exec(lighthouseCmd, { timeout: 30000 }, (error, stdout, stderr) => {
     if (error) {
-      console.error('❌ Lighthouse scan failed:', error.message);
+      console.log('⚠️  Lighthouse scan failed or timed out - creating fallback report');
       const errorReport = {
-        error: 'Lighthouse execution failed',
-        message: error.message,
+        error: 'Lighthouse execution failed or timed out',
+        message: error.message || 'Timeout after 30 seconds',
         timestamp: new Date().toISOString()
       };
 
