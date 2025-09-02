@@ -123,3 +123,16 @@ export async function getAuthFromRequest(req: Request): Promise<AuthContext | nu
   }
   return getUserByAccessCode(code);
 }
+
+export async function resolveUserFromToken(token: string) {
+  const db = DatabaseFactory.createClient();
+  try {
+    const userId = await db.userIdFromToken(token);
+    if (!userId) return null;
+    const res = await db.getUserById(userId);
+    if (res.error || !res.data) return null;
+    return res.data;
+  } finally {
+    await db.close();
+  }
+}
