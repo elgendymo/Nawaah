@@ -109,13 +109,17 @@ export async function getUserByAccessCode(code: string): Promise<AuthContext | n
  * Extract access code from request headers and resolve auth context.
  */
 export async function getAuthFromRequest(req: Request): Promise<AuthContext | null> {
-  const headers = req.headers ? req.headers : new Headers();
-  const header = headers.get('x-access-code') || headers.get('authorization');
+  const headers = req.headers ?? new Headers();
+  const header = headers.get('x-access-code') ?? headers.get('authorization');
   if (!header) return null;
-  let code = header;
-  const prefix = 'accesscode ';
-  if (code.toLowerCase().startsWith(prefix)) {
-    code = code.slice(prefix.length);
+  let code = header.trim();
+  const bearerPrefix = 'bearer ';
+  const accessPrefix = 'accesscode ';
+  const lower = code.toLowerCase();
+  if (lower.startsWith(bearerPrefix)) {
+    code = code.slice(bearerPrefix.length).trim();
+  } else if (lower.startsWith(accessPrefix)) {
+    code = code.slice(accessPrefix.length).trim();
   }
   return getUserByAccessCode(code);
 }
