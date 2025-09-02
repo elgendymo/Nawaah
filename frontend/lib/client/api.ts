@@ -6,12 +6,16 @@ import type { VerifyAccessResponse, VerifyAccessNext } from '@/src/contracts/acc
 export async function verifyAccess(code: string): Promise<VerifyAccessResponse> {
   try {
     const normalizedCode = code.trim().toLowerCase();
-    return await apiPost(
+    console.info('[api] verifyAccess.post');
+    const result = await apiPost(
       '/api/access/verify',
       { code: normalizedCode },
       VerifyAccessResponseSchema
     );
-  } catch {
+    console.info('[api] verifyAccess.res', result);
+    return result;
+  } catch (e) {
+    console.warn('[api] verifyAccess.error', e);
     return {
       ok: false,
       next: 'collect_contact',
@@ -25,9 +29,13 @@ export async function verifyAccess(code: string): Promise<VerifyAccessResponse> 
 
 export async function getProfileStatus() {
   try {
+    console.info('[api] status.get');
     const res = await apiFetchClient('/api/profile/status', { method: 'GET' });
-    return await res.json();
-  } catch {
+    const json = await res.json();
+    console.info('[api] status.res', json);
+    return json;
+  } catch (e) {
+    console.warn('[api] status.error', e);
     return { ok: false, errorCode: 'server_error' };
   }
 }
