@@ -10,20 +10,19 @@ export async function POST(req: Request) {
 
   const { ok, next, token, errorCode } = await verifyAccessAndIssueToken(code);
 
-  const res = NextResponse.json({ ok, next, errorCode });
+  const res = NextResponse.json({ ok, next, errorCode }, { headers: { 'Cache-Control': 'no-store' } });
 
   if (ok && token) {
-    res.headers.append(
-      'Set-Cookie',
-      [
-        `auth_token=${encodeURIComponent(token)}`,
-        'Path=/',
-        'HttpOnly',
-        process.env.NODE_ENV === 'production' ? 'Secure' : '',
-        'SameSite=Lax',
-        `Max-Age=${60 * 60 * 24 * 90}`, // 90 days
-      ].filter(Boolean).join('; ')
-    );
+    const parts = [
+      `auth_token=${encodeURIComponent(token)}`,
+      'Path=/',
+      'HttpOnly',
+      process.env.NODE_ENV === 'production' ? 'Secure' : '',
+      'SameSite=Lax',
+      `Max-Age=${60 * 60 * 24 * 90}`,
+    ];
+    if (process.env.AUTH_COOKIE_DOMAIN) parts.push(`Domain=${process.env.AUTH_COOKIE_DOMAIN}`);
+    res.headers.append('Set-Cookie', parts.filter(Boolean).join('; '));
   }
 
   return res;
