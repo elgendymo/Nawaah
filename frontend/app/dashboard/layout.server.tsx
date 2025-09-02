@@ -8,6 +8,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const hdrs = await headers();
   const cookieStore = await cookies();
   const code = hdrs.get('x-access-code') || cookieStore.get('access_code')?.value;
+  // Soft assert: we rely on Authorization header forwarding for SSR calls.
+  // If missing, render children but client will refetch with client bearer token.
+  // (Prevents hard crashes and keeps UX responsive.)
+  if (!hdrs.get('authorization')) {
+    console.warn('[dashboard/layout] missing Authorization header');
+  }
 
   if (!code) {
     redirect('/login');
@@ -21,5 +27,5 @@ export default async function DashboardLayout({ children }: { children: React.Re
     }
   }
 
-  return <>{children}</>;
+  return <section>{children}</section>;
 }

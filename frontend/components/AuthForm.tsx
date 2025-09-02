@@ -47,9 +47,11 @@ export function AuthForm() {
         router.push(routeMap[res.next] ?? '/dashboard');
         return;
       }
-      
+
       logger.userAction('access_code_verification_started');
+      console.info('[AuthForm] submit.start', { codePreview: code?.slice(0, 3) });
       const res = await verifyAccess(code);
+      console.info('[AuthForm] verifyAccess.res', res);
       if (!res.ok) {
         const errorMessage = getErrorMessage(res.errorCode ?? 'server_error');
         setError(errorMessage);
@@ -62,30 +64,37 @@ export function AuthForm() {
       if (res.authToken) {
         try {
           localStorage.setItem('auth_token', res.authToken);
-        } catch {}
+        } catch (e) {
+          console.warn('[AuthForm] localStorage.setItem failed', e);
+        }
+      } else {
+        console.warn('[AuthForm] missing authToken from verifyAccess');
       }
 
       const st = await getProfileStatus();
+      console.info('[AuthForm] status.res', st);
       if (st?.ok) {
-        if (st.next === 'collect_contact') { router.push('/onboarding/contact'); return; }
-        if (st.next === 'phase1') { router.push('/onboarding/phase1'); return; }
-        if (st.next === 'phase2') { router.push('/onboarding/phase2'); return; }
-        if (st.next === 'dashboard') { router.push('/dashboard'); return; }
+        const next = st.next;
+        if (next === 'collect_contact') return router.push('/onboarding/contact');
+        if (next === 'phase1') return router.push('/onboarding/phase1');
+        if (next === 'phase2') return router.push('/onboarding/phase2');
+        if (next === 'dashboard') return router.push('/dashboard');
       }
 
       if (res.next) {
-        router.push(
-          res.next === 'collect_contact' ? '/onboarding/contact' :
-          res.next === 'phase1' ? '/onboarding/phase1' :
-          res.next === 'phase2' ? '/onboarding/phase2' : '/dashboard'
+        const n = res.next;
+        return router.push(
+          n === 'collect_contact' ? '/onboarding/contact' :
+          n === 'phase1' ? '/onboarding/phase1' :
+          n === 'phase2' ? '/onboarding/phase2' : '/dashboard'
         );
-        return;
       }
 
       setError('We are having trouble reaching the server. Please retry.');
     } catch (error: unknown) {
       const errorMessage = getErrorMessage('network_error');
       setError(errorMessage);
+      console.error('[AuthForm] submit.error', error);
       logger.error('Access code verification network error', {}, error instanceof Error ? error : new Error(String(error)));
     } finally {
       setIsLoading(false);
