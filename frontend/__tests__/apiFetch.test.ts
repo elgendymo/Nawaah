@@ -9,7 +9,10 @@ describe('apiFetch helpers', () => {
 
   it('apiFetchServer composes absolute URL and sets headers', async () => {
     process.env.NEXT_PUBLIC_APP_URL = 'https://origin.test';
-    jest.doMock('next/headers', () => ({ headers: () => new Headers() }));
+    jest.doMock('next/headers', () => ({
+      headers: () => new Headers(),
+      cookies: () => ({ get: () => undefined }),
+    }));
     const { apiFetchServer } = await import('@/lib/net/apiFetch');
     const mockFetch = jest.fn().mockResolvedValue({ ok: true }) as any;
     global.fetch = mockFetch;
