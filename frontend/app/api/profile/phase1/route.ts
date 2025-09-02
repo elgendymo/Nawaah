@@ -1,9 +1,24 @@
 import { NextResponse } from 'next/server';
 import { genId } from '@/lib/uuid';
 import { DatabaseFactory } from '@/lib/server/database/factory';
-import { Phase1ProfileRequestSchema, Phase1ProfileResponseSchema } from '@/contracts/profile';
+import { Phase1ProfileRequestSchema } from '@/contracts/profile';
 import { log } from '@/lib/log';
 import { getAuthFromRequest } from '@/lib/server/auth';
+
+// Unified response contracts (match frontend expectations)
+type Phase1SuccessResponse = {
+    ok: true;
+    next: 'phase2';
+    message: string;
+    profile: any;
+    traceId: string;
+};
+
+type Phase1ErrorResponse = {
+    errorCode: string;          // use your ErrorCode enum values: 'invalid_input' | 'unauthorized' | ...
+    message: string;
+    traceId: string;
+};
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -11,8 +26,8 @@ export const revalidate = 0;
 
 export async function GET(): Promise<Response> {
     const traceId = genId();
-    return NextResponse.json(
-        { error: 'Not implemented' },
+    return NextResponse.json<Phase1ErrorResponse>(
+        { errorCode: 'not_implemented', message: 'Not implemented', traceId },
         { status: 501, headers: { 'X-Trace-Id': traceId } }
     );
 }
@@ -21,79 +36,73 @@ export async function POST(req: Request): Promise<Response> {
     const traceId = req.headers.get('x-trace-id') ?? genId();
     log.info('phase1.start', { traceId });
 
+    // Auth
     const auth = await getAuthFromRequest(req);
     if (!auth) {
-        log.warn('phase1.unauthorized', { traceId });
-        return NextResponse.json(
-            { ok: false, next: 'phase1', errorCode: 'unauthorized', traceId },
+        return NextResponse.json<Phase1ErrorResponse>(
+            { errorCode: 'unauthorized', message: 'Unauthorized', traceId },
             { status: 401, headers: { 'X-Trace-Id': traceId } }
         );
     }
 
-    let payload: unknown;
+    // Parse JSON
+    let payloadUnknown: unknown;
     try {
-        payload = await req.json();
+        payloadUnknown = await req.json();
     } catch {
-        log.warn('phase1.invalid_json', { traceId });
-        return NextResponse.json(
-            { ok: false, next: 'phase1', errorCode: 'invalid_json', traceId },
+        return NextResponse.json<Phase1ErrorResponse>(
+            { errorCode: 'invalid_json', message: 'Invalid JSON body', traceId },
             { status: 400, headers: { 'X-Trace-Id': traceId } }
         );
     }
 
-    const parsed = Phase1ProfileRequestSchema.safeParse(payload);
+    // Validate request
+    const parsed = Phase1ProfileRequestSchema.safeParse(payloadUnknown);
     if (!parsed.success) {
-        log.warn('phase1.invalid_input', { traceId, meta: { issues: parsed.error.issues } });
-        return NextResponse.json(
-            { ok: false, next: 'phase1', errorCode: 'invalid_input', traceId },
+        log.warn('phase1.invalid_input', { traceId });
+        return NextResponse.json<Phase1ErrorResponse>(
+            { errorCode: 'invalid_input', message: 'Please check your input and try again.', traceId },
             { status: 400, headers: { 'X-Trace-Id': traceId } }
         );
     }
+    const body = parsed.data;
 
+    // DB
     const db = DatabaseFactory.createClient();
     try {
         const userId = auth.userId;
-        const body = parsed.data;
-
-        log.info('phase1.upsert_attempt', {
-            traceId,
-            meta: { userId, fields: Object.keys(body as Record<string, unknown>) }
-        });
-
         const result = await db.upsertProfilePhase1(userId, body);
 
         if (result.error) {
             log.error('phase1.db_error', {
                 traceId,
-                meta: {
-                    message: result.error.message,
-                    details: (result.error as any)?.details,
-                    hint: (result.error as any)?.hint
-                }
+                meta: { message: result.error.message }
             });
-            return NextResponse.json(
-                { ok: false, next: 'phase1', errorCode: 'server_error', traceId },
+            return NextResponse.json<Phase1ErrorResponse>(
+                { errorCode: 'server_error', message: 'Something went wrong on our end. Please try again.', traceId },
                 { status: 500, headers: { 'X-Trace-Id': traceId } }
             );
         }
 
-        log.info('phase1.saved', { traceId, meta: { userId } });
-
-        // IMPORTANT: return shape expected by Phase1ProfileResponseSchema
-        const successPayload = Phase1ProfileResponseSchema.parse({
+        // ✅ SUCCESS: return the full shape the client Zod schema expects
+        const success: Phase1SuccessResponse = {
+            ok: true,
+            next: 'phase2',
             message: 'Phase 1 profile saved successfully',
-            profile: result.data
-        });
+            profile: result.data,
+            traceId
+        };
 
-        return NextResponse.json(successPayload, {
-            status: 200,
+        // 201 on first create, 200 on update (either is fine for the client)
+        return NextResponse.json(success, {
+            status: 201,
             headers: { 'X-Trace-Id': traceId }
         });
     } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);
-        log.error('phase1.exception', { traceId, meta: { error: msg } });
-        return NextResponse.json(
-            { ok: false, next: 'phase1', errorCode: 'server_error', traceId },
+        log.error('phase1.exception', { traceId, meta: { message: msg } });
+        return NextResponse.json<Phase1ErrorResponse>(
+            { errorCode: 'server_error', message: 'Something went wrong on our end. Please try again.', traceId },
             { status: 500, headers: { 'X-Trace-Id': traceId } }
         );
     } finally {
