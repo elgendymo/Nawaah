@@ -82,6 +82,7 @@ export abstract class BaseDatabaseClient implements IDatabaseClient {
   abstract updateMatchRound(seekerId: string, round: number): Promise<DatabaseResult<any>>;
   abstract getActiveSeekers(): Promise<DatabaseResult<any[]>>;
   abstract getMatchesForSeeker(userId: string): Promise<DatabaseResult<any[]>>;
+  abstract getMatchRoundInfo?(userId: string): Promise<DatabaseResult<{ matchRound: number; lastRunAt: string | null }>>;
   abstract saveContactForCurrentUser(params: { token: string; email: string; phone?: string }): Promise<DatabaseResult<any>>;
   abstract userIdFromToken(token: string): Promise<string>;
   abstract isUserActive(token: string): Promise<boolean>;

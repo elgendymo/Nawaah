@@ -14,6 +14,7 @@ export enum ErrorCode {
   CODE_USED = 'code_used', 
   CODE_ALREADY_USED = 'code_already_used',
   ACCOUNT_SUSPENDED = 'account_suspended',
+  NOT_ELIGIBLE = 'not_eligible',
   UNAUTHORIZED = 'unauthorized',
   FORBIDDEN = 'forbidden',
   
@@ -46,6 +47,7 @@ export const ErrorMessages: Record<ErrorCode, string> = {
   [ErrorCode.CODE_USED]: "This code has already been used. If you've been here before, try going to your dashboard.",
   [ErrorCode.CODE_ALREADY_USED]: "This code has already been used. If you've been here before, try going to your dashboard.",
   [ErrorCode.ACCOUNT_SUSPENDED]: "Your account is currently suspended. Please contact your community organizer for assistance.",
+  [ErrorCode.NOT_ELIGIBLE]: "Your profile isn't eligible yet. Please complete the required steps.",
   [ErrorCode.UNAUTHORIZED]: "Please sign in to continue.",
   [ErrorCode.FORBIDDEN]: "You don't have permission to access this resource.",
   
@@ -166,8 +168,11 @@ export const CommonErrors = {
   codeAlreadyUsed: (traceId?: string) => 
     ErrorFactory.createErrorResponse(ErrorCode.CODE_ALREADY_USED, traceId, undefined, 'dashboard'),
     
-  accountSuspended: (traceId?: string) => 
+  accountSuspended: (traceId?: string) =>
     ErrorFactory.createErrorResponse(ErrorCode.ACCOUNT_SUSPENDED, traceId),
+
+  notEligible: (traceId?: string, next?: string) =>
+    ErrorFactory.createErrorResponse(ErrorCode.NOT_ELIGIBLE, traceId, undefined, next),
     
   networkError: (traceId?: string) => 
     ErrorFactory.createErrorResponse(ErrorCode.NETWORK_ERROR, traceId),

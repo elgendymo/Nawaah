@@ -122,6 +122,7 @@ export interface IDatabaseClient {
   updateMatchRound(seekerId: string, round: number): Promise<DatabaseResult<any>>;
   getActiveSeekers(): Promise<DatabaseResult<any[]>>;
   getMatchesForSeeker(userId: string): Promise<DatabaseResult<any[]>>;
+  getMatchRoundInfo?(userId: string): Promise<DatabaseResult<{ matchRound: number; lastRunAt: string | null }>>;
   getInactiveSeekers?(daysSinceLastMatch: number): Promise<DatabaseResult<any[]>>;
   getAllCommunityPools?(): Promise<DatabaseResult<any[]>>;
   getCurrentMatches?(seekerId: string, matchRound: number): Promise<DatabaseResult<any[]>>;

@@ -972,6 +972,21 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
     }
   }
 
+  async getMatchRoundInfo(userId: string): Promise<DatabaseResult<{ matchRound: number; lastRunAt: string | null }>> {
+    try {
+      const row = this.sqliteDb
+        .prepare(`SELECT match_round, updated_at FROM match_rounds WHERE seeker_id = ?`)
+        .get(userId) as any;
+      const info = {
+        matchRound: row?.match_round ? Number(row.match_round) : 0,
+        lastRunAt: row?.updated_at ? String(row.updated_at) : null,
+      };
+      return this.formatSQLiteResult(info);
+    } catch (error) {
+      return this.formatSQLiteResult(null, error as Error);
+    }
+  }
+
   async getMatchesForCurrentUser(_token: string): Promise<any[]> {
     return [];
   }
