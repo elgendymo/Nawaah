@@ -976,78 +976,72 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
     return [];
   }
 
-  async verifyAccessCode(code: string): Promise<DatabaseResult<any>> {
+  async verifyAccessCode(code: string): Promise<DatabaseResult<{ next: 'collect_contact' | 'phase1' | 'phase2' | 'dashboard'; authToken: string; progress: { contact: boolean; phase1: boolean; phase2: boolean }; userId: string; poolId?: string }>> {
     try {
-      // Get access code from SQLite database
       const accessCodeRow = this.sqliteDb.prepare(`
-        SELECT * FROM access_codes 
+        SELECT * FROM access_codes
         WHERE code = ?
       `).get(code.trim().toUpperCase()) as DbAccessCodeRow | undefined;
-      
+
       if (!accessCodeRow) {
-        return { data: null, error: { message: 'invalid_code' } };
+        return { data: null as any, error: { message: 'invalid_code' } };
       }
-      
-      const isUsed = !!accessCodeRow.is_used;
+
       const authToken = await this.issueAuthTokenForCode(accessCodeRow);
-      
-      if (!isUsed) {
-        return { data: { next: 'collect_contact', authToken }, error: null };
-      }
-      
-      // For used codes, check the user's profile completion status
+      const userId = await this.userIdFromToken(authToken);
+
+      let userEmail = '';
       try {
-        const userId = await this.userIdFromToken(authToken);
-        const profileResult = await this.getProfileByUserId(userId);
+        const userRes = await this.getUserById(userId);
+        userEmail = userRes.data?.email || '';
+      } catch {}
 
-        if (profileResult.error || !profileResult.data) {
-          // Ensure a profile exists for the user before starting phase1
-          try {
-            await this.ensureProfileExists(userId);
-          } catch {
-            // ignore profile creation failures in dev
-          }
-          return { data: { next: 'phase1', authToken }, error: null };
-        }
+      let profile = null as any;
+      try {
+        const profileRes = await this.getProfileByUserId(userId);
+        profile = profileRes.data;
+      } catch {}
 
-        const profile = profileResult.data;
-
-        // Get user email from users table
-        const userResult = await this.getUserById(userId);
-        const userEmail = userResult.data?.email;
-
-        // Check if contact info exists (email is stored on user record)
-        if (!userEmail || userEmail.includes('@nawaah.local')) {
-          return { data: { next: 'collect_contact', authToken }, error: null };
-        }
-
-        // If profile is marked complete, go straight to dashboard
-        if (profile.isComplete) {
-          return { data: { next: 'dashboard', authToken }, error: null };
-        }
-
-        // Check if phase1 info exists
-        if (!profile.firstName || !profile.lastName || !profile.age || !profile.city || !profile.gender) {
-          return { data: { next: 'phase1', authToken }, error: null };
-        }
-
-        // If phase1 is complete but profile not yet complete, proceed to phase2
-        return { data: { next: 'phase2', authToken }, error: null };
-      } catch (profileError) {
-        // If we can't check profile status, ensure profile exists and start from phase1
-        try {
-          const userId = await this.userIdFromToken(authToken);
-          await this.ensureProfileExists(userId);
-        } catch {
-          // ignore errors
-        }
-        return { data: { next: 'phase1', authToken }, error: null };
+      if (!profile) {
+        try { await this.ensureProfileExists(userId); } catch {}
       }
+
+      const hasRealEmail = !!userEmail && !userEmail.includes('@nawaah.local');
+      const hasPhase1Core = !!(
+        profile?.firstName &&
+        profile.lastName &&
+        profile.age &&
+        profile.city &&
+        profile.gender
+      );
+
+      const progress = {
+        contact: hasRealEmail,
+        phase1: hasPhase1Core,
+        phase2: !!profile?.isComplete,
+      };
+
+      let next: 'collect_contact' | 'phase1' | 'phase2' | 'dashboard';
+      if (!progress.contact) next = 'collect_contact';
+      else if (progress.phase2) next = 'dashboard';
+      else if (!progress.phase1) next = 'phase1';
+      else next = 'phase2';
+
+      return {
+        data: {
+          next,
+          authToken,
+          progress,
+          userId,
+          poolId: accessCodeRow.community_pool_id ? String(accessCodeRow.community_pool_id) : undefined,
+        },
+        error: null,
+      };
     } catch (err: unknown) {
       const msg = String(err) || '';
-      if (msg.includes('invalid_code')) return { data: null, error: { message: 'invalid_code' } };
-      if (msg.includes('code_already_used')) return { data: null, error: { message: 'code_already_used' } };
-      return { data: null, error: { message: 'server_error' } };
+      if (msg.includes('invalid_code')) return { data: null as any, error: { message: 'invalid_code' } };
+      if (msg.includes('code_already_used')) return { data: null as any, error: { message: 'code_already_used' } };
+      return { data: null as any, error: { message: 'server_error' } };
     }
   }
 

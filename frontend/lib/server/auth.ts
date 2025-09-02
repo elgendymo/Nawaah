@@ -111,17 +111,46 @@ export async function getUserByAccessCode(code: string): Promise<AuthContext | n
 export async function getAuthFromRequest(req: Request): Promise<AuthContext | null> {
   const headers = req.headers ?? new Headers();
   const header = headers.get('x-access-code') ?? headers.get('authorization');
-  if (!header) return null;
-  let code = header.trim();
-  const bearerPrefix = 'bearer ';
-  const accessPrefix = 'accesscode ';
-  const lower = code.toLowerCase();
-  if (lower.startsWith(bearerPrefix)) {
-    code = code.slice(bearerPrefix.length).trim();
-  } else if (lower.startsWith(accessPrefix)) {
-    code = code.slice(accessPrefix.length).trim();
+  if (header) {
+    let code = header.trim();
+    const bearerPrefix = 'bearer ';
+    const accessPrefix = 'accesscode ';
+    const lower = code.toLowerCase();
+    if (lower.startsWith(bearerPrefix)) {
+      code = code.slice(bearerPrefix.length).trim();
+    } else if (lower.startsWith(accessPrefix)) {
+      code = code.slice(accessPrefix.length).trim();
+    }
+    return getUserByAccessCode(code);
   }
-  return getUserByAccessCode(code);
+
+  // Fallback to auth_token cookie for session-based auth
+  const cookieHeader = headers.get('cookie') || '';
+  const match = cookieHeader.match(/auth_token=([^;]+)/i);
+  if (!match || !match[1]) return null;
+  const token = decodeURIComponent(match[1]);
+  const db = DatabaseFactory.createClient();
+  try {
+    const userId = await db.userIdFromToken(token);
+    if (!userId) return null;
+    const userRes = await db.getUserById(userId);
+    if (userRes.error || !userRes.data) return null;
+    const user = userRes.data as any;
+    const profileRes = await db.getProfileByUserId(userId);
+    const profile = profileRes.data as any;
+    const progress = {
+      contact: !!(user.email && !String(user.email).includes('@nawaah.local')),
+      phase1: !!(profile && (profile.firstName || profile.lastName)),
+      phase2: !!(profile && profile.isComplete),
+    };
+    return AuthContextSchema.parse({
+      userId: String(user.id),
+      communityPoolId: user.communityPoolId ? String(user.communityPoolId) : null,
+      progress,
+    });
+  } finally {
+    await db.close();
+  }
 }
 
 export async function resolveUserFromToken(token: string) {

@@ -81,7 +81,7 @@ export interface AccessCodeRow {
 export interface IDatabaseClient {
   // Access code operations
   getAccessCode(code: string): Promise<DatabaseResult<AccessCodeRow | null>>;
-  verifyAccessCode(code: string): Promise<DatabaseResult<any>>;
+  verifyAccessCode(code: string): Promise<DatabaseResult<{ next: 'collect_contact' | 'phase1' | 'phase2' | 'dashboard'; authToken: string; progress: { contact: boolean; phase1: boolean; phase2: boolean }; userId: string; poolId?: string }>>;
   claimAccessCode(code: string, userId: string): Promise<DatabaseResult<AccessCodeRow>>;
   markAccessCodeAsUsed(code: string): Promise<DatabaseResult<any>>;
 
