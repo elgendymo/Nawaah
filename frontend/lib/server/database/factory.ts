@@ -1,52 +1,92 @@
+// lib/server/database/factory.ts
 import { DevelopmentDatabaseClient } from './development';
 import { ProductionDatabaseClient } from './production';
 import { IDatabaseClient } from './types';
-import { envConfig } from '../envConfig';
 
-export class DatabaseFactory {
-  static createClient(): IDatabaseClient {
-    // Priority 1: Check DB_BACKEND environment variable
-    const dbBackend = process.env.DB_BACKEND?.toLowerCase();
-    if (dbBackend === 'sqlite') {
-      return new DevelopmentDatabaseClient();
-    } else if (dbBackend === 'supabase') {
-      return new ProductionDatabaseClient();
-    }
-
-    // Priority 2: Use existing environment configuration
-    const cfg = envConfig();
-
-    // Determine which database to use based on environment
-    if (cfg.isProd && cfg.useSupabase) {
-      return new ProductionDatabaseClient();
-    } else if (cfg.useSQLite || (!cfg.useSupabase && !cfg.isProd)) {
-      return new DevelopmentDatabaseClient();
-    } else {
-      // Fallback logic
-      try {
-        return new ProductionDatabaseClient();
-      } catch (error) {
-        return new DevelopmentDatabaseClient();
-      }
-    }
-  }
+type Backend = 'sqlite' | 'supabase';
+function nodeEnv(): 'production' | 'development' | 'test' {
+    const env = (process.env.NODE_ENV || 'development').toLowerCase();
+    if (env === 'production') return 'production';
+    if (env === 'test') return 'test';
+    return 'development';
 }
 
-// Create singleton instance
-export const db = DatabaseFactory.createClient();
+function detectBackend(): Backend | null {
+    const override = process.env.DB_BACKEND?.toLowerCase();
+    if (override === 'sqlite' || override === 'supabase') return override as Backend;
+    return null;
+}
 
-// Helper functions for backward compatibility
-export const isDatabaseConfigured = (): boolean => {
-  return true; // Always true since we have SQLite fallback
-};
+function isSupabaseReady(): boolean {
+    const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const svc = process.env.SUPABASE_SERVICE_ROLE_KEY; // must exist for writes
+    return !!(url && svc);
+}
 
-export const isSupabaseConfigured = (): boolean => {
-  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  return !!(url && key);
-};
+function makeProdClient(): IDatabaseClient {
+    // Hard fail in prod if Supabase isn’t fully configured
+    if (!isSupabaseReady()) {
+        const msg =
+            '[DatabaseFactory] Missing Supabase config in production. ' +
+            'Required: SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) and SUPABASE_SERVICE_ROLE_KEY.';
+        console.error(msg);
+        throw new Error(msg);
+    }
+    return new ProductionDatabaseClient();
+}
 
-// For testing purposes
-export const createTestDatabaseClient = (): IDatabaseClient => {
-  return new DevelopmentDatabaseClient();
-};
+function makeDevClient(): IDatabaseClient {
+    // Prefer Supabase in dev if fully configured; else fall back to SQLite
+    if (isSupabaseReady()) {
+        console.info('[DatabaseFactory] Using Supabase (dev) because service role config is present.');
+        return new ProductionDatabaseClient();
+    }
+    console.info('[DatabaseFactory] Using SQLite (dev fallback).');
+    return new DevelopmentDatabaseClient();
+}
+
+export class DatabaseFactory {
+    static createClient(): IDatabaseClient {
+        const env = nodeEnv();
+        const forced = detectBackend();
+
+        // 1) Explicit override via DB_BACKEND takes precedence everywhere
+        if (forced) {
+            if (forced === 'supabase') {
+                if (!isSupabaseReady()) {
+                    const msg =
+                        '[DatabaseFactory] DB_BACKEND=supabase but Supabase is not configured. ' +
+                        'Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.';
+                    console.error(msg);
+                    throw new Error(msg);
+                }
+                console.info('[DatabaseFactory] DB_BACKEND=supabase → using Supabase.');
+                return new ProductionDatabaseClient();
+            } else {
+                console.info('[DatabaseFactory] DB_BACKEND=sqlite → using SQLite.');
+                return new DevelopmentDatabaseClient();
+            }
+        }
+
+        // 2) In production, enforce Supabase with service role
+        if (env === 'production') {
+            return makeProdClient();
+        }
+
+        // 3) In non-prod, prefer Supabase if configured; else SQLite
+        return makeDevClient();
+    }
+}
+
+/**
+ * Singleton (kept for backward compatibility).
+ * If you need per-request lifecycle, prefer creating clients in handlers instead.
+ */
+export const db: IDatabaseClient = DatabaseFactory.createClient();
+
+/** Lightweight capability flags */
+export const isDatabaseConfigured = (): boolean => true; // Always true due to SQLite fallback in non-prod
+export const isSupabaseConfigured = isSupabaseReady;
+
+/** Deterministic dev client for tests */
+export const createTestDatabaseClient = (): IDatabaseClient => new DevelopmentDatabaseClient();
