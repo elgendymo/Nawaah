@@ -105,13 +105,19 @@ test.describe('API Integration Tests', () => {
       
       const json = await contactResponse.json();
       
-      // Should succeed with proper response structure
+      // Should succeed with proper response structure  
       expect(json).toHaveProperty('ok');
       expect(json).toHaveProperty('traceId');
-      expect(json).toHaveProperty('next');
       
       if (json.ok) {
+        expect([200, 201]).toContain(contactResponse.status());
+        expect(json).toHaveProperty('next');
         expect(json.next).toBe('phase1');
+      } else {
+        // If it fails, should use proper error status codes
+        expect(contactResponse.status()).toBeGreaterThanOrEqual(400);
+        expect(json).toHaveProperty('errorCode');
+        expect(json).toHaveProperty('message');
       }
     });
 
@@ -179,14 +185,14 @@ test.describe('API Integration Tests', () => {
         headers: { 'X-Trace-Id': 'test-consistency-contact' }
       });
       
-      // Should return 401 (unauthorized) or 400 (validation error)
-      expect([400, 401]).toContain(response.status());
+      // Should return 401 (unauthorized) without auth
+      expect(response.status()).toBe(401);
       
       const json = await response.json();
       expect(json).toHaveProperty('ok');
       expect(json).toHaveProperty('errorCode');
+      expect(json).toHaveProperty('message');
       expect(json).toHaveProperty('traceId');
-      expect(json).toHaveProperty('next');
       expect(json.ok).toBe(false);
       expect(typeof json.traceId).toBe('string');
     });

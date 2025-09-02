@@ -88,7 +88,7 @@ export async function getUserByAccessCode(code: string): Promise<AuthContext | n
   if (!userRes.data) return null;
   const user = userRes.data as any;
 
-  const profileRes = await db.getProfileByUserId(userId);
+const profileRes = await db.getProfileByUserId(userId);
   if (profileRes.error) throw new Error(profileRes.error.message);
   const profile = profileRes.data as any;
 

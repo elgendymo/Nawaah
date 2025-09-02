@@ -1226,7 +1226,9 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
     async saveContactForCurrentUser({ token, email, phone }: { token: string; email: string; phone?: string }): Promise<DatabaseResult<{ success: true }>> {
         try {
             const userId = await this.userIdFromToken(token);
-            await this.supabaseClient
+            
+            // Update user contact information
+            const { error: updateError } = await this.supabaseClient
                 .from('users')
                 .update({
                     email: email?.trim().toLowerCase() || null,
@@ -1234,18 +1236,29 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
                     updated_at: new Date().toISOString(),
                 })
                 .eq('id', userId);
+            
+            if (updateError) {
+                console.error('Failed to update user contact:', updateError);
+                return asErr(this.handleSupabaseError(updateError, 'saveContactForCurrentUser').message);
+            }
 
             // Bind code → user (idempotent)
             const codeRow = await this.lookupCodeByUser(userId);
             if (codeRow?.code) {
-                await this.supabaseClient.rpc('rpc_verify_claim_code', {
+                const { error: claimError } = await this.supabaseClient.rpc('rpc_verify_claim_code', {
                     _code: codeRow.code,
                     _bind_user_id: userId,
                     _claim: true,
                 });
+                
+                if (claimError) {
+                    console.error('Failed to claim code:', claimError);
+                    // Non-fatal: contact info was saved, code claiming is secondary
+                }
             }
             return asOk({ success: true });
         } catch (e) {
+            console.error('saveContactForCurrentUser error:', e);
             return asErr((e as Error)?.message ?? 'contact_save_failed');
         }
     }

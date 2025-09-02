@@ -125,23 +125,17 @@ export async function apiGet<T>(
 ): Promise<T> {
     const res = await apiFetchClient(path, { ...init, method: 'GET' });
     const traceId = res.headers.get('x-trace-id') || undefined;
-    const data = await parseJsonSafe(res);
-
-    // Semantics: treat 200 + NOT_ELIGIBLE as success (caller can branch on shape)
-    const isNotEligible200 =
-        res.status === 200 &&
-        data &&
-        typeof data === 'object' &&
-        (data.code === 'NOT_ELIGIBLE' || data.errorCode === 'not_eligible');
-
-    if (!res.ok && !isNotEligible200) {
+    
+    // Throw on non-2xx status codes
+    if (!res.ok) {
         throw new ApiRequestError(
             `API request failed: ${res.status} ${res.statusText}`,
             res.status,
             traceId
         );
     }
-
+    
+    const data = await parseJsonSafe(res);
     const parsed = schema.safeParse(data);
     if (!parsed.success) {
         throw new ApiValidationError(
@@ -162,6 +156,7 @@ export async function apiPost<TReq, TRes>(
     const res = await apiFetchClient(path, { ...init, method: 'POST', body });
     const traceId = res.headers.get('x-trace-id') || undefined;
 
+    // Throw on non-2xx status codes (including non-201)
     if (!res.ok) {
         throw new ApiRequestError(
             `API request failed: ${res.status} ${res.statusText}`,
@@ -191,6 +186,7 @@ export async function apiPut<TReq, TRes>(
     const res = await apiFetchClient(path, { ...init, method: 'PUT', body });
     const traceId = res.headers.get('x-trace-id') || undefined;
 
+    // Throw on non-2xx status codes
     if (!res.ok) {
         throw new ApiRequestError(
             `API request failed: ${res.status} ${res.statusText}`,
@@ -219,6 +215,7 @@ export async function apiDelete<T = void>(
     const res = await apiFetchClient(path, { ...init, method: 'DELETE' });
     const traceId = res.headers.get('x-trace-id') || undefined;
 
+    // Throw on non-2xx status codes
     if (!res.ok) {
         throw new ApiRequestError(
             `API request failed: ${res.status} ${res.statusText}`,
