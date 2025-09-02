@@ -165,6 +165,6 @@ export function extractBackendCode(err: unknown): string | undefined {
 
 /** Map HTTP status → canonical code (useful when only status is known). */
 export function mapStatusToCode(status?: number): ErrorCode {
-    if (!status) return 'unknown_error';
+    if (!status) return ErrorCode.UNKNOWN_ERROR;
     return normalizeErrorCode(status);
 }

@@ -13,8 +13,16 @@ describe('onboarding contact API', () => {
   });
 
   it('returns 401 without header', async () => {
+    const closeMock = jest.fn().mockResolvedValue(undefined);
     jest.doMock('@/lib/server/auth', () => ({ getAuthFromRequest: jest.fn().mockResolvedValue(null) }));
     jest.doMock('next/server', () => ({ NextResponse: { json: (d: any, init?: any) => ({ ...d, status: init?.status || 200 }) } }));
+    jest.doMock('@/lib/server/database/factory', () => ({
+      DatabaseFactory: {
+        createClient: jest.fn().mockReturnValue({
+          close: closeMock,
+        }),
+      },
+    }));
     const { POST } = await import('../app/api/onboarding/contact/route');
     const req = { json: async () => ({ email: 'a@b.com' }), headers: new Headers() } as any;
     const res = await POST(req);
@@ -52,6 +60,7 @@ describe('onboarding contact API', () => {
   });
 
   it('returns 400 for invalid input', async () => {
+    const closeMock = jest.fn().mockResolvedValue(undefined);
     jest.doMock('@/lib/server/auth', () => ({ getAuthFromRequest: jest.fn().mockResolvedValue({ userId: '1', communityPoolId: '1', progress: { contact: false, phase1: false, phase2: false } }) }));
     jest.doMock('next/server', () => ({
       NextResponse: {
@@ -60,6 +69,13 @@ describe('onboarding contact API', () => {
           status: init?.status || 200
         })
       }
+    }));
+    jest.doMock('@/lib/server/database/factory', () => ({
+      DatabaseFactory: {
+        createClient: jest.fn().mockReturnValue({
+          close: closeMock,
+        }),
+      },
     }));
     const { POST } = await import('../app/api/onboarding/contact/route');
     const req = { json: async () => ({ email: 'invalid-email' }), headers: new Headers({ 'x-access-code': 'abc' }) } as any;

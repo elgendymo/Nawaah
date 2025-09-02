@@ -217,28 +217,31 @@ export default function Phase1Form() {
 function Input({
                    label, value, onChange, type = 'text', min, max,
                }: { label: React.ReactNode; value: string; onChange: (v: string) => void; type?: string; min?: number; max?: number }) {
+    const id = `input-${Math.random().toString(36).substr(2, 9)}`;
     return (
         <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">{label}</label>
-            <input className="input-field" type={type} value={value} onChange={(e) => onChange(e.target.value)} min={min} max={max} />
+            <label htmlFor={id} className="block text-sm font-medium text-gray-700 mb-2">{label}</label>
+            <input id={id} className="input-field" type={type} value={value} onChange={(e) => onChange(e.target.value)} min={min} max={max} />
         </div>
     );
 }
 function Textarea({ label, value, onChange, rows = 3 }: { label: React.ReactNode; value: string; onChange: (v: string) => void; rows?: number }) {
+    const id = `textarea-${Math.random().toString(36).substr(2, 9)}`;
     return (
         <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">{label}</label>
-            <textarea className="input-field resize-none" rows={rows} value={value} onChange={(e) => onChange(e.target.value)} />
+            <label htmlFor={id} className="block text-sm font-medium text-gray-700 mb-2">{label}</label>
+            <textarea id={id} className="input-field resize-none" rows={rows} value={value} onChange={(e) => onChange(e.target.value)} />
         </div>
     );
 }
 function Select({
                     label, value, onChange, options,
                 }: { label: React.ReactNode; value: string; onChange: (v: string) => void; options: [string, string][] }) {
+    const id = `select-${Math.random().toString(36).substr(2, 9)}`;
     return (
         <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">{label}</label>
-            <select className="input-field" value={value} onChange={(e) => onChange(e.target.value)}>
+            <label htmlFor={id} className="block text-sm font-medium text-gray-700 mb-2">{label}</label>
+            <select id={id} className="input-field" value={value} onChange={(e) => onChange(e.target.value)}>
                 {options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
             </select>
         </div>

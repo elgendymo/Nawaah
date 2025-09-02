@@ -19,10 +19,13 @@ jest.mock('@/lib/server/auth', () => ({
   getAuthFromRequest: jest.fn().mockResolvedValue({ userId: '1', communityPoolId: '1', progress: { contact: false, phase1: false, phase2: false } }),
 }));
 
-jest.mock('@/lib/server/database/production', () => ({
-  ProductionDatabaseClient: jest.fn().mockImplementation(() => ({
-    saveContactForCurrentUser: jest.fn(async () => ({})),
-  })),
+jest.mock('@/lib/server/database/factory', () => ({
+  DatabaseFactory: {
+    createClient: jest.fn().mockReturnValue({
+      saveContactForCurrentUser: jest.fn(async () => ({ data: { success: true }, error: null })),
+      close: jest.fn().mockResolvedValue(undefined),
+    }),
+  },
 }));
 
 describe('contact upsert contract', () => {

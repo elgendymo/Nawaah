@@ -29,10 +29,16 @@ describe('AuthForm verifyAccess flow', () => {
       setItem: (k: string, v: string) => { storage[k] = v; },
       getItem: (k: string) => storage[k],
     };
+    const mockResponse = { ok: true, next, progress: { contact: false, phase1: false, phase2: false }, userId: '1', poolId: '1', traceId: 't', authToken: 'mock-auth-token' };
     (global.fetch as any) = jest.fn(() =>
       Promise.resolve({
         ok: true,
-        json: () => Promise.resolve({ ok: true, next, progress: { contact: false, phase1: false, phase2: false }, userId: '1', poolId: '1', traceId: 't', authToken: 'mock-auth-token' }),
+        status: 200,
+        headers: {
+          get: (key: string) => key === 'x-trace-id' ? 'test-trace' : null
+        },
+        json: () => Promise.resolve(mockResponse),
+        text: () => Promise.resolve(JSON.stringify(mockResponse)),
       }) as any
     );
     render(<AuthForm />);
