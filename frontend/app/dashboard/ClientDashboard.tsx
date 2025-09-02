@@ -1,16 +1,16 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { apiFetch } from '@/lib/client/api';
+import { apiFetchClient } from '@/lib/net/apiFetch.client';
 
 export default function ClientDashboard() {
   const [state, setState] = useState<{ loading: boolean; error?: string; items?: any[] }>({ loading: true });
   useEffect(() => {
     (async () => {
       try {
-        const r = await apiFetch('/api/matches/me', { method: 'GET' });
+        const r = await apiFetchClient('/api/matches/me', { method: 'GET' });
         const j = await r.json();
-        if (!j?.ok) throw new Error(j?.errorCode || 'server_error');
-        setState({ loading: false, items: j.items || [] });
+        if (j?.error || j?.errorCode) throw new Error(j?.errorCode || j?.error);
+        setState({ loading: false, items: j.matches || [] });
       } catch (e: any) {
         setState({ loading: false, error: String(e?.message || e) });
       }
