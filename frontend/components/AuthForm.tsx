@@ -67,6 +67,16 @@ export function AuthForm() {
         } catch (e) {
           console.warn('[AuthForm] localStorage.setItem failed', e);
         }
+        // Bridge to SSR: set an HttpOnly cookie so server routes can authorize
+        try {
+          await fetch('/api/auth/session', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: res.authToken }),
+          });
+        } catch (e) {
+          console.warn('[AuthForm] /api/auth/session failed', e);
+        }
       } else {
         console.warn('[AuthForm] missing authToken from verifyAccess');
       }
