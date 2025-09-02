@@ -1,4 +1,4 @@
-import { apiPost } from '@/lib/net/apiFetch.client';
+import { apiPost, apiFetchClient } from '@/lib/net/apiFetch.client';
 import { VerifyAccessResponseSchema } from '@/src/contracts/access';
 import { ContactUpsertResponseSchema } from '@/src/contracts/contact';
 import type { VerifyAccessResponse, VerifyAccessNext } from '@/src/contracts/access';
@@ -20,6 +20,15 @@ export async function verifyAccess(code: string): Promise<VerifyAccessResponse> 
       errorCode: 'server_error',
       traceId: ''
     };
+  }
+}
+
+export async function getProfileStatus() {
+  try {
+    const res = await apiFetchClient('/api/profile/status', { method: 'GET' });
+    return await res.json();
+  } catch {
+    return { ok: false, errorCode: 'server_error' };
   }
 }
 

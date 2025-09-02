@@ -1,79 +1,61 @@
 import { NextResponse } from 'next/server';
 import { genId } from '@/lib/uuid';
 import { VerifyAccessRequestSchema, VerifyAccessResponseSchema, VerifyAccessNext } from '@/contracts/access';
-import { getUserByAccessCode } from '@/lib/server/auth';
-import { createRequestLogger, LogUtils } from '@/lib/logging';
-import { ErrorFactory, ErrorCode, CommonErrors } from '@/lib/errors';
+import { DatabaseFactory } from '@/lib/server/database';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function POST(req: Request) {
-  const traceId = LogUtils.getTraceIdFromHeaders(
-    Object.fromEntries(req.headers.entries())
-  );
-  const logger = createRequestLogger(traceId, genId(), undefined, {
-    method: 'POST',
-    url: '/api/access/verify',
-    userAgent: LogUtils.getUserAgent(Object.fromEntries(req.headers.entries())),
-    ip: LogUtils.getClientIp(Object.fromEntries(req.headers.entries())),
-  });
-
-  logger.info('Access code verification started');
-  
-  let payload;
+  const traceId = genId();
+  let payload: { code: string };
   try {
     payload = VerifyAccessRequestSchema.parse(await req.json());
-  } catch (error) {
-    logger.warn('Invalid request payload', {}, error as Error);
+  } catch {
     return NextResponse.json(
-      CommonErrors.validationError(traceId, 'Invalid access code format'),
-      { status: 400, headers: { 'X-Trace-Id': traceId } }
+      { ok: false, next: 'collect_contact', errorCode: 'invalid_code', traceId },
+      { status: 400 }
     );
   }
-  
+
+  const db = DatabaseFactory.createClient();
   try {
-    const auth = await getUserByAccessCode(payload.code);
-    if (!auth) {
-      logger.warn('Access code verification failed', {}, new Error('invalid_code'));
+    const vr = await db.verifyAccessCode(payload.code);
+    if (vr.error || !vr.data) {
+      const ec = vr.error?.message === 'invalid_code' ? 'invalid_code' : 'server_error';
+      const status = ec === 'invalid_code' ? 400 : 500;
       return NextResponse.json(
-        CommonErrors.validationError(traceId, 'invalid_code'),
-        { status: 400, headers: { 'X-Trace-Id': traceId } }
+        { ok: false, next: 'collect_contact', errorCode: ec, traceId },
+        { status }
       );
     }
 
-    const { progress, userId, communityPoolId } = auth;
-    let next: VerifyAccessNext = 'dashboard';
-    if (!progress.contact) next = 'collect_contact';
-    else if (!progress.phase1) next = 'phase1';
-    else if (!progress.phase2) next = 'phase2';
+    const { next, authToken } = vr.data;
+    const userId = await db.userIdFromToken(authToken);
+    const progress = {
+      contact: next !== 'collect_contact',
+      phase1: next === 'phase2' || next === 'dashboard',
+      phase2: next === 'dashboard',
+    };
 
     const resBody = VerifyAccessResponseSchema.parse({
       ok: true,
-      next,
+      next: next as VerifyAccessNext,
       progress,
       userId,
-      poolId: communityPoolId ?? undefined,
+      authToken,
       traceId,
     });
 
-    const res = NextResponse.json(resBody);
-    res.headers.set('X-Trace-Id', traceId);
-    res.cookies.set('access_code', payload.code, { path: '/', httpOnly: true });
-
-    logger.info('Access code verification successful', {
-      meta: {
-        next,
-        codeUsed: payload.code ? 'provided' : 'missing'
-      }
-    });
-
-    return res;
-  } catch (error: unknown) {
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    logger.warn('Access code verification failed', { meta: { error: errorMessage } });
-    const errorResponse = ErrorFactory.createErrorResponse(ErrorCode.SERVER_ERROR, traceId, undefined, 'collect_contact');
-    return NextResponse.json(errorResponse, { status: 500, headers: { 'X-Trace-Id': traceId } });
+    return NextResponse.json(resBody, { status: 200 });
+  } catch (e) {
+    return NextResponse.json(
+      { ok: false, next: 'collect_contact', errorCode: 'server_error', traceId },
+      { status: 500 }
+    );
+  } finally {
+    await db.close();
   }
 }
+
