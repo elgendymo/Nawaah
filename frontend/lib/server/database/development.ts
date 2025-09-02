@@ -10,6 +10,8 @@ import {
 } from '@/types/db';
 import { AccessCodeRow } from './types';
 import { genId } from '@/lib/uuid';
+import { calculateProgress, getNextPhase } from './progressHelper';
+import { ErrorMapper, DB_ERROR_CODES } from './errorCodes';
 
 // Helper function to map from SQLite AccessCodeRow to interface expected by base class
 function mapAccessCodeRow(dbRow: DbAccessCodeRow): AccessCodeRow {
@@ -50,7 +52,7 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
     // Initialize basic tables for development
     db.exec(`
       CREATE TABLE IF NOT EXISTS users (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        id TEXT PRIMARY KEY,
         email TEXT UNIQUE NOT NULL,
         community_pool_id INTEGER,
         is_active BOOLEAN DEFAULT 1,
@@ -83,8 +85,8 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       );
 
       CREATE TABLE IF NOT EXISTS profiles (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        user_id INTEGER UNIQUE NOT NULL,
+        id TEXT PRIMARY KEY,
+        user_id TEXT UNIQUE NOT NULL,
         first_name TEXT,
         last_name TEXT,
         age INTEGER,
@@ -111,8 +113,8 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       );
 
       CREATE TABLE IF NOT EXISTS partner_preferences (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        user_id INTEGER UNIQUE NOT NULL,
+        id TEXT PRIMARY KEY,
+        user_id TEXT UNIQUE NOT NULL,
         accept_cities TEXT,
         accept_relocate TEXT,
         accept_prayer TEXT,
@@ -133,8 +135,11 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
         id TEXT PRIMARY KEY,
         seeker_id TEXT NOT NULL,
         candidate_id TEXT NOT NULL,
+        match_round INTEGER DEFAULT 0,
         status TEXT DEFAULT 'PENDING_REVIEW',
-        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        compatibility_score_pct REAL DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );
 
       CREATE TABLE IF NOT EXISTS match_explanations (
@@ -162,16 +167,65 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       );
     `);
 
+    // Run migrations for existing databases
+    this.runMigrations(db);
+    
     // Insert default data if tables are empty
     this.insertDefaultData(db);
 
     return db;
   }
 
+  private runMigrations(db: Database.Database): void {
+    try {
+      // Check if matches table needs migration (missing new columns)
+      const tableInfo = db.prepare("PRAGMA table_info(matches)").all() as any[];
+      const hasMatchRound = tableInfo.some(col => col.name === 'match_round');
+      const hasCompatibilityScore = tableInfo.some(col => col.name === 'compatibility_score_pct');
+      const hasUpdatedAt = tableInfo.some(col => col.name === 'updated_at');
+      
+      if (!hasMatchRound || !hasCompatibilityScore || !hasUpdatedAt) {
+        console.log('🔧 Migrating matches table to add missing columns...');
+        
+        // Add missing columns with default values
+        if (!hasMatchRound) {
+          db.exec('ALTER TABLE matches ADD COLUMN match_round INTEGER DEFAULT 0');
+        }
+        if (!hasCompatibilityScore) {
+          db.exec('ALTER TABLE matches ADD COLUMN compatibility_score_pct REAL DEFAULT 0');
+        }
+        if (!hasUpdatedAt) {
+          db.exec('ALTER TABLE matches ADD COLUMN updated_at DATETIME DEFAULT NULL');
+        }
+        
+        // Backfill existing records
+        db.exec(`
+          UPDATE matches 
+          SET match_round = COALESCE(match_round, 0),
+              compatibility_score_pct = COALESCE(compatibility_score_pct, 0),
+              updated_at = COALESCE(updated_at, created_at)
+          WHERE match_round IS NULL OR compatibility_score_pct IS NULL OR updated_at IS NULL
+        `);
+        
+        console.log('✅ Matches table migration completed');
+      }
+    } catch (error) {
+      console.warn('⚠️ Migration warning:', error);
+    }
+  }
+
   private insertDefaultData(db: Database.Database): void {
     try {
+      console.log('🌱 Seeding development data...');
       const userCount = db.prepare('SELECT COUNT(*) as count FROM users').get() as { count: number };
-      if (userCount.count === 0) {
+      console.log(`👥 Current user count: ${userCount.count}`);
+      
+      // Always seed access codes for development, regardless of user count
+      const accessCodeCount = db.prepare('SELECT COUNT(*) as count FROM access_codes').get() as { count: number };
+      console.log(`🔑 Current access code count: ${accessCodeCount.count}`);
+      
+      if (accessCodeCount.count === 0) {
+        console.log('🏢 Inserting default community pool...');
         // Insert default community pool
         const insertPool = db.prepare(`
           INSERT OR IGNORE INTO community_pools (name, location, description) 
@@ -179,6 +233,7 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
         `);
         insertPool.run('Local Development Pool', 'Localhost', 'Development community for testing');
 
+        console.log('🔑 Inserting test access codes...');
         // Insert test access codes
         const insertCode = db.prepare(`
           INSERT OR IGNORE INTO access_codes (code, community_pool_id) 
@@ -189,8 +244,15 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
         insertCode.run('local789', 1);
         insertCode.run('welcome001', 1);
         insertCode.run('welcome002', 1);
+        
+        // Verify insertion
+        const newCodeCount = db.prepare('SELECT COUNT(*) as count FROM access_codes').get() as { count: number };
+        console.log(`✅ Successfully inserted ${newCodeCount.count} access codes`);
+      } else {
+        console.log('📋 Access codes already exist, skipping seed');
       }
     } catch (error) {
+      console.error('❌ Error during data seeding:', error);
     }
   }
 
@@ -243,16 +305,23 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
   }
 
   /**
-   * Format error for logging
+   * Format error for logging with standardized codes
    */
   private formatError(error: unknown): Error {
+    const code = ErrorMapper.mapSQLiteError(error);
     if (this.isError(error)) {
-      return error;
+      const err = new Error(error.message);
+      (err as any).code = code;
+      return err;
     }
     if (typeof error === 'string') {
-      return new Error(error);
+      const err = new Error(error);
+      (err as any).code = code;
+      return err;
     }
-    return new Error('Unknown error occurred');
+    const err = new Error('Unknown error occurred');
+    (err as any).code = DB_ERROR_CODES.UNKNOWN_ERROR;
+    return err;
   }
 
   async getAccessCode(code: string): Promise<DatabaseResult<AccessCodeRow | null>> {
@@ -340,21 +409,20 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
 
   async createUser(email: string, communityPoolId: number | string, role: string = 'SEEKER'): Promise<DatabaseResult<any>> {
     try {
+      const userId = genId();
       const stmt = this.sqliteDb.prepare(`
-        INSERT INTO users (email, community_pool_id, role, created_at, updated_at)
-        VALUES (?, ?, ?, datetime('now'), datetime('now'))
+        INSERT INTO users (id, email, community_pool_id, role, created_at, updated_at)
+        VALUES (?, ?, ?, ?, datetime('now'), datetime('now'))
       `);
-      const insertResult = stmt.run(email, communityPoolId, role);
+      stmt.run(userId, email, communityPoolId, role);
 
-      if (insertResult.lastInsertRowid) {
-        const user = this.getOne<UserRow>(`
-          SELECT id, email, community_pool_id, role, is_active, created_at, updated_at 
-          FROM users WHERE id = ?
-        `, [insertResult.lastInsertRowid]);
+      const user = this.getOne<UserRow>(`
+        SELECT id, email, community_pool_id, role, is_active, created_at, updated_at 
+        FROM users WHERE id = ?
+      `, [userId]);
 
-        if (user) {
-          return this.formatSQLiteResult(user);
-        }
+      if (user) {
+        return this.formatSQLiteResult(user);
       }
       return this.formatSQLiteResult(null, new Error('Failed to create user'));
     } catch (error: unknown) {
@@ -363,8 +431,25 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
   }
 
   async createUserWithId(id: string | number, email: string, communityPoolId: number | string, role: string = 'SEEKER'): Promise<DatabaseResult<any>> {
-    // SQLite uses autoincrement, so fall back to createUser
-    return this.createUser(email, communityPoolId, role);
+    try {
+      const stmt = this.sqliteDb.prepare(`
+        INSERT INTO users (id, email, community_pool_id, role, created_at, updated_at)
+        VALUES (?, ?, ?, ?, datetime('now'), datetime('now'))
+      `);
+      stmt.run(id, email, communityPoolId, role);
+
+      const user = this.getOne<UserRow>(`
+        SELECT id, email, community_pool_id, role, is_active, created_at, updated_at 
+        FROM users WHERE id = ?
+      `, [id]);
+
+      if (user) {
+        return this.formatSQLiteResult(user);
+      }
+      return this.formatSQLiteResult(null, new Error('Failed to create user'));
+    } catch (error: unknown) {
+      return this.formatSQLiteResult(null, this.formatError(error));
+    }
   }
 
   async getUserByEmail(email: string): Promise<DatabaseResult<UserRow | null>> {
@@ -469,10 +554,10 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
     try {
       const row = this.sqliteDb.prepare(`SELECT id FROM profiles WHERE user_id = ?`).get(userId) as any;
       if (row) return this.formatSQLiteResult({ id: row.id, userId } as ProfileData);
-      const insert = this.sqliteDb.prepare(`INSERT INTO profiles (user_id, first_name, is_complete) VALUES (?, 'Unknown', 0)`);
-      insert.run(userId);
-      const inserted = this.sqliteDb.prepare(`SELECT id FROM profiles WHERE user_id = ?`).get(userId) as any;
-      return this.formatSQLiteResult({ id: inserted.id, userId } as ProfileData);
+      const profileId = genId();
+      const insert = this.sqliteDb.prepare(`INSERT INTO profiles (id, user_id, first_name, is_complete) VALUES (?, ?, 'Unknown', 0)`);
+      insert.run(profileId, userId);
+      return this.formatSQLiteResult({ id: profileId, userId } as ProfileData);
     } catch (error) {
       return this.formatSQLiteResult(null as any, error as Error);
     }
@@ -527,16 +612,18 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
 
       if (!exists) {
         // Insert new profile with default rankings
+        const profileId = genId();
         this.sqliteDb.prepare(`
           INSERT INTO profiles (
-            user_id, first_name, last_name, age, gender, city, bio,
+            id, user_id, first_name, last_name, age, gender, city, bio,
             willing_to_relocate, prayer_frequency, hijab_view, education_level,
             smoking_view, has_children, wants_children,
             deen_rank, family_rank, career_rank, financial_stability_rank, lifestyle_rank,
             is_complete, created_at, updated_at
           )
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 2, 3, 4, 5, 0, datetime('now'), datetime('now'))
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 2, 3, 4, 5, 0, datetime('now'), datetime('now'))
         `).run(
+          profileId,
           userId,
           processedPayload.firstName,
           processedPayload.lastName,
@@ -601,10 +688,11 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
     try {
       const exists = this.sqliteDb.prepare('SELECT id FROM profiles WHERE user_id = ?').get(userId) as any;
       if (!exists) {
+        const profileId = genId();
         this.sqliteDb.prepare(`
-          INSERT INTO profiles (user_id, created_at, updated_at)
-          VALUES (?, datetime('now'), datetime('now'))
-        `).run(userId);
+          INSERT INTO profiles (id, user_id, created_at, updated_at)
+          VALUES (?, ?, datetime('now'), datetime('now'))
+        `).run(profileId, userId);
       }
       this.sqliteDb.prepare(`
         UPDATE profiles SET
@@ -726,15 +814,17 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
         );
       } else {
         // Insert new preferences
+        const preferencesId = genId();
         this.sqliteDb.prepare(`
           INSERT INTO partner_preferences (
-            user_id, accept_cities, accept_relocate, accept_prayer,
+            id, user_id, accept_cities, accept_relocate, accept_prayer,
             accept_education, accept_smoking, accept_has_children,
             accept_wants_children, age_min, age_max,
             importance_overrides, deal_breakers,
             created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
         `).run(
+          preferencesId,
           userId,
           payload.acceptCities ? JSON.stringify(payload.acceptCities) : null,
           payload.acceptRelocate ? JSON.stringify(payload.acceptRelocate) : null,
@@ -983,20 +1073,27 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       };
       return this.formatSQLiteResult(info);
     } catch (error) {
-      return this.formatSQLiteResult(null, error as Error);
+      return this.formatSQLiteResult({ matchRound: 0, lastRunAt: null }, error as Error);
     }
   }
 
-  async getMatchesForCurrentUser(_token: string): Promise<any[]> {
-    return [];
+  async getMatchesForCurrentUser(token: string): Promise<any[]> {
+    try {
+      const userId = await this.userIdFromToken(token);
+      const result = await this.getMatchesForSeeker(userId);
+      return result.data || [];
+    } catch (error) {
+      return [];
+    }
   }
 
   async verifyAccessCode(code: string): Promise<DatabaseResult<{ next: 'collect_contact' | 'phase1' | 'phase2' | 'dashboard'; authToken: string; progress: { contact: boolean; phase1: boolean; phase2: boolean }; userId: string; poolId?: string }>> {
     try {
+      const normalized = code.trim().toLowerCase();
       const accessCodeRow = this.sqliteDb.prepare(`
         SELECT * FROM access_codes
         WHERE code = ?
-      `).get(code.trim().toUpperCase()) as DbAccessCodeRow | undefined;
+      `).get(normalized) as DbAccessCodeRow | undefined;
 
       if (!accessCodeRow) {
         return { data: null as any, error: { message: 'invalid_code' } };
@@ -1021,26 +1118,8 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
         try { await this.ensureProfileExists(userId); } catch {}
       }
 
-      const hasRealEmail = !!userEmail && !userEmail.includes('@nawaah.local');
-      const hasPhase1Core = !!(
-        profile?.firstName &&
-        profile.lastName &&
-        profile.age &&
-        profile.city &&
-        profile.gender
-      );
-
-      const progress = {
-        contact: hasRealEmail,
-        phase1: hasPhase1Core,
-        phase2: !!profile?.isComplete,
-      };
-
-      let next: 'collect_contact' | 'phase1' | 'phase2' | 'dashboard';
-      if (!progress.contact) next = 'collect_contact';
-      else if (progress.phase2) next = 'dashboard';
-      else if (!progress.phase1) next = 'phase1';
-      else next = 'phase2';
+      const progress = calculateProgress(userEmail, profile);
+      const next = getNextPhase(progress);
 
       return {
         data: {
@@ -1061,23 +1140,60 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
   }
 
   protected async issueAuthTokenForCode(row: any): Promise<string> {
-    
     try {
-      // Create a minimal user record (let SQLite auto-generate the integer ID)
-      const insertResult = this.sqliteDb.prepare(`
-        INSERT INTO users (email, community_pool_id, created_at, updated_at)
-        VALUES (?, ?, datetime('now'), datetime('now'))
+      // Priority 1: Use existing owner_user_id if already set
+      let userId = row?.owner_user_id;
+      
+      // Priority 2: Generate deterministic userId from hash if no owner_user_id
+      if (!userId) {
+        userId = this.generateDeterministicUserId(row?.code);
+      }
+      
+      // Upsert user record (INSERT OR REPLACE for deterministic behavior)
+      this.sqliteDb.prepare(`
+        INSERT OR REPLACE INTO users (id, email, community_pool_id, created_at, updated_at)
+        VALUES (?, ?, ?, datetime('now'), datetime('now'))
       `).run(
-        `temp-${genId()}@nawaah.local`, // Temporary email, will be updated in contact step
+        userId,
+        `temp-${(row?.code ?? 'unknown').toLowerCase()}@nawaah.local`,
         row?.community_pool_id || 1
       );
       
-      const userId = insertResult.lastInsertRowid;
+      // Bind access code to owner_user_id (update regardless of current value)
+      this.sqliteDb.prepare(`
+        UPDATE access_codes 
+        SET owner_user_id = ? 
+        WHERE code = ?
+      `).run(userId, row?.code?.toLowerCase());
+      
       return `nawaah_token:${userId}`;
       
-    } catch (insertError) {
-      throw new Error(`Failed to create user: ${insertError}`);
+    } catch (error) {
+      throw new Error(`Failed to create user: ${error}`);
     }
+  }
+
+  private generateDeterministicUserId(accessCode: string): string {
+    if (!accessCode) return genId();
+    const hash = this.hashString(accessCode.toLowerCase());
+    // Format as pseudo-UUID v4
+    return [
+      hash.substring(0, 8),
+      hash.substring(8, 12), 
+      '4' + hash.substring(13, 16),
+      '8' + hash.substring(17, 20),
+      hash.substring(20, 32),
+    ].join('-');
+  }
+
+  private hashString(str: string): string {
+    let h = 0;
+    for (let i = 0; i < str.length; i++) {
+      h = ((h << 5) - h) + str.charCodeAt(i);
+      h |= 0;
+    }
+    const hex = Math.abs(h).toString(16);
+    return (hex.padStart(32, '0')).slice(0, 32);
   }
 
   async userIdFromToken(token: string): Promise<string> {
@@ -1145,10 +1261,10 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       // For SQLite, we need to find the access code by community_pool_id since we don't track owner_user_id
       this.sqliteDb.prepare(`
         UPDATE access_codes 
-        SET is_used = 1, used_at = datetime('now')
+        SET is_used = 1, used_at = datetime('now'), owner_user_id = ?
         WHERE community_pool_id = (SELECT community_pool_id FROM users WHERE id = ?)
         AND is_used = 0
-      `).run(userId);
+      `).run(userId, userId);
       
       return { data: { success: true }, error: null };
     } catch (error) {

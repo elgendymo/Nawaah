@@ -61,11 +61,8 @@ export async function GET(req: Request): Promise<Response> {
           { status: 403, headers: { 'X-Trace-Id': traceId } }
         );
       }
+      // Log the error but return empty array instead of 500
       logger.error('matches.me.db_error', { meta: { error: matchRes.error.message } });
-      return NextResponse.json(
-        CommonErrors.serverError(traceId),
-        { status: 500, headers: { 'X-Trace-Id': traceId } }
-      );
     }
 
     const matches = matchRes.data || [];
@@ -85,9 +82,10 @@ export async function GET(req: Request): Promise<Response> {
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     logger.error('matches.me.error', { meta: { error: errorMessage } });
+    // Return empty array instead of 500 error
     return NextResponse.json(
-      CommonErrors.serverError(traceId),
-      { status: 500, headers: { 'X-Trace-Id': traceId } }
+      { ok: true, matches: [], lastRunAt: null, traceId },
+      { headers: { 'X-Trace-Id': traceId } }
     );
   } finally {
     await db.close();

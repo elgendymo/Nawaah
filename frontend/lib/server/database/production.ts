@@ -11,6 +11,8 @@ import {
     AccessCodeSchema,
     UserSchema,
 } from '@/types/schemas';
+import { calculateProgress, getNextPhase } from './progressHelper';
+import { ErrorMapper, DB_ERROR_CODES } from './errorCodes';
 
 /* ========================
  * Helpers & Local Types
@@ -97,7 +99,8 @@ function mapAccessCodeRow(dbRow: DbAccessCodeRow): AccessCodeRowBase {
         revoked: false,                  // not tracked in Supabase schema
         expiresAt: null,                 // not tracked in Supabase schema
         lastUsedAt: dbRow.used_at ?? null,
-        communityPoolId: dbRow.community_pool_id != null ? String(dbRow.community_pool_id) : null,        isUsed: !!dbRow.is_used,
+        communityPoolId: dbRow.community_pool_id != null ? String(dbRow.community_pool_id) : null,
+        isUsed: !!dbRow.is_used,
     };
 }
 
@@ -154,14 +157,20 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         if (isSupabaseErr(error)) {
             // eslint-disable-next-line no-console
             console.error('Supabase error:', { context, ...error });
-            const msg = error.message ?? '';
-            if (/duplicate key value/i.test(msg)) return new Error('duplicate');
-            if (/foreign key/i.test(msg)) return new Error('invalid_fk');
-            if (/permission denied/i.test(msg)) return new Error('permission_denied');
-            return new Error('db_failed');
+            const code = ErrorMapper.mapSupabaseError(error);
+            const err = new Error(error.message ?? 'Database error');
+            (err as any).code = code;
+            return err;
         }
-        if (error instanceof Error) return error;
-        return new Error('unknown_error');
+        if (error instanceof Error) {
+            const code = ErrorMapper.mapGeneralError(error.message);
+            const err = new Error(error.message);
+            (err as any).code = code;
+            return err;
+        }
+        const err = new Error('Unknown error');
+        (err as any).code = DB_ERROR_CODES.UNKNOWN_ERROR;
+        return err;
     }
 
     /* ========================
@@ -1130,6 +1139,16 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
         }
     }
 
+    async getMatchesForCurrentUser(token: string): Promise<any[]> {
+        try {
+            const userId = await this.userIdFromToken(token);
+            const result = await this.getMatchesForSeeker(userId);
+            return result.data || [];
+        } catch (error) {
+            return [];
+        }
+    }
+
     /* ========================
      * Access-code “always login” flow
      * ====================== */
@@ -1169,34 +1188,13 @@ export class ProductionDatabaseClient extends BaseDatabaseClient {
             const profileRes = await this.getProfileByUserId(userId);
             const profile = profileRes.data;
 
-            const hasPhase1Core = !!(
-                profile?.firstName &&
-                profile.lastName &&
-                profile.age &&
-                profile.gender &&
-                profile.city
-            );
-
-            const progress = {
-                contact: hasRealEmail,
-                phase1: hasPhase1Core,
-                phase2: !!profile?.isComplete,
-            };
-
-            let next: 'collect_contact' | 'phase1' | 'phase2' | 'dashboard';
-
-            if (!progress.contact) {
-                next = 'collect_contact';
-            } else if (!profile) {
+            // Ensure profile exists if not found
+            if (!profile) {
                 await this.ensureProfileExists(userId); // best-effort
-                next = 'phase1';
-            } else if (progress.phase2) {
-                next = 'dashboard';
-            } else if (!progress.phase1) {
-                next = 'phase1';
-            } else {
-                next = 'phase2';
             }
+
+            const progress = calculateProgress(email, profile);
+            const next = getNextPhase(progress);
 
             return asOk({
                 next,

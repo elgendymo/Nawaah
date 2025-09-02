@@ -23,10 +23,14 @@ export function AuthForm() {
     e.preventDefault();
     setIsLoading(true);
     setError('');
+    
+    // Normalize access code to lowercase before submit
+    const normalizedCode = code.trim().toLowerCase();
+    
     try {
       if (!FLAGS.NEW_ACCESS_FLOW) {
         logger.userAction('access_code_verification_started');
-        const res = await verifyAccess(code);
+        const res = await verifyAccess(normalizedCode);
         if (!res.ok) {
           const errorMessage = getErrorMessage(res.errorCode ?? 'server_error');
           setError(errorMessage);
@@ -49,8 +53,8 @@ export function AuthForm() {
       }
 
       logger.userAction('access_code_verification_started');
-      console.info('[AuthForm] submit.start', { codePreview: code?.slice(0, 3) });
-      const res = await verifyAccess(code);
+      console.info('[AuthForm] submit.start', { codePreview: normalizedCode?.slice(0, 3) });
+      const res = await verifyAccess(normalizedCode);
       console.info('[AuthForm] verifyAccess.res', res);
       if (!res.ok) {
         const errorMessage = getErrorMessage(res.errorCode ?? 'server_error');

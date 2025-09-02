@@ -1,5 +1,5 @@
 import { genId } from '@/lib/uuid';
-import { z, ZodSchema } from 'zod';
+import { ZodSchema } from 'zod';
 
 export type Fetcher = (path: string, init?: Omit<RequestInit, 'body'> & { body?: unknown }) => Promise<Response>;
 
@@ -73,6 +73,21 @@ export async function apiGet<T>(
   init?: Omit<RequestInit, 'method' | 'body'>
 ): Promise<T> {
   const response = await apiFetchClient(path, { ...init, method: 'GET' });
+  const data = await response.json();
+  
+  // Handle NOT_ELIGIBLE responses as successful 200s, not errors
+  if (response.status === 200 && data && typeof data === 'object' && data.errorCode === 'not_eligible') {
+    const validation = schema.safeParse(data);
+    if (!validation.success) {
+      const traceId = response.headers.get('x-trace-id') || undefined;
+      throw new ApiValidationError(
+        `API response validation failed: ${validation.error.message}`,
+        400,
+        traceId
+      );
+    }
+    return validation.data;
+  }
   
   if (!response.ok) {
     const traceId = response.headers.get('x-trace-id') || undefined;
@@ -83,7 +98,6 @@ export async function apiGet<T>(
     );
   }
   
-  const data = await response.json();
   const validation = schema.safeParse(data);
   
   if (!validation.success) {
@@ -212,4 +226,17 @@ export async function apiDelete<T = void>(
   }
   
   return validation.data as T extends void ? void : T;
+}
+
+/**
+ * Helper function to check if API response indicates user is not eligible
+ */
+export function isNotEligible(response: any): response is { errorCode: 'not_eligible'; next: string; message: string; traceId: string; ok: false } {
+  return (
+    response &&
+    typeof response === 'object' &&
+    response.errorCode === 'not_eligible' &&
+    typeof response.next === 'string' &&
+    response.ok === false
+  );
 }

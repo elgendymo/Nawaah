@@ -262,6 +262,7 @@ Authorization: Bearer dev-admin-key-not-secure
 
 ### 22. Test Batch Matching with Environment Admin Key
 ### Test with production admin key (if set in environment)
+@ADMIN_API_KEY = dev-admin-key-not-secure
 POST https://nawaah.vercel.app/api/matches/trigger-batch
 Content-Type: application/json
 Authorization: Bearer {{ADMIN_API_KEY}}
@@ -312,7 +313,7 @@ Content-Type: application/json
 Authorization: Bearer dev-admin-key-not-secure
 
 {
-  "communityPoolId": "empty-community-pool",
+  "communityPoolId": "9dffdf5d-dd81-4cf1-acb9-18efcbbaac8e",
   "triggeredBy": "empty-pool-test"
 }
 

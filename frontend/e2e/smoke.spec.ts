@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-const accessCode = process.env.E2E_ACCESS_CODE || 'test-valid-code';
+const accessCode = process.env.E2E_ACCESS_CODE || 'dev123';
 
 // Minimal smoke test for onboarding to dashboard flow
 

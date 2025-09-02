@@ -5,6 +5,15 @@ import { envConfig } from '../envConfig';
 
 export class DatabaseFactory {
   static createClient(): IDatabaseClient {
+    // Priority 1: Check DB_BACKEND environment variable
+    const dbBackend = process.env.DB_BACKEND?.toLowerCase();
+    if (dbBackend === 'sqlite') {
+      return new DevelopmentDatabaseClient();
+    } else if (dbBackend === 'supabase') {
+      return new ProductionDatabaseClient();
+    }
+
+    // Priority 2: Use existing environment configuration
     const cfg = envConfig();
 
     // Determine which database to use based on environment
