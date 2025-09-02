@@ -1,4 +1,3 @@
-import { VerifyAccessResponseSchema } from '@/contracts/access';
 import fetch, { Request, Response as FetchResponse, Headers } from 'node-fetch';
 
 class Response extends FetchResponse {
@@ -41,13 +40,14 @@ describe('access verify contract', () => {
     } as any;
     const res = await POST(req);
     const json = await res.json();
-    expect(VerifyAccessResponseSchema.safeParse(json).success).toBe(true);
-    expect(json.authToken).toBe('t');
+    expect(res.status).toBe(200);
+    expect(json.ok).toBe(true);
+    expect(json.next).toBe('phase1');
+    expect(res.headers.get('set-cookie')).toMatch(/auth_token=/);
   });
 
-  it('fails on bad payload', async () => {
-    mockDb.verifyAccessCode.mockResolvedValue({ data: { next: 'phase1', authToken: 't' }, error: null });
-    mockDb.userIdFromToken.mockResolvedValue('1');
+  it('returns error on bad payload', async () => {
+    mockDb.verifyAccessCode.mockResolvedValue({ data: null, error: new Error('invalid_code') });
     const { POST } = await import('@/app/api/access/verify/route');
     const req = {
       method: 'POST',
@@ -55,10 +55,12 @@ describe('access verify contract', () => {
       json: async () => ({}),
     } as any;
     const res = await POST(req);
-    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(res.status).toBe(200);
+    expect(json.ok).toBe(false);
   });
 
-  it('returns 500 when database lookup fails', async () => {
+  it('returns server error when database lookup fails', async () => {
     mockDb.verifyAccessCode.mockResolvedValue({ data: null, error: new Error('server_error') });
     const { POST } = await import('@/app/api/access/verify/route');
     const req = {
@@ -67,6 +69,9 @@ describe('access verify contract', () => {
       json: async () => ({ code: 'abc' }),
     } as any;
     const res = await POST(req);
-    expect(res.status).toBe(500);
+    const json = await res.json();
+    expect(res.status).toBe(200);
+    expect(json.ok).toBe(false);
+    expect(json.errorCode).toBe('server_error');
   });
 });

@@ -59,7 +59,8 @@ export const apiFetchClient: Fetcher = async (path, init = {}) => {
     headers,
     body,
     cache: 'no-store',
-    credentials: 'omit'
+    // cookies MUST flow both ways for authenticated APIs
+    credentials: 'include'
   });
 };
 

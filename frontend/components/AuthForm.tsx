@@ -73,6 +73,7 @@ export function AuthForm() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ token: res.authToken }),
+            credentials: 'include',
           });
         } catch (e) {
           console.warn('[AuthForm] /api/auth/session failed', e);

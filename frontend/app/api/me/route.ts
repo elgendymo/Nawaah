@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { cookies, headers } from 'next/headers';
-import { resolveUserFromToken } from '@/lib/server/auth';
+import { resolveUserFromToken, getUserByAccessCode } from '@/lib/server/auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -11,13 +11,21 @@ export async function GET() {
   const bearer = h.get('authorization') || '';
   const cookieToken = cookies().get('auth_token')?.value;
 
-  const raw = bearer.toLowerCase().startsWith('bearer ')
+  let token = bearer.toLowerCase().startsWith('bearer ')
     ? bearer.slice(7)
     : cookieToken;
 
-  if (!raw) return NextResponse.json({ ok: false }, { status: 401 });
+  if (!token && process.env.NODE_ENV !== 'production') {
+    if (bearer.toLowerCase().startsWith('accesscode ')) {
+      const code = bearer.slice('accesscode '.length).trim();
+      const ctx = await getUserByAccessCode(code);
+      if (ctx?.userId) token = `nawaah_token:${ctx.userId}`;
+    }
+  }
 
-  const user = await resolveUserFromToken(raw);
+  if (!token) return NextResponse.json({ ok: false }, { status: 401 });
+
+  const user = await resolveUserFromToken(token);
   if (!user) return NextResponse.json({ ok: false }, { status: 401 });
 
   return NextResponse.json({ ok: true, user });

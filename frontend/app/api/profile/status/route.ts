@@ -1,46 +1,41 @@
 import { NextResponse } from 'next/server';
+import { cookies, headers } from 'next/headers';
+import { resolveUserFromToken, getUserByAccessCode } from '@/lib/server/auth';
 import { DatabaseFactory } from '@/lib/server/database';
-import { genId } from '@/lib/uuid';
-import { cookies } from 'next/headers';
 
-const bearer = (h: Headers) => {
-  const v = h.get('authorization') || h.get('Authorization') || '';
-  const m = v.match(/^Bearer\s+(.+)$/i);
-  return m ? m[1] : null;
-};
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
-export async function GET(req: Request) {
-  const traceId = genId();
+export async function GET() {
+  const h = headers();
+  const bearer = h.get('authorization') || '';
+  const cookieToken = cookies().get('auth_token')?.value;
+  let token = bearer.toLowerCase().startsWith('bearer ')
+    ? bearer.slice(7)
+    : cookieToken;
+
+  if (!token && process.env.NODE_ENV !== 'production') {
+    if (bearer.toLowerCase().startsWith('accesscode ')) {
+      const code = bearer.slice('accesscode '.length).trim();
+      const ctx = await getUserByAccessCode(code);
+      if (ctx?.userId) token = `nawaah_token:${ctx.userId}`;
+    }
+  }
+
+  if (!token) return NextResponse.json({ ok: false }, { status: 401 });
+
+  const user = await resolveUserFromToken(token);
+  if (!user) return NextResponse.json({ ok: false }, { status: 401 });
+
   const db = DatabaseFactory.createClient();
   try {
-    // 1) Prefer bearer token (code-based token), fallback to cookie
-    const token = bearer(req.headers) ?? cookies().get('auth_token')?.value;
-    if (!token) {
-      // keep a stable 200 so UI can show friendly state
-      return NextResponse.json({ ok: false, errorCode: 'unauthorized', next: 'enter_code', traceId }, { status: 200 });
-    }
-
-    // 2) Is user still active?
-    const isActive = await db.isUserActive(token).catch(() => false);
-    if (!isActive) {
-      return NextResponse.json({ ok: false, errorCode: 'account_suspended', next: 'suspended', traceId }, { status: 200 });
-    }
-
-    // 3) Get profile status
-    const userId = await db.userIdFromToken(token);
-    const st = await db.getProfileStatus(userId);
-    if (st.error || !st.data) {
-      return NextResponse.json({ ok: false, errorCode: 'server_error', next: 'phase1', traceId }, { status: 200 });
-    }
-
-    const { hasProfile, isComplete } = st.data;
-    let next: 'phase1' | 'phase2' | 'dashboard' = 'phase1';
-    if (isComplete) next = 'dashboard';
-    else if (hasProfile) next = 'phase2';
-
-    return NextResponse.json({ ok: true, next, hasProfile, isComplete, traceId }, { status: 200 });
-  } catch (e: any) {
-    return NextResponse.json({ ok: false, errorCode: 'server_error', traceId, detail: String(e?.message || e) }, { status: 200 });
+    const status = await db.getProfileStatus(user.id);
+    if (status.error) return NextResponse.json({ ok: false }, { status: 500 });
+    return NextResponse.json(
+      { ok: true, ...status.data },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
   } finally {
     await db.close();
   }
