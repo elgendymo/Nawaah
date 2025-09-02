@@ -12,6 +12,7 @@ import { AccessCodeRow } from './types';
 import { genId } from '@/lib/uuid';
 import { calculateProgress, getNextPhase } from './progressHelper';
 import { ErrorMapper, DB_ERROR_CODES } from './errorCodes';
+import { logger } from '@/lib/logging';
 
 // Helper function to map from SQLite AccessCodeRow to interface expected by base class
 function mapAccessCodeRow(dbRow: DbAccessCodeRow): AccessCodeRow {
@@ -185,7 +186,7 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
       const hasUpdatedAt = tableInfo.some(col => col.name === 'updated_at');
       
       if (!hasMatchRound || !hasCompatibilityScore || !hasUpdatedAt) {
-        console.log('🔧 Migrating matches table to add missing columns...');
+        logger.info('🔧 Migrating matches table to add missing columns...');
         
         // Add missing columns with default values
         if (!hasMatchRound) {
@@ -207,25 +208,25 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
           WHERE match_round IS NULL OR compatibility_score_pct IS NULL OR updated_at IS NULL
         `);
         
-        console.log('✅ Matches table migration completed');
+        logger.info('✅ Matches table migration completed');
       }
     } catch (error) {
-      console.warn('⚠️ Migration warning:', error);
+      logger.warn('⚠️ Migration warning:', error);
     }
   }
 
   private insertDefaultData(db: Database.Database): void {
     try {
-      console.log('🌱 Seeding development data...');
+      logger.info('🌱 Seeding development data...');
       const userCount = db.prepare('SELECT COUNT(*) as count FROM users').get() as { count: number };
-      console.log(`👥 Current user count: ${userCount.count}`);
+      logger.info(`👥 Current user count: ${userCount.count}`);
       
       // Always seed access codes for development, regardless of user count
       const accessCodeCount = db.prepare('SELECT COUNT(*) as count FROM access_codes').get() as { count: number };
-      console.log(`🔑 Current access code count: ${accessCodeCount.count}`);
+      logger.info(`🔑 Current access code count: ${accessCodeCount.count}`);
       
       if (accessCodeCount.count === 0) {
-        console.log('🏢 Inserting default community pool...');
+        logger.info('🏢 Inserting default community pool...');
         // Insert default community pool
         const insertPool = db.prepare(`
           INSERT OR IGNORE INTO community_pools (name, location, description) 
@@ -233,7 +234,7 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
         `);
         insertPool.run('Local Development Pool', 'Localhost', 'Development community for testing');
 
-        console.log('🔑 Inserting test access codes...');
+        logger.info('🔑 Inserting test access codes...');
         // Insert test access codes
         const insertCode = db.prepare(`
           INSERT OR IGNORE INTO access_codes (code, community_pool_id) 
@@ -247,12 +248,12 @@ export class DevelopmentDatabaseClient extends BaseDatabaseClient {
         
         // Verify insertion
         const newCodeCount = db.prepare('SELECT COUNT(*) as count FROM access_codes').get() as { count: number };
-        console.log(`✅ Successfully inserted ${newCodeCount.count} access codes`);
+        logger.info(`✅ Successfully inserted ${newCodeCount.count} access codes`);
       } else {
-        console.log('📋 Access codes already exist, skipping seed');
+        logger.info('📋 Access codes already exist, skipping seed');
       }
     } catch (error) {
-      console.error('❌ Error during data seeding:', error);
+      logger.error('❌ Error during data seeding:', undefined, error);
     }
   }
 

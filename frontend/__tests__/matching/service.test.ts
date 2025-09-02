@@ -1,4 +1,4 @@
-import { MatchingService } from '@/lib/matching/service';
+import { MatchingService } from '../../lib/matching/service';
 
 // Mock the database client with proper chaining and type annotations
 const mockSupabaseClient: any = {
@@ -28,7 +28,7 @@ const mockDatabase = {
   getActiveSeekers: jest.fn(),
 };
 
-jest.mock('@/lib/server/database', () => ({
+jest.mock('../../lib/server/database', () => ({
   DatabaseFactory: {
     createClient: jest.fn(() => mockDatabase)
   }
