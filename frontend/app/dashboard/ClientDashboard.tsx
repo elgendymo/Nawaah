@@ -132,7 +132,7 @@ export default function ClientDashboard() {
             loading: false, 
             notEligible: { 
               next: j.next, 
-              message: j.message 
+              message: j.message || '' 
             },
             traceId: j.traceId
           });

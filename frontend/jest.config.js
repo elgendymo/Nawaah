@@ -45,7 +45,7 @@ const customJestConfig = {
     '^@/(.*)$': ['<rootDir>/src/$1', '<rootDir>/$1'],
   },
   transformIgnorePatterns: [
-    'node_modules/(?!(isows|@supabase/.*|undici|@supabase/realtime-js)/)'
+    'node_modules/(?!(isows|@supabase/.*|undici|@supabase/realtime-js|ws|@supabase/functions-js|@supabase/gotrue-js|@supabase/postgrest-js|@supabase/realtime-js|@supabase/storage-js)/)'
   ],
   testTimeout: 10000,
   extensionsToTreatAsEsm: ['.ts', '.tsx'],

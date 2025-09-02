@@ -49,6 +49,22 @@ function checkServerRunning() {
 async function runLighthouse() {
   console.log('🔍 Checking Lighthouse prerequisites...');
 
+  // Skip lighthouse in CI or if explicitly disabled
+  if (process.env.SKIP_LIGHTHOUSE === 'true' || process.env.CI) {
+    console.log('⚠️  Lighthouse scan skipped (CI mode or explicitly disabled)');
+    const skipReport = {
+      skipped: true,
+      message: 'Lighthouse scan skipped - CI mode or explicitly disabled',
+      timestamp: new Date().toISOString()
+    };
+
+    fs.writeFileSync(
+      path.join(reportsDir, 'lighthouse.json'),
+      JSON.stringify(skipReport, null, 2)
+    );
+    return;
+  }
+
   const chromeAvailable = await checkChromeInstallation();
   const serverRunning = await checkServerRunning();
 

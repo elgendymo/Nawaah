@@ -1,243 +1,260 @@
 import { genId } from '@/lib/uuid';
 import { ZodSchema } from 'zod';
 
-export type Fetcher = (path: string, init?: Omit<RequestInit, 'body'> & { body?: unknown }) => Promise<Response>;
+/* ================================
+ * Types & Errors
+ * ============================== */
 
-interface ApiError extends Error {
-  statusCode?: number;
-  traceId?: string;
+export type Fetcher = (
+    path: string,
+    init?: Omit<RequestInit, 'body'> & { body?: unknown }
+) => Promise<Response>;
+
+export interface ApiError extends Error {
+    statusCode?: number;
+    traceId?: string;
 }
 
-class ApiValidationError extends Error implements ApiError {
-  constructor(
-    message: string, 
-    public statusCode: number = 400,
-    public traceId?: string
-  ) {
-    super(message);
-    this.name = 'ApiValidationError';
-  }
+export class ApiValidationError extends Error implements ApiError {
+    constructor(
+        message: string,
+        public statusCode: number = 400,
+        public traceId?: string
+    ) {
+        super(message);
+        this.name = 'ApiValidationError';
+    }
 }
 
-class ApiRequestError extends Error implements ApiError {
-  constructor(
-    message: string, 
-    public statusCode: number,
-    public traceId?: string
-  ) {
-    super(message);
-    this.name = 'ApiRequestError';
-  }
+export class ApiRequestError extends Error implements ApiError {
+    constructor(
+        message: string,
+        public statusCode: number,
+        public traceId?: string
+    ) {
+        super(message);
+        this.name = 'ApiRequestError';
+    }
 }
 
-export const apiFetchClient: Fetcher = async (path, init = {}) => {
-  const base = window.location.origin;
-  const url = new URL(path, base).toString();
-  const headers = new Headers(init.headers);
-  headers.set('x-internal', '1');
-  headers.set('x-trace-id', (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : genId()));
-  // Attach bearer auth token if present
-  if (!headers.has('authorization')) {
+/* ================================
+ * Internals
+ * ============================== */
+
+const newTraceId = () =>
+    typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID()
+        : genId();
+
+const parseJsonSafe = async (res: Response): Promise<any> => {
+    // 204 No Content or empty body → undefined
+    const text = await res.text().catch(() => '');
+    if (!text) return undefined;
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
-      if (token) {
-        headers.set('authorization', `Bearer ${token}`);
-      }
-    } catch {}
-  }
-  
-  let body: string | FormData | undefined;
-  if (init.body && typeof init.body === 'object' && !(init.body instanceof FormData)) {
-    headers.set('Content-Type', 'application/json');
-    body = JSON.stringify(init.body);
-  } else {
-    body = init.body as string | FormData | undefined;
-  }
-  
-  return fetch(url, {
-    ...init,
-    headers,
-    body,
-    cache: 'no-store',
-    // cookies MUST flow both ways for authenticated APIs
-    credentials: 'include'
-  });
+        return JSON.parse(text);
+    } catch {
+        // Non-JSON payload; return raw text to aid debugging (but keep client stable)
+        return text;
+    }
 };
 
-/**
- * Type-safe GET request with Zod validation
- */
-export async function apiGet<T>(
-  path: string, 
-  schema: ZodSchema<T>,
-  init?: Omit<RequestInit, 'method' | 'body'>
-): Promise<T> {
-  const response = await apiFetchClient(path, { ...init, method: 'GET' });
-  const data = await response.json();
-  
-  // Handle NOT_ELIGIBLE responses as successful 200s, not errors
-  if (response.status === 200 && data && typeof data === 'object' && 
-      (data.errorCode === 'not_eligible' || data.code === 'NOT_ELIGIBLE')) {
-    const validation = schema.safeParse(data);
-    if (!validation.success) {
-      const traceId = response.headers.get('x-trace-id') || undefined;
-      throw new ApiValidationError(
-        `API response validation failed: ${validation.error.message}`,
-        400,
-        traceId
-      );
+const buildHeaders = (init: Omit<RequestInit, 'body'> & { body?: unknown }): Headers => {
+    const headers = new Headers(init.headers);
+
+    // tracing headers
+    if (!headers.has('x-trace-id')) headers.set('x-trace-id', newTraceId());
+    headers.set('x-internal', '1');
+
+    // attach bearer if not already provided
+    if (!headers.has('authorization')) {
+        try {
+            const token =
+                typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+            if (token) headers.set('authorization', `Bearer ${token}`);
+        } catch {
+            /* noop */
+        }
     }
-    return validation.data;
-  }
-  
-  if (!response.ok) {
-    const traceId = response.headers.get('x-trace-id') || undefined;
-    throw new ApiRequestError(
-      `API request failed: ${response.status} ${response.statusText}`,
-      response.status,
-      traceId
-    );
-  }
-  
-  const validation = schema.safeParse(data);
-  
-  if (!validation.success) {
-    const traceId = response.headers.get('x-trace-id') || undefined;
-    throw new ApiValidationError(
-      `API response validation failed: ${validation.error.message}`,
-      400,
-      traceId
-    );
-  }
-  
-  return validation.data;
+
+    return headers;
+};
+
+const resolveUrl = (path: string): string => {
+    // client-only fetcher; assume window available
+    const base = window.location.origin;
+    return new URL(path, base).toString();
+};
+
+/* ================================
+ * Low-level fetch (no throwing)
+ * ============================== */
+
+export const apiFetchClient: Fetcher = async (path, init = {}) => {
+    const headers = buildHeaders(init);
+    let body: RequestInit['body'] | undefined = init.body as any;
+
+    // JSON encode plain objects (but not FormData)
+    if (
+        body &&
+        typeof body === 'object' &&
+        !(body instanceof FormData) &&
+        !headers.has('Content-Type')
+    ) {
+        headers.set('Content-Type', 'application/json');
+        body = JSON.stringify(body);
+    }
+
+    return fetch(resolveUrl(path), {
+        ...init,
+        headers,
+        body,
+        cache: 'no-store',
+        // cookies MUST flow for authenticated APIs
+        credentials: 'include',
+    });
+};
+
+/* ================================
+ * High-level helpers (typed)
+ * ============================== */
+
+export async function apiGet<T>(
+    path: string,
+    schema: ZodSchema<T>,
+    init?: Omit<RequestInit, 'method' | 'body'>
+): Promise<T> {
+    const res = await apiFetchClient(path, { ...init, method: 'GET' });
+    const traceId = res.headers.get('x-trace-id') || undefined;
+    const data = await parseJsonSafe(res);
+
+    // Semantics: treat 200 + NOT_ELIGIBLE as success (caller can branch on shape)
+    const isNotEligible200 =
+        res.status === 200 &&
+        data &&
+        typeof data === 'object' &&
+        (data.code === 'NOT_ELIGIBLE' || data.errorCode === 'not_eligible');
+
+    if (!res.ok && !isNotEligible200) {
+        throw new ApiRequestError(
+            `API request failed: ${res.status} ${res.statusText}`,
+            res.status,
+            traceId
+        );
+    }
+
+    const parsed = schema.safeParse(data);
+    if (!parsed.success) {
+        throw new ApiValidationError(
+            `API response validation failed: ${parsed.error.message}`,
+            400,
+            traceId
+        );
+    }
+    return parsed.data;
 }
 
-/**
- * Type-safe POST request with request/response Zod validation
- */
 export async function apiPost<TReq, TRes>(
-  path: string,
-  body: TReq,
-  schema: ZodSchema<TRes>,
-  init?: Omit<RequestInit, 'method' | 'body'>
+    path: string,
+    body: TReq,
+    schema: ZodSchema<TRes>,
+    init?: Omit<RequestInit, 'method' | 'body'>
 ): Promise<TRes> {
-  const response = await apiFetchClient(path, {
-    ...init,
-    method: 'POST',
-    body
-  });
-  
-  if (!response.ok) {
-    const traceId = response.headers.get('x-trace-id') || undefined;
-    throw new ApiRequestError(
-      `API request failed: ${response.status} ${response.statusText}`,
-      response.status,
-      traceId
-    );
-  }
-  
-  const data = await response.json();
-  const validation = schema.safeParse(data);
-  
-  if (!validation.success) {
-    const traceId = response.headers.get('x-trace-id') || undefined;
-    throw new ApiValidationError(
-      `API response validation failed: ${validation.error.message}`,
-      400,
-      traceId
-    );
-  }
-  
-  return validation.data;
+    const res = await apiFetchClient(path, { ...init, method: 'POST', body });
+    const traceId = res.headers.get('x-trace-id') || undefined;
+
+    if (!res.ok) {
+        throw new ApiRequestError(
+            `API request failed: ${res.status} ${res.statusText}`,
+            res.status,
+            traceId
+        );
+    }
+
+    const data = await parseJsonSafe(res);
+    const parsed = schema.safeParse(data);
+    if (!parsed.success) {
+        throw new ApiValidationError(
+            `API response validation failed: ${parsed.error.message}`,
+            400,
+            traceId
+        );
+    }
+    return parsed.data;
 }
 
-/**
- * Type-safe PUT request with request/response Zod validation
- */
 export async function apiPut<TReq, TRes>(
-  path: string,
-  body: TReq,
-  schema: ZodSchema<TRes>,
-  init?: Omit<RequestInit, 'method' | 'body'>
+    path: string,
+    body: TReq,
+    schema: ZodSchema<TRes>,
+    init?: Omit<RequestInit, 'method' | 'body'>
 ): Promise<TRes> {
-  const response = await apiFetchClient(path, {
-    ...init,
-    method: 'PUT',
-    body
-  });
-  
-  if (!response.ok) {
-    const traceId = response.headers.get('x-trace-id') || undefined;
-    throw new ApiRequestError(
-      `API request failed: ${response.status} ${response.statusText}`,
-      response.status,
-      traceId
-    );
-  }
-  
-  const data = await response.json();
-  const validation = schema.safeParse(data);
-  
-  if (!validation.success) {
-    const traceId = response.headers.get('x-trace-id') || undefined;
-    throw new ApiValidationError(
-      `API response validation failed: ${validation.error.message}`,
-      400,
-      traceId
-    );
-  }
-  
-  return validation.data;
+    const res = await apiFetchClient(path, { ...init, method: 'PUT', body });
+    const traceId = res.headers.get('x-trace-id') || undefined;
+
+    if (!res.ok) {
+        throw new ApiRequestError(
+            `API request failed: ${res.status} ${res.statusText}`,
+            res.status,
+            traceId
+        );
+    }
+
+    const data = await parseJsonSafe(res);
+    const parsed = schema.safeParse(data);
+    if (!parsed.success) {
+        throw new ApiValidationError(
+            `API response validation failed: ${parsed.error.message}`,
+            400,
+            traceId
+        );
+    }
+    return parsed.data;
 }
 
-/**
- * Type-safe DELETE request with optional response validation
- */
 export async function apiDelete<T = void>(
-  path: string,
-  schema?: ZodSchema<T>,
-  init?: Omit<RequestInit, 'method' | 'body'>
+    path: string,
+    schema?: ZodSchema<T>,
+    init?: Omit<RequestInit, 'method' | 'body'>
 ): Promise<T extends void ? void : T> {
-  const response = await apiFetchClient(path, { ...init, method: 'DELETE' });
-  
-  if (!response.ok) {
-    const traceId = response.headers.get('x-trace-id') || undefined;
-    throw new ApiRequestError(
-      `API request failed: ${response.status} ${response.statusText}`,
-      response.status,
-      traceId
-    );
-  }
-  
-  if (!schema) {
-    return undefined as T extends void ? void : T;
-  }
-  
-  const data = await response.json();
-  const validation = schema.safeParse(data);
-  
-  if (!validation.success) {
-    const traceId = response.headers.get('x-trace-id') || undefined;
-    throw new ApiValidationError(
-      `API response validation failed: ${validation.error.message}`,
-      400,
-      traceId
-    );
-  }
-  
-  return validation.data as T extends void ? void : T;
+    const res = await apiFetchClient(path, { ...init, method: 'DELETE' });
+    const traceId = res.headers.get('x-trace-id') || undefined;
+
+    if (!res.ok) {
+        throw new ApiRequestError(
+            `API request failed: ${res.status} ${res.statusText}`,
+            res.status,
+            traceId
+        );
+    }
+
+    if (!schema) {
+        // 204/empty success path
+        return undefined as T extends void ? void : T;
+    }
+
+    const data = await parseJsonSafe(res);
+    const parsed = schema.safeParse(data);
+    if (!parsed.success) {
+        throw new ApiValidationError(
+            `API response validation failed: ${parsed.error.message}`,
+            400,
+            traceId
+        );
+    }
+    return parsed.data as T extends void ? void : T;
 }
 
-/**
- * Helper function to check if API response indicates user is not eligible
- */
-export function isNotEligible(response: any): response is { code: 'NOT_ELIGIBLE'; next: string; message: string; traceId: string; ok: false } {
-  return (
-    response &&
-    typeof response === 'object' &&
-    (response.code === 'NOT_ELIGIBLE' || response.errorCode === 'not_eligible') &&
-    typeof response.next === 'string' &&
-    response.ok === false
-  );
+/* ================================
+ * Shape guards
+ * ============================== */
+
+export function isNotEligible(
+    v: any
+): v is { code: 'NOT_ELIGIBLE'; next: 'contact' | 'phase1' | 'phase2'; message?: string; traceId?: string } {
+    return (
+        v &&
+        typeof v === 'object' &&
+        (v.code === 'NOT_ELIGIBLE' || v.errorCode === 'not_eligible') &&
+        typeof v.next === 'string'
+    );
 }

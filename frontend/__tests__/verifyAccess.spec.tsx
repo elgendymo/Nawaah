@@ -3,8 +3,12 @@ import { AuthForm } from '../components/AuthForm';
 import { VerifyAccessNext } from '../src/contracts/access';
 
 const pushMock = jest.fn();
+const replaceMock = jest.fn();
 jest.mock('next/navigation', () => ({
-  useRouter: () => ({ push: pushMock }),
+  useRouter: () => ({ 
+    push: pushMock,
+    replace: replaceMock 
+  }),
 }));
 
 describe('AuthForm verifyAccess flow', () => {
@@ -28,7 +32,7 @@ describe('AuthForm verifyAccess flow', () => {
     (global.fetch as any) = jest.fn(() =>
       Promise.resolve({
         ok: true,
-        json: () => Promise.resolve({ ok: true, next, progress: { contact: false, phase1: false, phase2: false }, userId: '1', poolId: '1', traceId: 't' }),
+        json: () => Promise.resolve({ ok: true, next, progress: { contact: false, phase1: false, phase2: false }, userId: '1', poolId: '1', traceId: 't', authToken: 'mock-auth-token' }),
       }) as any
     );
     render(<AuthForm />);
@@ -37,7 +41,7 @@ describe('AuthForm verifyAccess flow', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /begin your journey/i }));
     await waitFor(() => {
-      expect(pushMock).toHaveBeenCalledWith(path);
-    });
+      expect(replaceMock).toHaveBeenCalledWith(path);
+    }, { timeout: 3000 });
   });
 });

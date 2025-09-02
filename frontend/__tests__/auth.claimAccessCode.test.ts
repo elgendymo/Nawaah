@@ -1,3 +1,8 @@
+// Mock dependencies before importing
+jest.mock('@/lib/server/database/factory');
+jest.mock('@supabase/supabase-js', () => ({}));
+jest.mock('isows', () => ({}));
+
 import { getUserByAccessCode } from '@/lib/server/auth';
 import { DatabaseFactory } from '@/lib/server/database/factory';
 
