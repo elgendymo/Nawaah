@@ -3,12 +3,11 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Key } from 'lucide-react';
-import { apiPost } from '@/lib/net/apiFetch.client';
-import { VerifyAccessResponseSchema, type VerifyAccessResponse, type VerifyAccessNext } from '@/contracts/access';
+import { type VerifyAccessNext } from '@/contracts/access';
 import { getErrorMessage } from '@/lib/ui/errorMap';
 import { logger } from '@/lib/logging';
 import { FLAGS } from '@/config/flags';
-import { verifyAccess } from '@/lib/client/api';
+import { verifyAccess, getProfileStatus } from '@/lib/client/api';
 import { IslamicCard } from '@/components/ui/IslamicCard';
 import { IslamicButton } from '@/components/ui/IslamicButton';
 
@@ -50,48 +49,40 @@ export function AuthForm() {
       }
       
       logger.userAction('access_code_verification_started');
-      const normalizedCode = code.trim().toLowerCase();
-      
-      const response = await apiPost<{ code: string }, VerifyAccessResponse>(
-        '/api/access/verify',
-        { code: normalizedCode },
-        VerifyAccessResponseSchema
-      );
-
-      if (!response.ok) {
-        const errorMessage = getErrorMessage(response.errorCode ?? 'server_error');
+      const res = await verifyAccess(code);
+      if (!res.ok) {
+        const errorMessage = getErrorMessage(res.errorCode ?? 'server_error');
         setError(errorMessage);
         logger.warn('Access code verification failed', {
-          meta: {
-            errorCode: response.errorCode,
-            traceId: response.traceId
-          }
+          meta: { errorCode: res.errorCode, traceId: res.traceId }
         });
         return;
       }
 
-      // Persist the code locally for future requests
-      try {
-        localStorage.setItem('access_code', normalizedCode);
-      } catch {
-        // ignore storage errors
+      if (res.authToken) {
+        try {
+          localStorage.setItem('auth_token', res.authToken);
+        } catch {}
       }
-      
-      const routeMap: RouteMap = {
-        collect_contact: '/onboarding/contact',
-        phase1: '/onboarding/phase1',
-        phase2: '/onboarding/phase2',
-        dashboard: '/dashboard'
-      };
-      
-      logger.info('Access code verification successful', {
-        meta: {
-          next: response.next,
-          traceId: response.traceId
-        }
-      });
-      
-      router.push(routeMap[response.next] ?? '/dashboard');
+
+      const st = await getProfileStatus();
+      if (st?.ok) {
+        if (st.next === 'collect_contact') { router.push('/onboarding/contact'); return; }
+        if (st.next === 'phase1') { router.push('/onboarding/phase1'); return; }
+        if (st.next === 'phase2') { router.push('/onboarding/phase2'); return; }
+        if (st.next === 'dashboard') { router.push('/dashboard'); return; }
+      }
+
+      if (res.next) {
+        router.push(
+          res.next === 'collect_contact' ? '/onboarding/contact' :
+          res.next === 'phase1' ? '/onboarding/phase1' :
+          res.next === 'phase2' ? '/onboarding/phase2' : '/dashboard'
+        );
+        return;
+      }
+
+      setError('We are having trouble reaching the server. Please retry.');
     } catch (error: unknown) {
       const errorMessage = getErrorMessage('network_error');
       setError(errorMessage);

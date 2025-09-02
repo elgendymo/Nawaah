@@ -27,6 +27,7 @@ export const VerifyAccessResponseSchema = z.object({
   }),
   userId: z.string(),
   poolId: z.string().optional(),
+  authToken: z.string().optional(),
   errorCode: VerifyAccessErrorCode.optional(),
   traceId: z.string(),
 });

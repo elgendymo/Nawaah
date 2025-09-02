@@ -36,10 +36,13 @@ export const apiFetchClient: Fetcher = async (path, init = {}) => {
   const headers = new Headers(init.headers);
   headers.set('x-internal', '1');
   headers.set('x-trace-id', (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : genId()));
-  const code = typeof window !== 'undefined' ? localStorage.getItem('access_code') : null;
-  if (code) {
-    headers.set('X-Access-Code', code);
-  }
+  // Attach bearer auth token if present
+  try {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+    if (token) {
+      headers.set('authorization', `Bearer ${token}`);
+    }
+  } catch {}
   
   let body: string | FormData | undefined;
   if (init.body && typeof init.body === 'object' && !(init.body instanceof FormData)) {
@@ -54,7 +57,7 @@ export const apiFetchClient: Fetcher = async (path, init = {}) => {
     headers,
     body,
     cache: 'no-store',
-    credentials: 'include'
+    credentials: 'omit'
   });
 };
 

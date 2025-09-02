@@ -1,97 +1,47 @@
 import { NextResponse } from 'next/server';
+import { DatabaseFactory } from '@/lib/server/database';
 import { genId } from '@/lib/uuid';
-import { DatabaseFactory } from '@/lib/server/database/factory';
-import { log } from '@/lib/log';
-import { getAuthFromRequest } from '@/lib/server/auth';
 
-interface ProfileStatusResponse {
-  hasProfile: boolean;
-  isComplete: boolean;
-  hasContact: boolean;
-  hasPhase1: boolean;
-  hasPhase2: boolean;
-  errorCode?: string;
-  traceId: string;
-}
+const bearer = (h: Headers) => {
+  const v = h.get('authorization') || h.get('Authorization') || '';
+  const m = v.match(/^Bearer\s+(.+)$/i);
+  return m ? m[1] : null;
+};
 
-export const runtime = 'nodejs';
-export const dynamic = 'force-dynamic';
-export const revalidate = 0;
-
-export async function GET(req: Request): Promise<NextResponse<ProfileStatusResponse>> {
-  const traceId = req?.headers?.get('x-trace-id') ?? genId();
-  log.info('profile.status.start', { traceId });
-  
-  const auth = await getAuthFromRequest(req);
-  if (!auth) {
-    log.warn('profile.status.unauthorized', { traceId });
-    return NextResponse.json<ProfileStatusResponse>(
-      {
-        hasProfile: false,
-        isComplete: false,
-        hasContact: false,
-        hasPhase1: false,
-        hasPhase2: false,
-        errorCode: 'unauthorized',
-        traceId
-      },
-      { status: 401 }
-    );
-  }
-
+export async function GET(req: Request) {
+  const traceId = genId();
   const db = DatabaseFactory.createClient();
   try {
-    const userId = auth.userId;
-    const result = await db.getProfileStatus(userId);
-    
-    if (result.error) {
-      log.error('profile.status.error', { traceId, meta: { error: result.error.message } });
-      return NextResponse.json<ProfileStatusResponse>(
-        { 
-          hasProfile: false, 
-          isComplete: false,
-          hasContact: false,
-          hasPhase1: false,
-          hasPhase2: false,
-          errorCode: 'server_error', 
-          traceId 
-        },
-        { status: 500 }
-      );
+    // 1) Prefer bearer token (code-based token), no cookies required
+    const token = bearer(req.headers);
+    if (!token) {
+      // keep a stable 200 so UI can show friendly state
+      return NextResponse.json({ ok: false, errorCode: 'unauthorized', next: 'enter_code', traceId }, { status: 200 });
     }
-    
-    const status = result.data;
-    
-    log.info('profile.status.retrieved', { 
-      traceId, 
-      meta: { 
-        hasProfile: status.hasProfile,
-        isComplete: status.isComplete
-      } 
-    });
-    
-    return NextResponse.json<ProfileStatusResponse>({
-      ...status,
-      traceId
-    });
-  } catch (error: unknown) {
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    log.error('profile.status.error', { traceId, meta: { error: errorMessage } });
-    return NextResponse.json<ProfileStatusResponse>(
-      { 
-        hasProfile: false, 
-        isComplete: false,
-        hasContact: false,
-        hasPhase1: false,
-        hasPhase2: false,
-        errorCode: 'server_error', 
-        traceId 
-      },
-      { status: 500 }
-    );
+
+    // 2) Is user still active?
+    const isActive = await db.isUserActive(token).catch(() => false);
+    if (!isActive) {
+      return NextResponse.json({ ok: false, errorCode: 'account_suspended', next: 'suspended', traceId }, { status: 200 });
+    }
+
+    // 3) Get profile status
+    const userId = await db.userIdFromToken(token);
+    const st = await db.getProfileStatus(userId);
+    if (st.error || !st.data) {
+      return NextResponse.json({ ok: false, errorCode: 'server_error', next: 'phase1', traceId }, { status: 200 });
+    }
+
+    const { hasProfile, isComplete } = st.data;
+    let next: 'phase1' | 'phase2' | 'dashboard' = 'phase1';
+    if (isComplete) next = 'dashboard';
+    else if (hasProfile) next = 'phase2';
+
+    return NextResponse.json({ ok: true, next, hasProfile, isComplete, traceId }, { status: 200 });
+  } catch (e: any) {
+    return NextResponse.json({ ok: false, errorCode: 'server_error', traceId, detail: String(e?.message || e) }, { status: 200 });
+  } finally {
+    await db.close();
   }
 }
 
-export async function POST(req: Request): Promise<Response> {
-  return NextResponse.json({ error: 'Not implemented' }, { status: 501 });
-}

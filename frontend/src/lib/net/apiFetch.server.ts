@@ -1,5 +1,4 @@
 import { headers as nextHeaders } from 'next/headers';
-import * as cookie from 'cookie';
 import { genId } from '@/lib/uuid';
 import { z, ZodSchema } from 'zod';
 import { resolveAppOrigin } from '@/config/origin';
@@ -41,11 +40,11 @@ export const apiFetchServer: Fetcher = async (path, init = {}) => {
   const traceId = incoming.get('x-trace-id') ?? genId();
   headers.set('x-internal', '1');
   headers.set('x-trace-id', traceId);
-  const cookieHeader = incoming.get('cookie');
-  const cookieCode = cookieHeader ? cookie.parse(cookieHeader)['access_code'] : undefined;
-  const code = incoming.get('x-access-code') || incoming.get('authorization') || cookieCode;
-  if (code && !headers.has('x-access-code')) headers.set('x-access-code', code);
-  
+  const forwardedAuth = incoming.get('authorization') || incoming.get('Authorization') || '';
+  if (forwardedAuth && !headers.has('authorization')) {
+    headers.set('authorization', forwardedAuth);
+  }
+
   let body: string | FormData | undefined;
   if (init.body && typeof init.body === 'object' && !(init.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
@@ -53,8 +52,8 @@ export const apiFetchServer: Fetcher = async (path, init = {}) => {
   } else {
     body = init.body as string | FormData | undefined;
   }
-  
-  return fetch(url, { ...init, headers, body, cache: 'no-store' });
+
+  return fetch(url, { ...init, headers, body, cache: 'no-store', credentials: 'omit' });
 };
 
 /**

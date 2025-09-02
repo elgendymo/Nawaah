@@ -15,19 +15,24 @@ class Response extends FetchResponse {
 (global as any).Response = Response;
 (global as any).Headers = Headers;
 
-jest.mock('@/lib/server/auth', () => ({
-  getUserByAccessCode: jest.fn(),
+jest.mock('@/lib/server/database', () => ({
+  DatabaseFactory: { createClient: jest.fn() }
 }));
 
-import { getUserByAccessCode } from '@/lib/server/auth';
+import { DatabaseFactory } from '@/lib/server/database';
+
+const mockDb = {
+  verifyAccessCode: jest.fn(),
+  userIdFromToken: jest.fn(),
+  close: jest.fn(),
+};
+
+(DatabaseFactory.createClient as jest.Mock).mockReturnValue(mockDb);
 
 describe('access verify contract', () => {
   it('returns schema on valid payload', async () => {
-    (getUserByAccessCode as jest.Mock).mockResolvedValue({
-      userId: '1',
-      communityPoolId: '1',
-      progress: { contact: false, phase1: false, phase2: false },
-    });
+    mockDb.verifyAccessCode.mockResolvedValue({ data: { next: 'phase1', authToken: 't' }, error: null });
+    mockDb.userIdFromToken.mockResolvedValue('1');
     const { POST } = await import('@/app/api/access/verify/route');
     const req = {
       method: 'POST',
@@ -37,14 +42,12 @@ describe('access verify contract', () => {
     const res = await POST(req);
     const json = await res.json();
     expect(VerifyAccessResponseSchema.safeParse(json).success).toBe(true);
+    expect(json.authToken).toBe('t');
   });
 
   it('fails on bad payload', async () => {
-    (getUserByAccessCode as jest.Mock).mockResolvedValue({
-      userId: '1',
-      communityPoolId: '1',
-      progress: { contact: false, phase1: false, phase2: false },
-    });
+    mockDb.verifyAccessCode.mockResolvedValue({ data: { next: 'phase1', authToken: 't' }, error: null });
+    mockDb.userIdFromToken.mockResolvedValue('1');
     const { POST } = await import('@/app/api/access/verify/route');
     const req = {
       method: 'POST',
@@ -56,7 +59,7 @@ describe('access verify contract', () => {
   });
 
   it('returns 500 when database lookup fails', async () => {
-    (getUserByAccessCode as jest.Mock).mockRejectedValue(new Error('db_failed'));
+    mockDb.verifyAccessCode.mockResolvedValue({ data: null, error: new Error('server_error') });
     const { POST } = await import('@/app/api/access/verify/route');
     const req = {
       method: 'POST',
