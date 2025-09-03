@@ -4,6 +4,7 @@ import { DatabaseFactory } from '@/lib/server/database/factory';
 import { Phase1ProfileRequestSchema } from '@/contracts/profile';
 import { log } from '@/lib/log';
 import { getAuthFromRequest } from '@/lib/server/auth';
+import { mapProfilePhase1Enums, validateEnumMappings } from '@/lib/server/enumMapper';
 
 // Unified response contracts (match frontend expectations)
 type Phase1SuccessResponse = {
@@ -59,7 +60,7 @@ export async function POST(req: Request): Promise<Response> {
     // Validate request
     const parsed = Phase1ProfileRequestSchema.safeParse(payloadUnknown);
     if (!parsed.success) {
-        log.warn('phase1.invalid_input', { traceId });
+        log.warn('phase1.invalid_input', { traceId, meta: { issues: parsed.error.issues } });
         return NextResponse.json<Phase1ErrorResponse>(
             { errorCode: 'invalid_input', message: 'Please check your input and try again.', traceId },
             { status: 400, headers: { 'X-Trace-Id': traceId } }
@@ -67,11 +68,34 @@ export async function POST(req: Request): Promise<Response> {
     }
     const body = parsed.data;
 
+    // Validate enum mappings before proceeding
+    const enumValidation = validateEnumMappings(body);
+    if (!enumValidation.valid) {
+        log.warn('phase1.invalid_enum_values', { traceId, meta: { errors: enumValidation.errors } });
+        return NextResponse.json<Phase1ErrorResponse>(
+            { errorCode: 'invalid_input', message: 'Invalid values provided. Please check your selections.', traceId },
+            { status: 400, headers: { 'X-Trace-Id': traceId } }
+        );
+    }
+
+    // Map client enum values to database enum values
+    let mappedBody;
+    try {
+        mappedBody = mapProfilePhase1Enums(body);
+        log.info('phase1.enum_mapping_success', { traceId });
+    } catch (error) {
+        log.error('phase1.enum_mapping_failed', { traceId, meta: { error: (error as Error).message } });
+        return NextResponse.json<Phase1ErrorResponse>(
+            { errorCode: 'invalid_input', message: 'Invalid enum values provided.', traceId },
+            { status: 400, headers: { 'X-Trace-Id': traceId } }
+        );
+    }
+
     // DB
     const db = DatabaseFactory.createClient();
     try {
         const userId = auth.userId;
-        const result = await db.upsertProfilePhase1(userId, body);
+        const result = await db.upsertProfilePhase1(userId, mappedBody);
 
         if (result.error) {
             log.error('phase1.db_error', {
