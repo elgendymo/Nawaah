@@ -12,6 +12,7 @@ import {
 import { getErrorMessage } from '@/lib/ui/errorMap';
 import { toUserMessage } from '@/lib/ui/errorUtils';
 import { User, MapPin, BookOpen, Heart, Home, Baby } from 'lucide-react';
+import { IslamicBackground } from '@/components/ui/IslamicPatterns';
 
 export default function Phase1Form() {
     const [form, setForm] = useState({
@@ -98,7 +99,8 @@ export default function Phase1Form() {
     };
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-sage-50">
+        <IslamicBackground pattern="arabesque" className="min-h-screen">
+            <div className="bg-gradient-to-br from-emerald-50 via-white to-sage-50 min-h-screen">
             <div className="container mx-auto px-4 py-8">
                 {/* Clean minimal header */}
                 <div className="text-center mb-8">
@@ -211,7 +213,8 @@ export default function Phase1Form() {
                     </div>
                 </form>
             </div>
-        </div>
+            </div>
+        </IslamicBackground>
     );
 }
 

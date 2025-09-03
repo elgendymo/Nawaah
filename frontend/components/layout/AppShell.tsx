@@ -3,6 +3,7 @@
 import React from 'react';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/layout/Footer';
+import { IslamicBackground } from '@/components/ui/IslamicPatterns';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -20,7 +21,7 @@ export function AppShell({
   className = ''
 }: AppShellProps) {
   const getContainerClasses = () => {
-    const base = 'min-h-screen bg-gradient-to-br from-emerald-50 via-white to-sage-50 flex flex-col';
+    const base = 'min-h-screen flex flex-col';
     
     switch (variant) {
       case 'centered':
@@ -46,14 +47,16 @@ export function AppShell({
   };
 
   return (
-    <div className={`${getContainerClasses()} ${className}`}>
-      {showHeader && <Header />}
-      
-      <main className={getMainClasses()}>
-        {children}
-      </main>
-      
-      {showFooter && <Footer />}
-    </div>
+    <IslamicBackground pattern="arabesque" className="min-h-screen">
+      <div className={`bg-gradient-to-br from-emerald-50 via-white to-sage-50 ${getContainerClasses()} ${className}`}>
+        {showHeader && <Header />}
+        
+        <main className={getMainClasses()}>
+          {children}
+        </main>
+        
+        {showFooter && <Footer />}
+      </div>
+    </IslamicBackground>
   );
 }
