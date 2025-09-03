@@ -133,27 +133,30 @@ export default function Phase2Page() {
                             onDragStart={() => setDragId(v.id)}
                             onDragOver={(e) => e.preventDefault()}
                             onDrop={() => onDrop(idx)}
-                            className={`bg-white/90 backdrop-blur-sm border-2 rounded-xl p-6 shadow-soft cursor-move transition-all duration-200 hover:shadow-md hover:scale-105 ${
-                                dragId === v.id ? 'opacity-60 scale-110 shadow-lg' : ''
-                            } ${getValueColor(v.rank)}`}
+                            className={`bg-white border rounded-lg p-4 shadow-sm transition-all duration-200 cursor-move ${
+                                dragId === v.id ? 'opacity-60 scale-105' : 'hover:shadow-md'
+                            }`}
                         >
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center space-x-4">
-                                    <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg shadow-lg ${getValueColor(v.rank)}`}>
-                                        <div className="flex items-center space-x-1">
-                                            {getValueIcon(v.id)}
-                                            <span className="text-white text-sm">{v.rank}</span>
-                                        </div>
+                                    <div className={`w-8 h-8 rounded-full flex items-center justify-center font-semibold text-white ${
+                                        v.rank === 1 ? 'bg-emerald-500' :
+                                        v.rank === 2 ? 'bg-blue-500' :
+                                        v.rank === 3 ? 'bg-yellow-500' :
+                                        v.rank === 4 ? 'bg-purple-500' :
+                                        'bg-gray-500'
+                                    }`}>
+                                        {v.rank}
                                     </div>
-                                    <div className="flex-1">
-                                        <h3 className="font-bold text-gray-900 text-lg mb-1">{v.label}</h3>
-                                        <p className="text-sm text-gray-600 leading-relaxed">{v.description}</p>
+                                    <div>
+                                        <h3 className="font-semibold text-gray-900">{v.label}</h3>
+                                        <p className="text-sm text-gray-600">{v.description}</p>
                                     </div>
                                 </div>
-                                <div className="flex flex-col space-y-2 md:hidden">
-                                    <button 
-                                        type="button" 
-                                        disabled={idx === 0} 
+                                <div className="flex flex-col space-y-1 md:hidden">
+                                    <button
+                                        type="button"
+                                        disabled={idx === 0}
                                         onClick={() => {
                                             if (idx === 0) return;
                                             const copy = [...rankings];
@@ -165,13 +168,13 @@ export default function Phase2Page() {
                                             }
                                             setRankings(copy.map((r, i) => ({ ...r, rank: i + 1 })));
                                         }}
-                                        className="text-gray-400 hover:text-emerald-600 disabled:opacity-30 transition-colors p-1 rounded"
+                                        className="text-gray-400 hover:text-gray-600 disabled:opacity-30"
                                     >
                                         ↑
                                     </button>
-                                    <button 
-                                        type="button" 
-                                        disabled={idx === rankings.length - 1} 
+                                    <button
+                                        type="button"
+                                        disabled={idx === rankings.length - 1}
                                         onClick={() => {
                                             if (idx === rankings.length - 1) return;
                                             const copy = [...rankings];
@@ -183,7 +186,7 @@ export default function Phase2Page() {
                                             }
                                             setRankings(copy.map((r, i) => ({ ...r, rank: i + 1 })));
                                         }}
-                                        className="text-gray-400 hover:text-emerald-600 disabled:opacity-30 transition-colors p-1 rounded"
+                                        className="text-gray-400 hover:text-gray-600 disabled:opacity-30"
                                     >
                                         ↓
                                     </button>
@@ -194,13 +197,9 @@ export default function Phase2Page() {
 
                     {err && <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">{err}</div>}
 
-                    <div className="flex justify-center pt-8">
-                        <button 
-                            type="submit" 
-                            disabled={busy} 
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 px-12 rounded-xl transition-all duration-200 disabled:opacity-50 shadow-lg hover:shadow-xl hover:scale-105"
-                        >
-                            {busy ? 'Saving Your Preferences…' : 'Complete Profile & Find Matches'}
+                    <div className="flex justify-center pt-6">
+                        <button type="submit" disabled={busy} className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-3 px-8 rounded-xl transition-colors duration-200 disabled:opacity-50">
+                            {busy ? 'Saving…' : 'Complete Profile & Find Matches'}
                         </button>
                     </div>
                 </form>
