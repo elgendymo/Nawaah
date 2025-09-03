@@ -4,8 +4,15 @@ import { useForm } from 'react-hook-form';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Heart } from 'lucide-react';
-import { apiFetchClient } from '@/lib/net/apiFetch.client';
+import { apiPost, apiFetchClient } from '@/lib/net/apiFetch.client';
+import { toUserMessage } from '@/lib/ui/errorUtils';
 import { getErrorMessage } from '@/lib/ui/errorMap';
+import {
+    Phase2ProfileRequestSchema,
+    Phase2ProfileResponseSchema,
+    type Phase2ProfileRequest,
+    type Phase2ProfileResponse,
+} from '@/contracts/profile';
 
 type ValueId = 'deen' | 'family' | 'career' | 'financialStability' | 'lifestyle';
 type RankCard = { id: ValueId; label: string; description: string; rank: number };
@@ -60,8 +67,10 @@ export default function Phase2Page() {
         setBusy(true);
         setErr('');
         try {
-            const get = (id: ValueId) => rankings.find(r => r.id === id)?.rank ?? DEFAULT.find(x=>x.id===id)!.rank;
-            const body = {
+            const get = (id: ValueId) =>
+                rankings.find(r => r.id === id)?.rank ??
+                DEFAULT.find(x => x.id === id)!.rank;
+            const body: Phase2ProfileRequest = {
                 deenRank: get('deen'),
                 familyRank: get('family'),
                 careerRank: get('career'),
@@ -69,14 +78,15 @@ export default function Phase2Page() {
                 lifestyleRank: get('lifestyle'),
             };
 
-            const r = await apiFetchClient('/api/profile/phase2', { method: 'POST', body });
-            if (!r.ok) {
-                const j = await r.json().catch(() => ({}));
-                throw new Error(j?.message || 'phase2_save_failed');
-            }
+            await apiPost<Phase2ProfileRequest, Phase2ProfileResponse>(
+                '/api/profile/phase2',
+                body,
+                Phase2ProfileResponseSchema
+            );
+
             router.push('/dashboard');
-        } catch (e) {
-            setErr(getErrorMessage((e as Error)?.message) || getErrorMessage('phase2_save_failed'));
+        } catch (err) {
+            setErr(toUserMessage(err, getErrorMessage('phase2_save_failed')));
         } finally {
             setBusy(false);
         }

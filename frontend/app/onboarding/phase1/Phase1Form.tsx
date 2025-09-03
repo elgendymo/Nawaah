@@ -9,6 +9,7 @@ import {
     type Phase1ProfileRequest,
     type Phase1ProfileResponse,
 } from '@/contracts/profile';
+import { toUserMessage } from '@/lib/ui/errorUtils';
 import { getErrorMessage } from '@/lib/ui/errorMap';
 import { User, MapPin, BookOpen, Heart, Home, Baby } from 'lucide-react';
 
@@ -76,21 +77,15 @@ export default function Phase1Form() {
                 return;
             }
 
-            const res = await apiPost<Phase1ProfileRequest, Phase1ProfileResponse>(
+            await apiPost<Phase1ProfileRequest, Phase1ProfileResponse>(
                 '/api/profile/phase1',
                 payload,
                 Phase1ProfileResponseSchema
             );
 
-            if (res.message) {
-                setErr(getErrorMessage('phase1_save_failed'));
-                setBusy(false);
-                return;
-            }
-
             router.push('/onboarding/phase2');
-        } catch {
-            setErr(getErrorMessage('network_error'));
+        } catch (err) {
+            setErr(toUserMessage(err, getErrorMessage('phase1_save_failed')));
         } finally {
             setBusy(false);
         }

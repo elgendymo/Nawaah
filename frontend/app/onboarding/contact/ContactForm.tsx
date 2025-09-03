@@ -8,8 +8,8 @@ import {
     type ContactUpsertRequest,
     type ContactUpsertResponse,
 } from '@/contracts/contact';
+import { toUserMessage } from '@/lib/ui/errorUtils';
 import { getErrorMessage } from '@/lib/ui/errorMap';
-import { ErrorCode } from '@/lib/constants/errorCodes';
 
 const ROUTE = {
     collect_contact: '/onboarding/contact',
@@ -46,15 +46,9 @@ export default function ContactForm() {
 
             // All 2xx responses are successful, navigate to next step
             router.push(ROUTE[res.next] ?? ROUTE.phase1);
-            
-        } catch (error: any) {
-            // apiPost throws errors for non-2xx responses
-            // Map status codes to appropriate error messages
-            const errorCode = error?.statusCode === 409 ? ErrorCode.EMAIL_ALREADY_EXISTS : 
-                             error?.statusCode === 401 ? ErrorCode.UNAUTHORIZED :
-                             error?.statusCode === 400 ? ErrorCode.INVALID_INPUT :
-                             ErrorCode.CONTACT_SAVE_FAILED;
-            setErr(getErrorMessage(errorCode));
+
+        } catch (error) {
+            setErr(toUserMessage(error, getErrorMessage('contact_save_failed')));
         } finally {
             setBusy(false);
         }

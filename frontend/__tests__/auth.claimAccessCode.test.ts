@@ -1,7 +1,9 @@
 // Mock dependencies before importing
 jest.mock('@/lib/server/database/factory');
 jest.mock('@supabase/supabase-js', () => ({}));
-jest.mock('isows', () => ({}));
+// Mock WebSocket dependency used by Supabase client in Node environment
+// `isows` isn't installed for tests, so provide a virtual stub module
+jest.mock('isows', () => ({}), { virtual: true });
 
 import { getUserByAccessCode } from '@/lib/server/auth';
 import { DatabaseFactory } from '@/lib/server/database/factory';
