@@ -2,6 +2,7 @@
 import { DevelopmentDatabaseClient } from './development';
 import { ProductionDatabaseClient } from './production';
 import { IDatabaseClient } from './types';
+import { logger } from '@/lib/logging';
 
 type Backend = 'sqlite' | 'supabase';
 function nodeEnv(): 'production' | 'development' | 'test' {
@@ -24,16 +25,13 @@ function isSupabaseReady(): boolean {
 }
 
 function makeProdClient(): IDatabaseClient {
-    // Prefer to use Supabase in production, but fall back to SQLite when
-    // environment variables are missing. This prevents build-time failures
-    // in CI environments where Supabase isn’t configured.
+    // Hard fail in prod if Supabase isn’t fully configured
     if (!isSupabaseReady()) {
         const msg =
             '[DatabaseFactory] Missing Supabase config in production. ' +
             'Required: SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) and SUPABASE_SERVICE_ROLE_KEY.';
-        // Log a warning so real deployments can detect the misconfiguration
-        console.warn(msg + ' Falling back to SQLite.');
-        return new DevelopmentDatabaseClient();
+        logger.error('Database factory error', { message: msg });
+        throw new Error(msg);
     }
     return new ProductionDatabaseClient();
 }
@@ -41,10 +39,10 @@ function makeProdClient(): IDatabaseClient {
 function makeDevClient(): IDatabaseClient {
     // Prefer Supabase in dev if fully configured; else fall back to SQLite
     if (isSupabaseReady()) {
-        console.info('[DatabaseFactory] Using Supabase (dev) because service role config is present.');
+        logger.info('Database factory using Supabase in development', { reason: 'service_role_config_present' });
         return new ProductionDatabaseClient();
     }
-    console.info('[DatabaseFactory] Using SQLite (dev fallback).');
+    logger.info('Database factory using SQLite fallback', { reason: 'supabase_not_ready' });
     return new DevelopmentDatabaseClient();
 }
 
@@ -60,13 +58,13 @@ export class DatabaseFactory {
                     const msg =
                         '[DatabaseFactory] DB_BACKEND=supabase but Supabase is not configured. ' +
                         'Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.';
-                    console.error(msg);
+                    logger.error('Database factory configuration error', { message: msg, backend: forced });
                     throw new Error(msg);
                 }
-                console.info('[DatabaseFactory] DB_BACKEND=supabase → using Supabase.');
+                logger.info('Database factory using Supabase', { backend: forced, reason: 'explicit_backend_config' });
                 return new ProductionDatabaseClient();
             } else {
-                console.info('[DatabaseFactory] DB_BACKEND=sqlite → using SQLite.');
+                logger.info('Database factory using SQLite', { backend: forced, reason: 'explicit_backend_config' });
                 return new DevelopmentDatabaseClient();
             }
         }

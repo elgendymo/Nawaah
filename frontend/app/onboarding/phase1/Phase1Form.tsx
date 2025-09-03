@@ -9,9 +9,12 @@ import {
     type Phase1ProfileRequest,
     type Phase1ProfileResponse,
 } from '@/contracts/profile';
-import { toUserMessage } from '@/lib/ui/errorUtils';
 import { getErrorMessage } from '@/lib/ui/errorMap';
-import { User, MapPin, BookOpen, Heart, Home, Baby } from 'lucide-react';
+import { toUserMessage } from '@/lib/ui/errorUtils';
+import { User, MapPin, BookOpen, Heart, Home, Baby, Sparkles } from 'lucide-react';
+import { IslamicCard } from '@/components/ui/IslamicCard';
+import { IslamicButton } from '@/components/ui/IslamicButton';
+import { getIslamicGreeting } from '@/lib/utils';
 
 export default function Phase1Form() {
     const [form, setForm] = useState({
@@ -77,37 +80,58 @@ export default function Phase1Form() {
                 return;
             }
 
-            await apiPost<Phase1ProfileRequest, Phase1ProfileResponse>(
+            const res = await apiPost<Phase1ProfileRequest, Phase1ProfileResponse>(
                 '/api/profile/phase1',
                 payload,
                 Phase1ProfileResponseSchema
             );
 
+            if (res.message) {
+                setErr(getErrorMessage('phase1_save_failed'));
+                setBusy(false);
+                return;
+            }
+
             router.push('/onboarding/phase2');
         } catch (err) {
-            setErr(toUserMessage(err, getErrorMessage('phase1_save_failed')));
+            setErr(toUserMessage(err, getErrorMessage('server_error')));
         } finally {
             setBusy(false);
         }
     };
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-sage-50">
+        <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-gold-50/30 bg-islamic-pattern">
             <div className="container mx-auto px-4 py-8">
-                <div className="text-center mb-8">
-                    <div className="bg-emerald-100 p-3 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
-                        <User className="h-8 w-8 text-emerald-600" />
+                {/* Header with Islamic greeting */}
+                <div className="text-center mb-8 animate-fade-in">
+                    <div className="relative mb-6">
+                        <div className="bg-gradient-to-br from-emerald-100 to-emerald-50 p-4 rounded-2xl w-20 h-20 mx-auto mb-4 flex items-center justify-center shadow-islamic-md hover-lift">
+                            <User className="h-10 w-10 text-emerald-600 animate-breathing" />
+                            <Sparkles className="absolute -top-1 -right-1 h-6 w-6 text-gold-500 animate-pulse-soft" />
+                        </div>
                     </div>
-                    <h1 className="text-3xl font-bold text-gray-900 mb-2">Create Your Profile</h1>
-                    <p className="text-gray-600">Phase 1: Basic Information & Core Values</p>
-                    {pool && <p className="text-emerald-600 font-medium mt-2">Community: {pool}</p>}
+                    <h1 className="font-heading text-4xl font-bold text-gradient-islamic mb-3">
+                        Create Your Profile
+                    </h1>
+                    <p className="text-lg text-gray-600 mb-2">{getIslamicGreeting()}</p>
+                    <p className="text-emerald-600 font-medium">Phase 1: Basic Information & Core Values</p>
+                    {pool && (
+                        <div className="mt-4 inline-flex items-center gap-2 bg-emerald-50 px-4 py-2 rounded-full border border-emerald-200">
+                            <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse-soft"></div>
+                            <span className="text-emerald-700 font-medium">Community: {pool}</span>
+                        </div>
+                    )}
                 </div>
 
                 <form onSubmit={onSubmit} className="max-w-2xl mx-auto space-y-8">
-                    {/* Basic */}
-                    <div className="card">
-                        <h2 className="text-xl font-semibold text-gray-900 mb-6 flex items-center">
-                            <User className="h-5 w-5 mr-2 text-emerald-600" /> Basic Information
+                    {/* Basic Information Card */}
+                    <IslamicCard variant="gradient" pattern="subtle" className="animate-slide-up">
+                        <h2 className="text-2xl font-semibold text-gray-900 mb-6 flex items-center">
+                            <div className="bg-emerald-100 p-2 rounded-xl mr-3">
+                                <User className="h-6 w-6 text-emerald-600" />
+                            </div>
+                            Basic Information
                         </h2>
                         <div className="grid md:grid-cols-2 gap-6">
                             <Input label="First Name *" value={form.firstName} onChange={(v) => update('firstName', v)} />
@@ -126,12 +150,15 @@ export default function Phase1Form() {
                                 <Textarea label="Brief Introduction" value={form.bio} onChange={(v) => update('bio', v)} rows={3} />
                             </div>
                         </div>
-                    </div>
+                    </IslamicCard>
 
-                    {/* Core */}
-                    <div className="card">
-                        <h2 className="text-xl font-semibold text-gray-900 mb-6 flex items-center">
-                            <Heart className="h-5 w-5 mr-2 text-emerald-600" /> Core Values & Preferences
+                    {/* Core Values Card */}
+                    <IslamicCard variant="elevated" pattern="arabesque" className="animate-slide-up" style={{animationDelay: '0.1s'}}>
+                        <h2 className="text-2xl font-semibold text-gray-900 mb-6 flex items-center">
+                            <div className="bg-rose-100 p-2 rounded-xl mr-3">
+                                <Heart className="h-6 w-6 text-rose-600 animate-breathing" />
+                            </div>
+                            Core Values & Preferences
                         </h2>
                         <div className="space-y-6">
                             <Select
@@ -193,14 +220,38 @@ export default function Phase1Form() {
                                 />
                             </div>
                         </div>
-                    </div>
+                    </IslamicCard>
 
-                    {err && <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">{err}</div>}
+                    {err && (
+                        <IslamicCard variant="bordered" className="border-red-200 bg-red-50 animate-scale-in">
+                            <div className="flex items-center gap-3">
+                                <div className="bg-red-100 p-2 rounded-lg">
+                                    <svg className="h-5 w-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.5 0L4.268 18.5c-.77.833.192 2.5 1.732 2.5z" />
+                                    </svg>
+                                </div>
+                                <div className="flex-1">
+                                    <h4 className="font-medium text-red-800">Please check the following:</h4>
+                                    <p className="text-red-700 text-sm mt-1">{err}</p>
+                                </div>
+                            </div>
+                        </IslamicCard>
+                    )}
 
-                    <div className="flex justify-center">
-                        <button type="submit" disabled={busy} className="btn-primary px-8 disabled:opacity-50">
-                            {busy ? 'Saving…' : 'Continue to Value Rankings'}
-                        </button>
+                    <div className="flex justify-center pt-4">
+                        <IslamicButton
+                            type="submit"
+                            disabled={busy}
+                            isLoading={busy}
+                            loadingText="Saving your profile..."
+                            variant="primary"
+                            size="lg"
+                            pattern
+                            rightIcon={<Sparkles className="h-5 w-5" />}
+                            className="px-12 animate-fade-in"
+                        >
+                            Continue to Value Rankings
+                        </IslamicButton>
                     </div>
                 </form>
             </div>
@@ -208,24 +259,41 @@ export default function Phase1Form() {
     );
 }
 
-/* small presentational inputs */
+/* Enhanced input components with Islamic styling */
 function Input({
                    label, value, onChange, type = 'text', min, max,
                }: { label: React.ReactNode; value: string; onChange: (v: string) => void; type?: string; min?: number; max?: number }) {
     const id = `input-${Math.random().toString(36).substr(2, 9)}`;
     return (
-        <div>
-            <label htmlFor={id} className="block text-sm font-medium text-gray-700 mb-2">{label}</label>
-            <input id={id} className="input-field" type={type} value={value} onChange={(e) => onChange(e.target.value)} min={min} max={max} />
+        <div className="space-y-2">
+            <label htmlFor={id} className="block text-sm font-medium text-gray-700 mb-2 flex items-center gap-1">
+                {label}
+            </label>
+            <input 
+                id={id} 
+                className="w-full px-4 py-3 border border-gray-200 rounded-xl bg-white/50 backdrop-blur-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-all duration-300 hover:border-emerald-300" 
+                type={type} 
+                value={value} 
+                onChange={(e) => onChange(e.target.value)} 
+                min={min} 
+                max={max} 
+            />
         </div>
     );
 }
 function Textarea({ label, value, onChange, rows = 3 }: { label: React.ReactNode; value: string; onChange: (v: string) => void; rows?: number }) {
     const id = `textarea-${Math.random().toString(36).substr(2, 9)}`;
     return (
-        <div>
+        <div className="space-y-2">
             <label htmlFor={id} className="block text-sm font-medium text-gray-700 mb-2">{label}</label>
-            <textarea id={id} className="input-field resize-none" rows={rows} value={value} onChange={(e) => onChange(e.target.value)} />
+            <textarea 
+                id={id} 
+                className="w-full px-4 py-3 border border-gray-200 rounded-xl bg-white/50 backdrop-blur-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-all duration-300 hover:border-emerald-300 resize-none" 
+                rows={rows} 
+                value={value} 
+                onChange={(e) => onChange(e.target.value)} 
+                placeholder="Tell us about yourself..." 
+            />
         </div>
     );
 }
@@ -234,9 +302,22 @@ function Select({
                 }: { label: React.ReactNode; value: string; onChange: (v: string) => void; options: [string, string][] }) {
     const id = `select-${Math.random().toString(36).substr(2, 9)}`;
     return (
-        <div>
-            <label htmlFor={id} className="block text-sm font-medium text-gray-700 mb-2">{label}</label>
-            <select id={id} className="input-field" value={value} onChange={(e) => onChange(e.target.value)}>
+        <div className="space-y-2">
+            <label htmlFor={id} className="block text-sm font-medium text-gray-700 mb-2 flex items-center gap-1">
+                {label}
+            </label>
+            <select 
+                id={id} 
+                className="w-full px-4 py-3 border border-gray-200 rounded-xl bg-white/50 backdrop-blur-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-all duration-300 hover:border-emerald-300 appearance-none cursor-pointer"
+                value={value} 
+                onChange={(e) => onChange(e.target.value)}
+                style={{
+                    backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e")`,
+                    backgroundPosition: 'right 0.5rem center',
+                    backgroundRepeat: 'no-repeat',
+                    backgroundSize: '1.5em 1.5em'
+                }}
+            >
                 {options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
             </select>
         </div>

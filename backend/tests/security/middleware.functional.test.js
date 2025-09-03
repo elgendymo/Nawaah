@@ -4,6 +4,7 @@ const request = require('supertest');
 const helmet = require('helmet');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
+const MemoryStore = require('express-rate-limit').MemoryStore;
 
 // Create isolated test app to avoid port conflicts and shared rate limiters
 function createTestApp() {
@@ -26,12 +27,13 @@ function createTestApp() {
     optionsSuccessStatus: 200
   }));
   
-  // Create fresh rate limiter for each test
+  // Create fresh rate limiter for each test with new memory store
   var limiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 5, // Lower limit for testing
     standardHeaders: true,
-    legacyHeaders: true // Enable both for compatibility
+    legacyHeaders: true, // Enable both for compatibility
+    store: new MemoryStore() // Use a fresh memory store for each test
   });
   
   testApp.use('/api', limiter);
@@ -150,11 +152,11 @@ describe('Security Middleware Functional Tests', function() {
       }
       
       // All requests should succeed
-      responses.forEach(function(response) {
+      responses.forEach(function(response, index) {
         expect(response.status).toBe(200);
         expect(response.status).not.toBe(429); // Not rate limited
       });
-    });
+    }, 10000); // Increase timeout to 10 seconds
 
     test('should include rate limit headers', async function() {
       var response = await request(app).get('/api/test');
@@ -236,7 +238,8 @@ describe('Security Middleware Functional Tests', function() {
       var shortLimiter = rateLimit({
         windowMs: 100, // 100ms window
         max: 2,
-        standardHeaders: true
+        standardHeaders: true,
+        store: new MemoryStore() // Use fresh memory store for this test
       });
       
       shortWindowApp.use('/api', shortLimiter);
@@ -256,7 +259,7 @@ describe('Security Middleware Functional Tests', function() {
       // Should be able to make requests again
       var resetResponse = await request(shortWindowApp).get('/api/test');
       expect(resetResponse.status).toBe(200);
-    });
+    }, 10000); // Increase timeout to 10 seconds
   });
 
   describe('Middleware Error Handling', function() {

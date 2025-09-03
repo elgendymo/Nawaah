@@ -1,3 +1,5 @@
+const path = require('path');
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   images: {
@@ -5,6 +7,7 @@ const nextConfig = {
     qualities: [25, 50, 75, 100]
   },
   trailingSlash: false,
+  outputFileTracingRoot: path.join(__dirname, '..'), // Fix lockfile warning
   typescript: {
     ignoreBuildErrors: true, // allow build despite type errors in preview
   },

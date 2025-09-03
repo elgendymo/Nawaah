@@ -30,7 +30,9 @@ export class ApiRequestError extends Error implements ApiError {
     constructor(
         message: string,
         public statusCode: number,
-        public traceId?: string
+        public traceId?: string,
+        public errorCode?: string,
+        public errorBody?: unknown
     ) {
         super(message);
         this.name = 'ApiRequestError';
@@ -47,25 +49,48 @@ const newTraceId = () =>
         : genId();
 
 const parseJsonSafe = async (res: Response): Promise<any> => {
-    // 204 No Content or empty body → undefined
     const text = await res.text().catch(() => '');
     if (!text) return undefined;
     try {
         return JSON.parse(text);
     } catch {
-        // Non-JSON payload; return raw text to aid debugging (but keep client stable)
         return text;
     }
+};
+
+const parseError = async (res: Response) => {
+    const traceId = res.headers.get('x-trace-id') ?? undefined;
+    let errorCode: string | undefined;
+    let message: string | undefined;
+    let errorBody: unknown;
+
+    try {
+        errorBody = await res.clone().json();
+        if (errorBody && typeof errorBody === 'object') {
+            const o = errorBody as any;
+            if (typeof o.errorCode === 'string') errorCode = o.errorCode;
+            if (typeof o.message === 'string') message = o.message;
+        }
+    } catch {
+        try {
+            message = await res.text();
+        } catch {
+            /* noop */
+        }
+    }
+
+    const finalMessage =
+        message || `API request failed: ${res.status} ${res.statusText}`;
+
+    return { traceId, errorCode, message: finalMessage, errorBody };
 };
 
 const buildHeaders = (init: Omit<RequestInit, 'body'> & { body?: unknown }): Headers => {
     const headers = new Headers(init.headers);
 
-    // tracing headers
     if (!headers.has('x-trace-id')) headers.set('x-trace-id', newTraceId());
     headers.set('x-internal', '1');
 
-    // attach bearer if not already provided
     if (!headers.has('authorization')) {
         try {
             const token =
@@ -80,7 +105,6 @@ const buildHeaders = (init: Omit<RequestInit, 'body'> & { body?: unknown }): Hea
 };
 
 const resolveUrl = (path: string): string => {
-    // client-only fetcher; assume window available
     const base = window.location.origin;
     return new URL(path, base).toString();
 };
@@ -93,7 +117,6 @@ export const apiFetchClient: Fetcher = async (path, init = {}) => {
     const headers = buildHeaders(init);
     let body: RequestInit['body'] | undefined = init.body as any;
 
-    // JSON encode plain objects (but not FormData)
     if (
         body &&
         typeof body === 'object' &&
@@ -109,7 +132,6 @@ export const apiFetchClient: Fetcher = async (path, init = {}) => {
         headers,
         body,
         cache: 'no-store',
-        // cookies MUST flow for authenticated APIs
         credentials: 'include',
     });
 };
@@ -124,20 +146,16 @@ export async function apiGet<T>(
     init?: Omit<RequestInit, 'method' | 'body'>
 ): Promise<T> {
     const res = await apiFetchClient(path, { ...init, method: 'GET' });
-    const traceId = res.headers.get('x-trace-id') || undefined;
-    
-    // Throw on non-2xx status codes
+
     if (!res.ok) {
-        throw new ApiRequestError(
-            `API request failed: ${res.status} ${res.statusText}`,
-            res.status,
-            traceId
-        );
+        const err = await parseError(res);
+        throw new ApiRequestError(err.message, res.status, err.traceId, err.errorCode, err.errorBody);
     }
-    
+
     const data = await parseJsonSafe(res);
     const parsed = schema.safeParse(data);
     if (!parsed.success) {
+        const traceId = res.headers.get('x-trace-id') || undefined;
         throw new ApiValidationError(
             `API response validation failed: ${parsed.error.message}`,
             400,
@@ -154,20 +172,16 @@ export async function apiPost<TReq, TRes>(
     init?: Omit<RequestInit, 'method' | 'body'>
 ): Promise<TRes> {
     const res = await apiFetchClient(path, { ...init, method: 'POST', body });
-    const traceId = res.headers.get('x-trace-id') || undefined;
 
-    // Throw on non-2xx status codes (including non-201)
     if (!res.ok) {
-        throw new ApiRequestError(
-            `API request failed: ${res.status} ${res.statusText}`,
-            res.status,
-            traceId
-        );
+        const err = await parseError(res);
+        throw new ApiRequestError(err.message, res.status, err.traceId, err.errorCode, err.errorBody);
     }
 
     const data = await parseJsonSafe(res);
     const parsed = schema.safeParse(data);
     if (!parsed.success) {
+        const traceId = res.headers.get('x-trace-id') || undefined;
         throw new ApiValidationError(
             `API response validation failed: ${parsed.error.message}`,
             400,
@@ -184,20 +198,16 @@ export async function apiPut<TReq, TRes>(
     init?: Omit<RequestInit, 'method' | 'body'>
 ): Promise<TRes> {
     const res = await apiFetchClient(path, { ...init, method: 'PUT', body });
-    const traceId = res.headers.get('x-trace-id') || undefined;
 
-    // Throw on non-2xx status codes
     if (!res.ok) {
-        throw new ApiRequestError(
-            `API request failed: ${res.status} ${res.statusText}`,
-            res.status,
-            traceId
-        );
+        const err = await parseError(res);
+        throw new ApiRequestError(err.message, res.status, err.traceId, err.errorCode, err.errorBody);
     }
 
     const data = await parseJsonSafe(res);
     const parsed = schema.safeParse(data);
     if (!parsed.success) {
+        const traceId = res.headers.get('x-trace-id') || undefined;
         throw new ApiValidationError(
             `API response validation failed: ${parsed.error.message}`,
             400,
@@ -213,25 +223,20 @@ export async function apiDelete<T = void>(
     init?: Omit<RequestInit, 'method' | 'body'>
 ): Promise<T extends void ? void : T> {
     const res = await apiFetchClient(path, { ...init, method: 'DELETE' });
-    const traceId = res.headers.get('x-trace-id') || undefined;
 
-    // Throw on non-2xx status codes
     if (!res.ok) {
-        throw new ApiRequestError(
-            `API request failed: ${res.status} ${res.statusText}`,
-            res.status,
-            traceId
-        );
+        const err = await parseError(res);
+        throw new ApiRequestError(err.message, res.status, err.traceId, err.errorCode, err.errorBody);
     }
 
     if (!schema) {
-        // 204/empty success path
         return undefined as T extends void ? void : T;
     }
 
     const data = await parseJsonSafe(res);
     const parsed = schema.safeParse(data);
     if (!parsed.success) {
+        const traceId = res.headers.get('x-trace-id') || undefined;
         throw new ApiValidationError(
             `API response validation failed: ${parsed.error.message}`,
             400,

@@ -11,6 +11,11 @@ interface IslamicCardProps {
   hoverable?: boolean;
   onClick?: () => void;
   ariaLabel?: string;
+  style?: React.CSSProperties;
+  draggable?: boolean;
+  onDragStart?: () => void;
+  onDragOver?: (e: React.DragEvent) => void;
+  onDrop?: () => void;
 }
 
 export const IslamicCard = React.forwardRef<HTMLDivElement, IslamicCardProps>(
@@ -22,6 +27,11 @@ export const IslamicCard = React.forwardRef<HTMLDivElement, IslamicCardProps>(
     hoverable = false,
     onClick,
     ariaLabel,
+    style,
+    draggable,
+    onDragStart,
+    onDragOver,
+    onDrop,
   }, ref) => {
     const baseStyles = 'relative overflow-hidden rounded-2xl transition-all duration-300';
     
@@ -54,6 +64,11 @@ export const IslamicCard = React.forwardRef<HTMLDivElement, IslamicCardProps>(
           'p-6',
           className
         )}
+        style={style}
+        draggable={draggable}
+        onDragStart={onDragStart}
+        onDragOver={onDragOver}
+        onDrop={onDrop}
         onClick={onClick}
         role={onClick ? 'button' : undefined}
         tabIndex={onClick ? 0 : undefined}

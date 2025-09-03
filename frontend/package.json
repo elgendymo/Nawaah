@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint --fix",
+    "lint": "eslint . --ext .js,.jsx,.ts,.tsx --fix",
     "test": "jest",
     "test:coverage": "jest --coverage --watchAll=false",
     "test:coverage:report": "jest --coverage --watchAll=false && echo '\\n📊 Coverage report generated at: coverage/lcov-report/index.html\\n' && open coverage/lcov-report/index.html",

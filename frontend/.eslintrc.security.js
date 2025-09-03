@@ -32,7 +32,8 @@ module.exports = {
     'no-script-url': 'error',
 
     // Moderate Security Rules - WARNINGS (should fix but don't block deployment)
-    'security/detect-object-injection': 'warn',
+    // Note: object injection warnings are mostly false positives in React/Next.js for bracket notation
+    'security/detect-object-injection': 'off', // Too many false positives in React/Next.js
     'security/detect-non-literal-regexp': 'warn',
     'no-console': 'warn',
 
@@ -60,5 +61,14 @@ module.exports = {
     react: {
       version: 'detect'
     }
-  }
+  },
+  overrides: [
+    {
+      // Allow console statements in test files
+      files: ['**/*.test.{js,jsx,ts,tsx}', '**/*.spec.{js,jsx,ts,tsx}', '__tests__/**/*'],
+      rules: {
+        'no-console': 'off'
+      }
+    }
+  ]
 };
