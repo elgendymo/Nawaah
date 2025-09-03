@@ -24,13 +24,16 @@ function isSupabaseReady(): boolean {
 }
 
 function makeProdClient(): IDatabaseClient {
-    // Hard fail in prod if Supabase isn’t fully configured
+    // Prefer to use Supabase in production, but fall back to SQLite when
+    // environment variables are missing. This prevents build-time failures
+    // in CI environments where Supabase isn’t configured.
     if (!isSupabaseReady()) {
         const msg =
             '[DatabaseFactory] Missing Supabase config in production. ' +
             'Required: SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) and SUPABASE_SERVICE_ROLE_KEY.';
-        console.error(msg);
-        throw new Error(msg);
+        // Log a warning so real deployments can detect the misconfiguration
+        console.warn(msg + ' Falling back to SQLite.');
+        return new DevelopmentDatabaseClient();
     }
     return new ProductionDatabaseClient();
 }

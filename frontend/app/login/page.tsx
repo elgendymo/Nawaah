@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Key } from 'lucide-react';
 
 import { verifyAccess, getProfileStatus } from '@/lib/client/api';
+import { toUserMessage } from '@/lib/ui/errorUtils';
 import { getErrorMessage, normalizeErrorCode } from '@/lib/ui/errorMap';
 
 import { Header } from '@/components/Header';
@@ -91,8 +92,7 @@ export default function LoginPage() {
 
             router.push(nextRoute ? ROUTE_MAP[nextRoute] : ROUTE_MAP.dashboard);
         } catch (err) {
-            // Network or unexpected runtime errors
-            setError(getErrorMessage('network_error'));
+            setError(toUserMessage(err, getErrorMessage('server_error')));
         } finally {
             setIsLoading(false);
         }
