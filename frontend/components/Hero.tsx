@@ -36,7 +36,7 @@ export function Hero() {
         {/* Value Propositions */}
         <div className="grid md:grid-cols-3 gap-8 mb-12 items-stretch">
           <FloatingElement delay={0.5} intensity="subtle" className="h-full">
-            <IslamicCard variant="bordered" pattern="subtle" hoverable className="text-center hover-lift h-full flex flex-col">
+            <IslamicCard variant="bordered" hoverable className="text-center hover-lift h-full flex flex-col">
               <div className="bg-emerald-100 p-3 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
                 <Shield className="h-8 w-8 text-emerald-600" />
               </div>
@@ -48,7 +48,7 @@ export function Hero() {
           </FloatingElement>
 
           <FloatingElement delay={0.7} intensity="subtle" className="h-full">
-            <IslamicCard variant="bordered" pattern="subtle" hoverable className="text-center hover-lift h-full flex flex-col">
+            <IslamicCard variant="bordered" hoverable className="text-center hover-lift h-full flex flex-col">
               <div className="bg-gold-100 p-3 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
                 <TreePine className="h-8 w-8 text-gold-600" />
               </div>
@@ -60,7 +60,7 @@ export function Hero() {
           </FloatingElement>
 
           <FloatingElement delay={0.9} intensity="subtle" className="h-full">
-            <IslamicCard variant="bordered" pattern="subtle" hoverable className="text-center hover-lift h-full flex flex-col">
+            <IslamicCard variant="bordered" hoverable className="text-center hover-lift h-full flex flex-col">
               <div className="bg-blue-100 p-3 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
                 <Users className="h-8 w-8 text-blue-600" />
               </div>
@@ -74,7 +74,7 @@ export function Hero() {
 
         {/* Call to Action */}
         <FloatingElement delay={1.2} intensity="subtle">
-          <IslamicCard variant="gradient" pattern="arabesque" className="p-8">
+          <IslamicCard variant="elevated" className="p-8">
             <h2 className="text-2xl font-bold text-gray-900 mb-4">
               Ready to Begin Your Journey?
             </h2>

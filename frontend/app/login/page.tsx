@@ -109,7 +109,7 @@ export default function LoginPage() {
 
                     <InViewAnimation animation="slideUp" delay={300}>
                         <section className="max-w-md mx-auto">
-                            <IslamicCard variant="elevated" pattern="subtle" className="hover-glow">
+                            <IslamicCard variant="elevated" className="hover-glow">
                                 <div className="text-center mb-6">
                                     <div className="bg-emerald-100 p-4 rounded-full w-20 h-20 mx-auto mb-4 flex items-center justify-center islamic-card-glow">
                                         <Key className="h-10 w-10 text-emerald-600" />

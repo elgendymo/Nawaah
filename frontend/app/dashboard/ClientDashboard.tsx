@@ -1,15 +1,13 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { apiFetchClient, isNotEligible, ApiRequestError } from '@/src/lib/net/apiFetch.client';
+import { apiFetchClient, isNotEligible } from '@/src/lib/net/apiFetch.client';
 import { SuspendedScreen } from '@/components/SuspendedScreen';
 import { logger } from '@/lib/logging';
 import { getErrorMessage } from '@/lib/ui/errorMap';
 import { toUserMessage } from '@/lib/ui/errorUtils';
-import { IslamicCard, StatCard } from '@/components/ui/IslamicCard';
-import { IslamicButton } from '@/components/ui/IslamicButton';
-import { getIslamicGreeting, getInitials, getMatchMessage, getNextPrayerTime } from '@/lib/utils';
-import { Heart, Users, Sparkles, RefreshCw, Settings, Clock, MapPin } from 'lucide-react';
+import { getInitials, getMatchMessage } from '@/lib/utils';
+import { Heart, Users, Sparkles, Settings, Clock, MapPin } from 'lucide-react';
 
 type MatchCard = {
     id: string;
@@ -63,88 +61,64 @@ function ctaFor(next: string): string {
 function CTAPanel({ next, message }: { next: string; message?: string }) {
     const router = useRouter();
     return (
-        <IslamicCard variant="gradient" pattern="arabesque" className="mb-8 animate-slide-up">
+        <div className="card mb-8">
             <div className="text-center">
-                <div className="bg-emerald-100 p-3 rounded-2xl w-16 h-16 mx-auto mb-4 flex items-center justify-center">
-                    <Settings className="h-8 w-8 text-emerald-600 animate-breathing" />
+                <div className="bg-emerald-100 p-3 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+                    <Settings className="h-8 w-8 text-emerald-600" />
                 </div>
                 <h3 className="text-2xl font-semibold text-gray-900 mb-3">Complete Your Profile</h3>
-                <p className="text-lg text-gray-600 mb-2">{getIslamicGreeting()}</p>
+                <p className="text-lg text-gray-600 mb-2">Welcome back</p>
                 {message ? <p className="text-emerald-700 mb-6">{message}</p> : 
                     <p className="text-gray-600 mb-6">We're preparing your matches as soon as your profile is ready.</p>
                 }
-                <IslamicButton
+                <button
                     onClick={() => router.push(routeFor(next))}
-                    variant="primary"
-                    size="lg"
-                    pattern
-                    rightIcon={<Sparkles className="h-5 w-5" />}
+                    className="btn-primary px-8"
                 >
                     {ctaFor(next)}
-                </IslamicButton>
+                </button>
             </div>
-        </IslamicCard>
+        </div>
     );
 }
 
 /** Enhanced Empty-state with Islamic styling */
-function EmptyState({ lastRunAt, traceId }: { lastRunAt?: string | null; traceId?: string }) {
+function EmptyState({ lastRunAt }: { lastRunAt?: string | null; traceId?: string }) {
     const router = useRouter();
-    const nextPrayer = getNextPrayerTime();
-    
+
     return (
-        <IslamicCard variant="gradient" pattern="subtle" className="text-center py-12 animate-fade-in" data-testid="empty-state">
+        <div className="card text-center py-12" data-testid="empty-state">
             <div className="mb-8">
-                <div className="bg-gradient-to-br from-emerald-100 to-emerald-50 p-4 rounded-3xl w-20 h-20 mx-auto mb-6 flex items-center justify-center shadow-islamic-md">
-                    <Heart className="w-10 h-10 text-emerald-600 animate-breathing" />
-                    <Sparkles className="absolute w-6 h-6 text-gold-500 animate-pulse-soft" style={{transform: 'translate(15px, -15px)'}} />
+                <div className="bg-emerald-100 p-3 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+                    <Heart className="w-8 h-8 text-emerald-600" />
                 </div>
                 <h3 className="text-2xl font-semibold text-gray-900 mb-3">Your Journey Begins Soon</h3>
                 <p className="text-lg text-gray-600 mb-4">
                     We're carefully reviewing profiles to find your perfect match.
                 </p>
-                <p className="text-emerald-600 font-medium mb-6">
-                    "And We have made you into nations and tribes so that you may know one another." - Quran 49:13
-                </p>
-                
-                {/* Prayer time reminder */}
-                <div className="bg-white/50 backdrop-blur-sm border border-emerald-100 rounded-2xl p-4 mb-6 inline-block">
-                    <div className="flex items-center gap-2 text-sm text-gray-600">
-                        <Clock className="h-4 w-4 text-emerald-600" />
-                        <span>Next prayer: {nextPrayer.name} in {nextPrayer.remaining}</span>
-                    </div>
-                </div>
             </div>
 
             {lastRunAt && (
-                <div className="text-sm text-emerald-600 mb-6 bg-emerald-50 px-4 py-2 rounded-full inline-block">
+                <div className="text-sm text-emerald-600 mb-6 bg-emerald-50 px-4 py-2 rounded-lg inline-block">
                     Last checked: {new Date(lastRunAt).toLocaleString()}
                 </div>
             )}
 
             <div className="flex flex-wrap gap-4 justify-center">
-                <IslamicButton
+                <button
                     onClick={() => router.push('/onboarding/phase2')}
-                    variant="secondary"
-                    leftIcon={<Settings className="h-4 w-4" />}
+                    className="btn-secondary"
                 >
                     Improve Profile
-                </IslamicButton>
-                <IslamicButton
+                </button>
+                <button
                     onClick={() => window.location.reload()}
-                    variant="outline"
-                    leftIcon={<RefreshCw className="h-4 w-4" />}
+                    className="btn-outline"
                 >
                     Refresh Matches
-                </IslamicButton>
+                </button>
             </div>
-
-            {traceId && (
-                <div className="text-xs text-gray-400 mt-6">
-                    Trace: {traceId}
-                </div>
-            )}
-        </IslamicCard>
+        </div>
     );
 }
 
@@ -225,25 +199,21 @@ export default function ClientDashboard() {
         };
     }, []);
 
-    // Enhanced shell with Islamic design
     return (
-        <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-gold-50/30 bg-islamic-pattern">
+        <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-sage-50">
             <div className="max-w-6xl mx-auto p-6">
-                {/* Enhanced header */}
-                <div className="text-center mb-8 animate-fade-in">
-                    <h1 className="font-heading text-4xl font-bold text-gradient-islamic mb-2">Your Matches</h1>
-                    <p className="text-lg text-gray-600">{getIslamicGreeting()}</p>
+                <div className="text-center mb-8">
+                    <h1 className="text-3xl font-bold text-gray-900 mb-2">Your Matches</h1>
+                    <p className="text-gray-600">Welcome back</p>
                 </div>
 
-                {/* Loading */}
                 {state.loading && (
-                    <IslamicCard variant="gradient" pattern="subtle" className="text-center py-12">
+                    <div className="card text-center py-12">
                         <div className="flex items-center justify-center mb-4">
                             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600" />
                         </div>
                         <p className="text-gray-600">Finding your perfect matches...</p>
-                        <p className="text-sm text-emerald-600 mt-2">"And Allah knows best what is good for you."</p>
-                    </IslamicCard>
+                    </div>
                 )}
 
                 {/* Suspended */}
@@ -255,13 +225,12 @@ export default function ClientDashboard() {
                 {!state.loading && !('errorCode' in state && state.errorCode === 'account_suspended') && state.notEligible && (
                     <>
                         <CTAPanel next={state.notEligible.next} message={state.notEligible.message} />
-                        <IslamicCard variant="bordered" pattern="geometric" className="text-center py-12">
+                        <div className="card text-center py-12">
                             <div className="opacity-60">
                                 <Users className="h-12 w-12 text-gray-400 mx-auto mb-4" />
                                 <p className="text-gray-500">Your matches will appear here once your profile is complete.</p>
-                                <p className="text-sm text-emerald-600 mt-2">"Patience is the key to relief."</p>
                             </div>
-                        </IslamicCard>
+                        </div>
                     </>
                 )}
 
@@ -272,7 +241,6 @@ export default function ClientDashboard() {
                     (!state.items || state.items.length === 0) && (
                         <EmptyState
                             lastRunAt={('lastRunAt' in state && state.lastRunAt) || undefined}
-                            traceId={('traceId' in state && state.traceId) || undefined}
                         />
                     )}
 
@@ -283,26 +251,28 @@ export default function ClientDashboard() {
                     state.items &&
                     state.items.length > 0 && (
                         <div>
-                            {/* Stats Overview */}
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-                                <StatCard
-                                    icon={<Users className="h-6 w-6 text-emerald-600" />}
-                                    value={state.items.length}
-                                    label="New Matches"
-                                    trend="up"
-                                />
-                                <StatCard
-                                    icon={<Heart className="h-6 w-6 text-rose-600" />}
-                                    value={`${Math.round(state.items.reduce((sum, m) => sum + (m.compatibilityScorePct || 0), 0) / state.items.length)}%`}
-                                    label="Avg. Compatibility"
-                                    trend="up"
-                                />
-                                <StatCard
-                                    icon={<Sparkles className="h-6 w-6 text-gold-600" />}
-                                    value={state.items.filter(m => (m.compatibilityScorePct || 0) >= 75).length}
-                                    label="Strong Matches"
-                                    trend="neutral"
-                                />
+                                <div className="card text-center">
+                                    <div className="bg-emerald-100 p-3 rounded-full w-12 h-12 mx-auto mb-3 flex items-center justify-center">
+                                        <Users className="h-6 w-6 text-emerald-600" />
+                                    </div>
+                                    <h3 className="text-2xl font-bold text-gray-900">{state.items.length}</h3>
+                                    <p className="text-sm text-gray-600">New Matches</p>
+                                </div>
+                                <div className="card text-center">
+                                    <div className="bg-emerald-100 p-3 rounded-full w-12 h-12 mx-auto mb-3 flex items-center justify-center">
+                                        <Heart className="h-6 w-6 text-emerald-600" />
+                                    </div>
+                                    <h3 className="text-2xl font-bold text-gray-900">{Math.round(state.items.reduce((sum, m) => sum + (m.compatibilityScorePct || 0), 0) / state.items.length)}%</h3>
+                                    <p className="text-sm text-gray-600">Avg. Compatibility</p>
+                                </div>
+                                <div className="card text-center">
+                                    <div className="bg-emerald-100 p-3 rounded-full w-12 h-12 mx-auto mb-3 flex items-center justify-center">
+                                        <Sparkles className="h-6 w-6 text-emerald-600" />
+                                    </div>
+                                    <h3 className="text-2xl font-bold text-gray-900">{state.items.filter(m => (m.compatibilityScorePct || 0) >= 75).length}</h3>
+                                    <p className="text-sm text-gray-600">Strong Matches</p>
+                                </div>
                             </div>
 
                             <h2 className="text-3xl font-bold text-gray-900 mb-6 text-center">
@@ -310,25 +280,18 @@ export default function ClientDashboard() {
                             </h2>
                             
                             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-                                {state.items.map((m, idx) => {
+                                {state.items.map((m) => {
                                     const matchMsg = getMatchMessage(m.compatibilityScorePct || 0);
                                     const fullName = (m.firstName || '') + (m.lastName ? ` ${m.lastName}` : '');
                                     
                                     return (
-                                        <div key={m.id} className="animate-slide-up" style={{animationDelay: `${idx * 0.1}s`}}>
-                                            <IslamicCard 
-                                                variant="bordered" 
-                                                pattern={m.compatibilityScorePct && m.compatibilityScorePct >= 75 ? 'arabesque' : 'geometric'}
-                                                hoverable
-                                                className="h-full"
-                                            >
-                                                {/* Profile Header */}
-                                                <div className="text-center mb-4">
-                                                    <div className="bg-gradient-to-br from-emerald-100 to-emerald-50 w-16 h-16 rounded-2xl mx-auto mb-3 flex items-center justify-center shadow-md">
-                                                        <span className="text-2xl font-bold text-emerald-600">
-                                                            {getInitials(fullName)}
-                                                        </span>
-                                                    </div>
+                                        <div key={m.id} className="card h-full hover:shadow-glow transition-all duration-200">
+                                            <div className="text-center mb-4">
+                                                <div className="bg-emerald-100 w-16 h-16 rounded-full mx-auto mb-3 flex items-center justify-center">
+                                                    <span className="text-2xl font-bold text-emerald-600">
+                                                        {getInitials(fullName)}
+                                                    </span>
+                                                </div>
                                                     <h3 className="text-xl font-semibold text-gray-900 mb-1">
                                                         {fullName}
                                                     </h3>
@@ -369,34 +332,26 @@ export default function ClientDashboard() {
                                                     )}
                                                 </div>
 
-                                                {/* Action Buttons */}
-                                                <div className="flex gap-2">
-                                                    <IslamicButton variant="outline" size="sm" fullWidth>
-                                                        View Profile
-                                                    </IslamicButton>
-                                                    <IslamicButton variant="primary" size="sm" fullWidth>
-                                                        Show Interest
-                                                    </IslamicButton>
-                                                </div>
-                                            </IslamicCard>
+                                            <div className="flex gap-2">
+                                                <button className="btn-outline flex-1 text-sm py-2">
+                                                    View Profile
+                                                </button>
+                                                <button className="btn-primary flex-1 text-sm py-2">
+                                                    Show Interest
+                                                </button>
+                                            </div>
                                         </div>
                                     );
                                 })}
                             </div>
 
-                            {/* Footer Info */}
-                            <div className="text-center mt-12 space-y-2">
+                            <div className="text-center mt-12">
                                 {('lastRunAt' in state && state.lastRunAt) && (
-                                    <div className="inline-flex items-center gap-2 bg-emerald-50 px-4 py-2 rounded-full">
+                                    <div className="inline-flex items-center gap-2 bg-emerald-50 px-4 py-2 rounded-lg">
                                         <Clock className="h-4 w-4 text-emerald-600" />
                                         <span className="text-sm text-emerald-700">
                                             Last updated: {new Date(state.lastRunAt as string).toLocaleString()}
                                         </span>
-                                    </div>
-                                )}
-                                {('traceId' in state && state.traceId) && (
-                                    <div className="text-xs text-gray-400">
-                                        Trace: {String(state.traceId)}
                                     </div>
                                 )}
                             </div>

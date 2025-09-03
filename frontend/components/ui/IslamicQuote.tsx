@@ -52,8 +52,7 @@ export const IslamicQuote: React.FC<IslamicQuoteProps> = ({
 
   return (
     <IslamicCard
-      variant="gradient"
-      pattern="arabesque"
+      variant="elevated"
       className={cn(
         'transition-all duration-500',
         !isVisible && 'opacity-0 scale-95',
@@ -214,7 +213,6 @@ export const PrayerTimes: React.FC<PrayerTimesProps> = ({
   return (
     <IslamicCard
       variant="bordered"
-      pattern="geometric"
       className={cn('p-4', className)}
     >
       <div className="space-y-3">

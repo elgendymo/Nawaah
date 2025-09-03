@@ -152,7 +152,7 @@ describe('Security Middleware Functional Tests', function() {
       }
       
       // All requests should succeed
-      responses.forEach(function(response, index) {
+      responses.forEach(function(response){
         expect(response.status).toBe(200);
         expect(response.status).not.toBe(429); // Not rate limited
       });
@@ -188,7 +188,8 @@ describe('Security Middleware Functional Tests', function() {
         standardHeaders: true,
         legacyHeaders: true,
         skipSuccessfulRequests: false,
-        skipFailedRequests: false
+        skipFailedRequests: false,
+        store: new MemoryStore() // Use a fresh memory store for each test
       });
 
       testApp.use('/api', testLimiter);
