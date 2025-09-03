@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Heart } from 'lucide-react';
 import { apiFetchClient } from '@/lib/net/apiFetch.client';
 import { getErrorMessage } from '@/lib/ui/errorMap';
+import { toUserMessage } from '@/lib/ui/errorUtils';
 import { IslamicBackground } from '@/components/ui/IslamicPatterns';
 
 type ValueId = 'deen' | 'family' | 'career' | 'financialStability' | 'lifestyle';
@@ -76,8 +77,8 @@ export default function Phase2Page() {
                 throw new Error(j?.message || 'phase2_save_failed');
             }
             router.push('/dashboard');
-        } catch (e) {
-            setErr(getErrorMessage((e as Error)?.message) || getErrorMessage('phase2_save_failed'));
+        } catch (err) {
+            setErr(toUserMessage(err, getErrorMessage('phase2_save_failed')));
         } finally {
             setBusy(false);
         }
@@ -85,8 +86,7 @@ export default function Phase2Page() {
 
     return (
         <IslamicBackground pattern="arabesque" className="min-h-screen">
-            <div className="bg-gradient-to-br from-emerald-50 via-white to-green-50 min-h-screen">
-            <div className="container mx-auto px-4 py-8">
+            <div className="min-h-screen container mx-auto px-4 py-8">
                 <div className="text-center mb-8">
                     <div className="bg-emerald-100 p-3 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
                         <Heart className="h-8 w-8 text-emerald-600" />
@@ -150,7 +150,6 @@ export default function Phase2Page() {
                         </button>
                     </div>
                 </form>
-            </div>
             </div>
         </IslamicBackground>
     );

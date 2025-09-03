@@ -100,8 +100,7 @@ export default function Phase1Form() {
 
     return (
         <IslamicBackground pattern="arabesque" className="min-h-screen">
-            <div className="bg-gradient-to-br from-emerald-50 via-white to-sage-50 min-h-screen">
-            <div className="container mx-auto px-4 py-8">
+            <div className="min-h-screen container mx-auto px-4 py-8">
                 {/* Clean minimal header */}
                 <div className="text-center mb-8">
                     <div className="bg-emerald-100 p-3 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
@@ -212,7 +211,6 @@ export default function Phase1Form() {
                         </button>
                     </div>
                 </form>
-            </div>
             </div>
         </IslamicBackground>
     );

@@ -5,6 +5,8 @@ import { apiFetchClient, isNotEligible } from '@/lib/net/apiFetch.client';
 import { SuspendedScreen } from '@/components/SuspendedScreen';
 import { logger } from '@/lib/logging';
 import { IslamicBackground } from '@/components/ui/IslamicPatterns';
+import { DashboardHeader } from '@/components/DashboardHeader';
+import { Heart, Users, Activity } from 'lucide-react';
 
 type MatchCard = {
     id: string;
@@ -197,7 +199,56 @@ export default function ClientDashboard() {
     // Shell
     return (
         <IslamicBackground pattern="arabesque" className="min-h-screen">
-            <div className="max-w-4xl mx-auto p-6">
+            <div className="min-h-screen flex flex-col">
+                <DashboardHeader />
+                <div className="flex-1 max-w-6xl mx-auto px-4 py-8">
+                    {/* Dashboard Cards Grid */}
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                        {/* Active Section */}
+                        <div className="bg-white/90 backdrop-blur-sm rounded-xl p-6 border border-emerald-100 shadow-soft">
+                            <div className="flex items-center space-x-3 mb-4">
+                                <div className="bg-emerald-100 p-2 rounded-lg">
+                                    <Activity className="h-5 w-5 text-emerald-600" />
+                                </div>
+                                <h3 className="font-semibold text-gray-900">Active</h3>
+                            </div>
+                            <div className="space-y-2">
+                                <p className="text-sm text-gray-600">Profile complete</p>
+                                <p className="text-sm text-gray-600">Matching enabled</p>
+                                <p className="text-sm text-emerald-600 font-medium">✓ All systems ready</p>
+                            </div>
+                        </div>
+
+                        {/* Interests Section */}
+                        <div className="bg-white/90 backdrop-blur-sm rounded-xl p-6 border border-emerald-100 shadow-soft">
+                            <div className="flex items-center space-x-3 mb-4">
+                                <div className="bg-emerald-100 p-2 rounded-lg">
+                                    <Heart className="h-5 w-5 text-emerald-600" />
+                                </div>
+                                <h3 className="font-semibold text-gray-900">Interests</h3>
+                            </div>
+                            <div className="space-y-2">
+                                <p className="text-sm text-gray-600">Deen-focused matches</p>
+                                <p className="text-sm text-gray-600">Family-oriented</p>
+                                <p className="text-sm text-gray-600">Halal lifestyle</p>
+                            </div>
+                        </div>
+
+                        {/* Community Section */}
+                        <div className="bg-white/90 backdrop-blur-sm rounded-xl p-6 border border-emerald-100 shadow-soft">
+                            <div className="flex items-center space-x-3 mb-4">
+                                <div className="bg-emerald-100 p-2 rounded-lg">
+                                    <Users className="h-5 w-5 text-emerald-600" />
+                                </div>
+                                <h3 className="font-semibold text-gray-900">Community</h3>
+                            </div>
+                            <div className="space-y-2">
+                                <p className="text-sm text-gray-600">Active in community</p>
+                                <p className="text-sm text-gray-600">Respectful approach</p>
+                                <p className="text-sm text-emerald-600 font-medium">Islamic values</p>
+                            </div>
+                        </div>
+                    </div>
             {/* Loading */}
             {state.loading && (
                 <div className="flex items-center justify-center py-12" role="status" aria-live="polite">
@@ -232,61 +283,73 @@ export default function ClientDashboard() {
                     />
                 )}
 
-            {/* Matches */}
+            {/* Matches Section */}
             {!state.loading &&
                 !state.notEligible &&
                 !('errorCode' in state && state.errorCode === 'account_suspended') &&
                 state.items &&
                 state.items.length > 0 && (
-                    <div>
-                        <h2 className="text-2xl font-bold text-gray-900 mb-6">Your Matches ({state.items.length})</h2>
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <div className="bg-white/90 backdrop-blur-sm rounded-xl p-8 border border-emerald-100 shadow-soft">
+                        <div className="flex items-center justify-between mb-6">
+                            <h2 className="text-2xl font-bold text-gray-900">Your Matches</h2>
+                            <div className="bg-emerald-100 text-emerald-800 text-sm font-semibold px-3 py-1 rounded-full">
+                                {state.items.length} found
+                            </div>
+                        </div>
+                        
+                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                             {state.items.map((m) => (
                                 <div
                                     key={m.id}
-                                    className="bg-white border border-gray-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow"
+                                    className="bg-gradient-to-br from-white to-emerald-25 border border-emerald-200 rounded-xl p-6 shadow-soft hover:shadow-md hover:scale-105 transition-all duration-200"
                                 >
                                     <div className="flex justify-between items-start mb-4">
-                                        <div>
-                                            <h3 className="text-lg font-semibold text-gray-900">
+                                        <div className="flex-1">
+                                            <h3 className="text-lg font-semibold text-gray-900 mb-1">
                                                 {(m.firstName || '') + (m.lastName ? ` ${m.lastName}` : '')}
                                             </h3>
-                                            <p className="text-sm text-gray-500">
+                                            <p className="text-sm text-gray-600 mb-2">
                                                 {m.age ? `${m.age} years old` : null}
                                                 {m.age && m.city ? ' • ' : null}
                                                 {m.city || null}
                                             </p>
                                         </div>
                                         {typeof m.compatibilityScorePct === 'number' && (
-                                            <div className="bg-blue-100 text-blue-800 text-sm font-medium px-2 py-1 rounded">
+                                            <div className="bg-emerald-500 text-white text-sm font-bold px-3 py-1 rounded-full">
                                                 {Math.round(m.compatibilityScorePct)}%
                                             </div>
                                         )}
                                     </div>
 
-                                    <div className="text-sm text-gray-600">
-                                        {m.gender ? <span className="capitalize">{m.gender.toLowerCase()}</span> : null}
+                                    <div className="flex items-center justify-between pt-4 border-t border-emerald-100">
+                                        <div className="text-sm text-gray-600">
+                                            {m.gender ? <span className="capitalize bg-gray-100 px-2 py-1 rounded text-xs">{m.gender.toLowerCase()}</span> : null}
+                                        </div>
                                         {typeof m.matchRound === 'number' && (
-                                            <span className="text-gray-400 ml-2">Round {m.matchRound}</span>
+                                            <span className="text-xs text-emerald-600 font-medium bg-emerald-50 px-2 py-1 rounded">
+                                                Round {m.matchRound}
+                                            </span>
                                         )}
                                     </div>
                                 </div>
                             ))}
                         </div>
 
-                        {('lastRunAt' in state && state.lastRunAt) && (
-                            <div className="text-sm text-gray-500 text-center mt-8">
-                                Last updated: {new Date(state.lastRunAt as string).toLocaleString()}
-                            </div>
-                        )}
-
-                        {('traceId' in state && state.traceId) && (
-                            <div className="text-xs text-gray-400 text-center mt-2">
-                                Trace: {String(state.traceId)}
-                            </div>
-                        )}
+                        <div className="mt-8 pt-6 border-t border-emerald-100">
+                            {('lastRunAt' in state && state.lastRunAt) && (
+                                <div className="text-sm text-gray-500 text-center mb-2">
+                                    Last updated: {new Date(state.lastRunAt as string).toLocaleString()}
+                                </div>
+                            )}
+                            {('traceId' in state && state.traceId) && (
+                                <div className="text-xs text-gray-400 text-center">
+                                    Trace: {String(state.traceId)}
+                                </div>
+                            )}
+                        </div>
                     </div>
                 )}
+                </div>
             </div>
         </IslamicBackground>
     );
