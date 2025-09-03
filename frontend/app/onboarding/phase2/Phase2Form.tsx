@@ -3,7 +3,7 @@
 import { useForm } from 'react-hook-form';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Heart } from 'lucide-react';
+import { Heart, Users, Briefcase, DollarSign, Palette, Building2 } from 'lucide-react';
 import { apiFetchClient } from '@/lib/net/apiFetch.client';
 import { getErrorMessage } from '@/lib/ui/errorMap';
 import { toUserMessage } from '@/lib/ui/errorUtils';
@@ -19,6 +19,35 @@ const DEFAULT: RankCard[] = [
     { id: 'financialStability', label: 'Financial Stability', description: 'Security and responsibility', rank: 4 },
     { id: 'lifestyle', label: 'Lifestyle', description: 'Interests and preferences', rank: 5 },
 ];
+
+const getValueIcon = (id: ValueId) => {
+    const iconProps = { className: "h-5 w-5 text-white" };
+    switch (id) {
+        case 'deen':
+            return <Building2 {...iconProps} />;
+        case 'family':
+            return <Users {...iconProps} />;
+        case 'career':
+            return <Briefcase {...iconProps} />;
+        case 'financialStability':
+            return <DollarSign {...iconProps} />;
+        case 'lifestyle':
+            return <Palette {...iconProps} />;
+        default:
+            return <Heart {...iconProps} />;
+    }
+};
+
+const getValueColor = (rank: number) => {
+    switch (rank) {
+        case 1: return 'bg-emerald-500 border-emerald-200';
+        case 2: return 'bg-blue-500 border-blue-200';
+        case 3: return 'bg-yellow-500 border-yellow-200';
+        case 4: return 'bg-purple-500 border-purple-200';
+        case 5: return 'bg-rose-500 border-rose-200';
+        default: return 'bg-gray-500 border-gray-200';
+    }
+};
 
 export default function Phase2Page() {
     const [rankings, setRankings] = useState<RankCard[]>(DEFAULT);
@@ -104,39 +133,60 @@ export default function Phase2Page() {
                             onDragStart={() => setDragId(v.id)}
                             onDragOver={(e) => e.preventDefault()}
                             onDrop={() => onDrop(idx)}
-                            className={`card cursor-move transition ${dragId === v.id ? 'opacity-60' : ''}`}
+                            className={`bg-white/90 backdrop-blur-sm border-2 rounded-xl p-6 shadow-soft cursor-move transition-all duration-200 hover:shadow-md hover:scale-105 ${
+                                dragId === v.id ? 'opacity-60 scale-110 shadow-lg' : ''
+                            } ${getValueColor(v.rank)}`}
                         >
                             <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-4">
-                                    <div className="w-10 h-10 rounded-full bg-emerald-500 text-white grid place-content-center font-semibold">{v.rank}</div>
-                                    <div>
-                                        <h3 className="font-semibold text-gray-900">{v.label}</h3>
-                                        <p className="text-sm text-gray-600">{v.description}</p>
+                                <div className="flex items-center space-x-4">
+                                    <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg shadow-lg ${getValueColor(v.rank)}`}>
+                                        <div className="flex items-center space-x-1">
+                                            {getValueIcon(v.id)}
+                                            <span className="text-white text-sm">{v.rank}</span>
+                                        </div>
+                                    </div>
+                                    <div className="flex-1">
+                                        <h3 className="font-bold text-gray-900 text-lg mb-1">{v.label}</h3>
+                                        <p className="text-sm text-gray-600 leading-relaxed">{v.description}</p>
                                     </div>
                                 </div>
-                                <div className="md:hidden flex flex-col">
-                                    <button type="button" disabled={idx===0} onClick={()=>{
-                                        if (idx===0) return;
-                                        const copy=[...rankings]; 
-                                        const current = copy[idx];
-                                        const previous = copy[idx-1];
-                                        if (current && previous) {
-                                            copy[idx-1] = current;
-                                            copy[idx] = previous;
-                                        }
-                                        setRankings(copy.map((r,i)=>({...r,rank:i+1})));
-                                    }}>↑</button>
-                                    <button type="button" disabled={idx===rankings.length-1} onClick={()=>{
-                                        if (idx===rankings.length-1) return;
-                                        const copy=[...rankings]; 
-                                        const current = copy[idx];
-                                        const next = copy[idx+1];
-                                        if (current && next) {
-                                            copy[idx+1] = current;
-                                            copy[idx] = next;
-                                        }
-                                        setRankings(copy.map((r,i)=>({...r,rank:i+1})));
-                                    }}>↓</button>
+                                <div className="flex flex-col space-y-2 md:hidden">
+                                    <button 
+                                        type="button" 
+                                        disabled={idx === 0} 
+                                        onClick={() => {
+                                            if (idx === 0) return;
+                                            const copy = [...rankings];
+                                            const current = copy[idx];
+                                            const previous = copy[idx - 1];
+                                            if (current && previous) {
+                                                copy[idx - 1] = current;
+                                                copy[idx] = previous;
+                                            }
+                                            setRankings(copy.map((r, i) => ({ ...r, rank: i + 1 })));
+                                        }}
+                                        className="text-gray-400 hover:text-emerald-600 disabled:opacity-30 transition-colors p-1 rounded"
+                                    >
+                                        ↑
+                                    </button>
+                                    <button 
+                                        type="button" 
+                                        disabled={idx === rankings.length - 1} 
+                                        onClick={() => {
+                                            if (idx === rankings.length - 1) return;
+                                            const copy = [...rankings];
+                                            const current = copy[idx];
+                                            const next = copy[idx + 1];
+                                            if (current && next) {
+                                                copy[idx + 1] = current;
+                                                copy[idx] = next;
+                                            }
+                                            setRankings(copy.map((r, i) => ({ ...r, rank: i + 1 })));
+                                        }}
+                                        className="text-gray-400 hover:text-emerald-600 disabled:opacity-30 transition-colors p-1 rounded"
+                                    >
+                                        ↓
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -144,9 +194,13 @@ export default function Phase2Page() {
 
                     {err && <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">{err}</div>}
 
-                    <div className="flex justify-center pt-4">
-                        <button type="submit" disabled={busy} className="btn-primary px-8 disabled:opacity-50">
-                            {busy ? 'Completing…' : 'Complete Profile'}
+                    <div className="flex justify-center pt-8">
+                        <button 
+                            type="submit" 
+                            disabled={busy} 
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 px-12 rounded-xl transition-all duration-200 disabled:opacity-50 shadow-lg hover:shadow-xl hover:scale-105"
+                        >
+                            {busy ? 'Saving Your Preferences…' : 'Complete Profile & Find Matches'}
                         </button>
                     </div>
                 </form>

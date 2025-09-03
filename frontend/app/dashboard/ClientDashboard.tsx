@@ -74,7 +74,7 @@ function CTAPanel({ next, message }: { next: string; message?: string }) {
 }
 
 /** Empty-state for eligible users with no matches */
-function EmptyState({ lastRunAt, traceId }: { lastRunAt?: string | null; traceId?: string }) {
+function EmptyState({ lastRunAt}: { lastRunAt?: string | null; traceId?: string }) {
     const router = useRouter();
     return (
         <div className="text-center py-12" data-testid="empty-state">
@@ -99,23 +99,18 @@ function EmptyState({ lastRunAt, traceId }: { lastRunAt?: string | null; traceId
             <div className="space-x-4">
                 <button
                     onClick={() => router.push('/onboarding/phase2')}
-                    className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition-colors"
+                    className="bg-emerald-600 text-white px-6 py-3 rounded-xl font-medium hover:bg-emerald-700 transition-all duration-200 shadow-soft hover:shadow-md"
                 >
-                    Improve Profile
+                    Enhance Your Profile
                 </button>
                 <button
                     onClick={() => window.location.reload()}
-                    className="bg-gray-200 text-gray-800 px-4 py-2 rounded hover:bg-gray-300 transition-colors"
+                    className="bg-white/90 backdrop-blur-sm text-emerald-700 px-6 py-3 rounded-xl font-medium border border-emerald-200 hover:bg-emerald-50 transition-all duration-200 shadow-soft hover:shadow-md"
                 >
-                    Refresh Matches
+                    Find New Matches
                 </button>
             </div>
 
-            {traceId && (
-                <div className="text-xs text-gray-400 mt-6">
-                    Trace: {traceId}
-                </div>
-            )}
         </div>
     );
 }
@@ -337,13 +332,8 @@ export default function ClientDashboard() {
 
                         <div className="mt-8 pt-6 border-t border-emerald-100">
                             {('lastRunAt' in state && state.lastRunAt) && (
-                                <div className="text-sm text-gray-500 text-center mb-2">
+                                <div className="text-sm text-gray-500 text-center">
                                     Last updated: {new Date(state.lastRunAt as string).toLocaleString()}
-                                </div>
-                            )}
-                            {('traceId' in state && state.traceId) && (
-                                <div className="text-xs text-gray-400 text-center">
-                                    Trace: {String(state.traceId)}
                                 </div>
                             )}
                         </div>
