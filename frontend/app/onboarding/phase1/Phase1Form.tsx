@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiPost, apiFetchClient } from '@/lib/net/apiFetch.client';
 import {
@@ -33,21 +33,46 @@ export default function Phase1Form() {
     const [pool, setPool] = useState('');
     const [err, setErr] = useState('');
     const [busy, setBusy] = useState(false);
+    const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
     const router = useRouter();
 
     useEffect(() => {
+        const abortController = new AbortController();
+        
         (async () => {
             try {
-                const r = await apiFetchClient('/api/community/my-pool');
+                const r = await apiFetchClient('/api/community/my-pool', {
+                    signal: abortController.signal
+                });
                 if (r.ok) {
                     const j = await r.json();
                     setPool(j?.name || '');
                 }
-            } catch {}
+            } catch (error: any) {
+                // Only log non-abort errors
+                if (error?.name !== 'AbortError') {
+                    console.warn('Failed to fetch community pool:', error);
+                }
+            }
         })();
+        
+        return () => abortController.abort();
     }, []);
 
-    const update = (k: string, v: string) => setForm((s) => ({ ...s, [k]: v }));
+    const update = (k: string, v: string) => {
+        setForm((s) => ({ ...s, [k]: v }));
+        // Clear field error when user starts typing
+        if (fieldErrors[k]) {
+            setFieldErrors(prev => ({ ...prev, [k]: '' }));
+        }
+    };
+
+    const handleKeyDown = (e: React.KeyboardEvent) => {
+        // Allow Escape to clear errors
+        if (e.key === 'Escape' && err) {
+            setErr('');
+        }
+    };
 
     const onSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -73,7 +98,20 @@ export default function Phase1Form() {
 
             const valid = Phase1ProfileRequestSchema.safeParse(payload);
             if (!valid.success) {
-                setErr(getErrorMessage('invalid_input'));
+                // Map validation errors to specific fields if possible
+                const newFieldErrors: Record<string, string> = {};
+                valid.error.errors.forEach(err => {
+                    const fieldName = err.path[0];
+                    if (fieldName) {
+                        newFieldErrors[fieldName as string] = err.message;
+                    }
+                });
+                
+                if (Object.keys(newFieldErrors).length > 0) {
+                    setFieldErrors(newFieldErrors);
+                } else {
+                    setErr(getErrorMessage('invalid_input'));
+                }
                 setBusy(false);
                 return;
             }
@@ -111,24 +149,25 @@ export default function Phase1Form() {
                     {pool && <p className="text-emerald-600 font-medium mt-2">Community: {pool}</p>}
                 </div>
 
-                <form onSubmit={onSubmit} className="max-w-2xl mx-auto space-y-8">
+                <form onSubmit={onSubmit} className="max-w-2xl mx-auto space-y-8" aria-describedby={err ? 'form-error' : undefined} onKeyDown={handleKeyDown}>
                     {/* Basic */}
                     <div className="card">
-                        <h2 className="text-xl font-semibold text-gray-900 mb-6 flex items-center">
+                        <h2 className="text-xl font-semibold text-gray-900 mb-6 flex items-center" role="heading" aria-level={2}>
                             <User className="h-5 w-5 mr-2 text-emerald-600" /> Basic Information
                         </h2>
                         <div className="grid md:grid-cols-2 gap-6">
-                            <Input label="First Name *" value={form.firstName} onChange={(v) => update('firstName', v)} />
-                            <Input label="Last Name *" value={form.lastName} onChange={(v) => update('lastName', v)} />
-                            <Input label="Age *" type="number" value={form.age} onChange={(v) => update('age', v)} min={18} max={100} />
+                            <Input label="First Name *" value={form.firstName} onChange={(v) => update('firstName', v)} error={fieldErrors.firstName} />
+                            <Input label="Last Name *" value={form.lastName} onChange={(v) => update('lastName', v)} error={fieldErrors.lastName} />
+                            <Input label="Age *" type="number" value={form.age} onChange={(v) => update('age', v)} min={18} max={100} error={fieldErrors.age} />
                             <Select
                                 label="Gender *"
                                 value={form.gender}
                                 onChange={(v) => update('gender', v)}
                                 options={[['', 'Select gender'], ['male', 'Male'], ['female', 'Female']]}
+                                error={fieldErrors.gender}
                             />
                             <div className="md:col-span-2">
-                                <Input label={<><MapPin className="inline h-4 w-4 mr-1" />City *</>} value={form.city} onChange={(v) => update('city', v)} />
+                                <Input label={<><MapPin className="inline h-4 w-4 mr-1" />City *</>} value={form.city} onChange={(v) => update('city', v)} error={fieldErrors.city} />
                             </div>
                             <div className="md:col-span-2">
                                 <Textarea label="Brief Introduction" value={form.bio} onChange={(v) => update('bio', v)} rows={3} />
@@ -138,7 +177,7 @@ export default function Phase1Form() {
 
                     {/* Core */}
                     <div className="card">
-                        <h2 className="text-xl font-semibold text-gray-900 mb-6 flex items-center">
+                        <h2 className="text-xl font-semibold text-gray-900 mb-6 flex items-center" role="heading" aria-level={2}>
                             <Heart className="h-5 w-5 mr-2 text-emerald-600" /> Core Values & Preferences
                         </h2>
                         <div className="space-y-6">
@@ -203,11 +242,27 @@ export default function Phase1Form() {
                         </div>
                     </div>
 
-                    {err && <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">{err}</div>}
+                    {err && (
+                        <div 
+                            id="form-error"
+                            className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm"
+                            role="alert"
+                            aria-live="polite"
+                            aria-atomic="true"
+                        >
+                            {err}
+                        </div>
+                    )}
 
                     <div className="flex justify-center">
-                        <button type="submit" disabled={busy} className="btn-primary px-8 disabled:opacity-50">
-                            {busy ? 'Saving…' : 'Continue to Value Rankings'}
+                        <button type="submit" disabled={busy} className="btn-primary px-8 disabled:opacity-50 flex items-center gap-2">
+                            {busy && (
+                                <svg className="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                </svg>
+                            )}
+                            {busy ? 'Saving Profile…' : 'Continue to Value Rankings'}
                         </button>
                     </div>
                 </form>
@@ -218,35 +273,78 @@ export default function Phase1Form() {
 
 /* small presentational inputs */
 function Input({
-                   label, value, onChange, type = 'text', min, max,
-               }: { label: React.ReactNode; value: string; onChange: (v: string) => void; type?: string; min?: number; max?: number }) {
-    const id = `input-${Math.random().toString(36).substr(2, 9)}`;
+                   label, value, onChange, type = 'text', min, max, error,
+               }: { label: React.ReactNode; value: string; onChange: (v: string) => void; type?: string; min?: number; max?: number; error?: string }) {
+    const id = useId();
+    const errorId = `${id}-error`;
+    const hasError = !!error;
+    
     return (
         <div>
             <label htmlFor={id} className="block text-sm font-medium text-gray-700 mb-2">{label}</label>
-            <input id={id} className="input-field" type={type} value={value} onChange={(e) => onChange(e.target.value)} min={min} max={max} />
+            <input 
+                id={id} 
+                className={`input-field ${hasError ? 'border-red-300 focus:border-red-500 focus:ring-red-500' : ''}`.trim()}
+                type={type} 
+                value={value} 
+                onChange={(e) => onChange(e.target.value)} 
+                min={min} 
+                max={max}
+                aria-invalid={hasError}
+                aria-describedby={hasError ? errorId : undefined}
+                required={label?.toString().includes('*')}
+            />
+            {hasError && (
+                <p id={errorId} className="mt-1 text-sm text-red-600" role="alert">
+                    {error}
+                </p>
+            )}
         </div>
     );
 }
 function Textarea({ label, value, onChange, rows = 3 }: { label: React.ReactNode; value: string; onChange: (v: string) => void; rows?: number }) {
-    const id = `textarea-${Math.random().toString(36).substr(2, 9)}`;
+    const id = useId();
     return (
         <div>
             <label htmlFor={id} className="block text-sm font-medium text-gray-700 mb-2">{label}</label>
-            <textarea id={id} className="input-field resize-none" rows={rows} value={value} onChange={(e) => onChange(e.target.value)} />
+            <textarea 
+                id={id} 
+                className="input-field resize-none" 
+                rows={rows} 
+                value={value} 
+                onChange={(e) => onChange(e.target.value)}
+                aria-invalid={false}
+            />
         </div>
     );
 }
 function Select({
-                    label, value, onChange, options,
-                }: { label: React.ReactNode; value: string; onChange: (v: string) => void; options: [string, string][] }) {
-    const id = `select-${Math.random().toString(36).substr(2, 9)}`;
+                    label, value, onChange, options, error,
+                }: { label: React.ReactNode; value: string; onChange: (v: string) => void; options: [string, string][]; error?: string }) {
+    const id = useId();
+    const errorId = `${id}-error`;
+    const hasError = !!error;
+    const isRequired = label?.toString().includes('*');
+    
     return (
         <div>
             <label htmlFor={id} className="block text-sm font-medium text-gray-700 mb-2">{label}</label>
-            <select id={id} className="input-field" value={value} onChange={(e) => onChange(e.target.value)}>
+            <select 
+                id={id} 
+                className={`input-field ${hasError ? 'border-red-300 focus:border-red-500 focus:ring-red-500' : ''}`.trim()}
+                value={value} 
+                onChange={(e) => onChange(e.target.value)}
+                aria-invalid={hasError || (!value && isRequired)}
+                aria-describedby={hasError ? errorId : undefined}
+                required={isRequired}
+            >
                 {options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
             </select>
+            {hasError && (
+                <p id={errorId} className="mt-1 text-sm text-red-600" role="alert">
+                    {error}
+                </p>
+            )}
         </div>
     );
 }
