@@ -21,7 +21,7 @@ const DEFAULT: RankCard[] = [
 ];
 
 const getValueIcon = (id: ValueId) => {
-    const iconProps = { className: "h-5 w-5 text-white" };
+    const iconProps = { className: "h-4 w-4 text-white" };
     switch (id) {
         case 'deen':
             return <Building2 {...iconProps} />;
@@ -38,17 +38,6 @@ const getValueIcon = (id: ValueId) => {
     }
 };
 
-const getValueColor = (rank: number) => {
-    switch (rank) {
-        case 1: return 'bg-emerald-500 border-emerald-200';
-        case 2: return 'bg-blue-500 border-blue-200';
-        case 3: return 'bg-yellow-500 border-yellow-200';
-        case 4: return 'bg-purple-500 border-purple-200';
-        case 5: return 'bg-rose-500 border-rose-200';
-        default: return 'bg-gray-500 border-gray-200';
-    }
-};
-
 export default function Phase2Page() {
     const [rankings, setRankings] = useState<RankCard[]>(DEFAULT);
     const [dragId, setDragId] = useState<ValueId | null>(null);
@@ -59,22 +48,34 @@ export default function Phase2Page() {
     const { handleSubmit } = useForm();
 
     useEffect(() => {
+        const abortController = new AbortController();
+        
         (async () => {
             try {
-                const r = await apiFetchClient('/api/profile');
+                const r = await apiFetchClient('/api/profile', { 
+                    signal: abortController.signal 
+                });
                 if (r.ok) {
                     const p = await r.json();
-                    setName([p.firstName, p.lastName].filter(Boolean).join(' '));
-                    // hydrate ranks if present
-                    const m: Partial<Record<ValueId, number>> = {
-                        deen: p.deenRank, family: p.familyRank, career: p.careerRank,
-                        financialStability: p.financialStabilityRank, lifestyle: p.lifestyleRank,
-                    };
-                    const next = DEFAULT.map(x => ({ ...x, rank: m[x.id] || x.rank })).sort((a,b)=>a.rank-b.rank);
-                    setRankings(next);
+                    if (!abortController.signal.aborted) {
+                        setName([p.firstName, p.lastName].filter(Boolean).join(' '));
+                        // hydrate ranks if present
+                        const m: Partial<Record<ValueId, number>> = {
+                            deen: p.deenRank, family: p.familyRank, career: p.careerRank,
+                            financialStability: p.financialStabilityRank, lifestyle: p.lifestyleRank,
+                        };
+                        const next = DEFAULT.map(x => ({ ...x, rank: m[x.id] || x.rank })).sort((a,b)=>a.rank-b.rank);
+                        setRankings(next);
+                    }
                 }
-            } catch {}
+            } catch (error: any) {
+                if (error?.name !== 'AbortError') {
+                    // Only log non-abort errors
+                }
+            }
         })();
+        
+        return () => abortController.abort();
     }, []);
 
     const onDrop = (targetIndex: number) => {
@@ -85,6 +86,32 @@ export default function Phase2Page() {
         if (item) copy.splice(targetIndex, 0, item);
         setRankings(copy.map((r, idx) => ({ ...r, rank: idx + 1 })));
         setDragId(null);
+    };
+
+    const moveItem = (fromIndex: number, toIndex: number) => {
+        if (fromIndex < 0 || toIndex < 0 || fromIndex >= rankings.length || toIndex >= rankings.length) {
+            return;
+        }
+        
+        const newRankings = [...rankings];
+        const itemToMove = newRankings[fromIndex];
+        const itemToSwap = newRankings[toIndex];
+        
+        if (itemToMove && itemToSwap) {
+            newRankings[fromIndex] = itemToSwap;
+            newRankings[toIndex] = itemToMove;
+            setRankings(newRankings.map((r, i) => ({ ...r, rank: i + 1 })));
+        }
+    };
+
+    const handleKeyboardReorder = (e: React.KeyboardEvent, currentIndex: number) => {
+        if (e.key === 'ArrowUp' && currentIndex > 0) {
+            e.preventDefault();
+            moveItem(currentIndex, currentIndex - 1);
+        } else if (e.key === 'ArrowDown' && currentIndex < rankings.length - 1) {
+            e.preventDefault();
+            moveItem(currentIndex, currentIndex + 1);
+        }
     };
 
     const submit = async () => {
@@ -125,7 +152,12 @@ export default function Phase2Page() {
                     {name && <p className="text-emerald-600 font-medium mt-2">Welcome, {name}</p>}
                 </div>
 
-                <form onSubmit={handleSubmit(submit)} className="max-w-2xl mx-auto space-y-4">
+                <form 
+                    onSubmit={handleSubmit(submit)} 
+                    className="max-w-2xl mx-auto space-y-4"
+                    role="list"
+                    aria-label="Drag to reorder your values"
+                >
                     {rankings.map((v, idx) => (
                         <div
                             key={v.id}
@@ -133,73 +165,77 @@ export default function Phase2Page() {
                             onDragStart={() => setDragId(v.id)}
                             onDragOver={(e) => e.preventDefault()}
                             onDrop={() => onDrop(idx)}
-                            className={`bg-white border rounded-lg p-4 shadow-sm transition-all duration-200 cursor-move ${
-                                dragId === v.id ? 'opacity-60 scale-105' : 'hover:shadow-md'
-                            }`}
+                            onKeyDown={(e) => handleKeyboardReorder(e, idx)}
+                            tabIndex={0}
+                            role="listitem"
+                            aria-label={`${v.label}, rank ${v.rank} of ${rankings.length}. Press arrow keys to reorder`}
+                            className={`card cursor-move transition ${dragId === v.id ? 'opacity-60' : ''} focus:outline-none focus:ring-2 focus:ring-emerald-500`}
                         >
                             <div className="flex items-center justify-between">
-                                <div className="flex items-center space-x-4">
-                                    <div className={`w-8 h-8 rounded-full flex items-center justify-center font-semibold text-white ${
+                                <div className="flex items-center gap-4">
+                                    <div 
+                                        aria-hidden="true"
+                                        className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold text-white ${
                                         v.rank === 1 ? 'bg-emerald-500' :
                                         v.rank === 2 ? 'bg-blue-500' :
                                         v.rank === 3 ? 'bg-yellow-500' :
                                         v.rank === 4 ? 'bg-purple-500' :
                                         'bg-gray-500'
                                     }`}>
-                                        {v.rank}
+                                        <div className="flex items-center justify-center">
+                                            {getValueIcon(v.id)}
+                                        </div>
                                     </div>
                                     <div>
                                         <h3 className="font-semibold text-gray-900">{v.label}</h3>
                                         <p className="text-sm text-gray-600">{v.description}</p>
                                     </div>
                                 </div>
-                                <div className="flex flex-col space-y-1 md:hidden">
-                                    <button
-                                        type="button"
-                                        disabled={idx === 0}
-                                        onClick={() => {
-                                            if (idx === 0) return;
-                                            const copy = [...rankings];
-                                            const current = copy[idx];
-                                            const previous = copy[idx - 1];
-                                            if (current && previous) {
-                                                copy[idx - 1] = current;
-                                                copy[idx] = previous;
-                                            }
-                                            setRankings(copy.map((r, i) => ({ ...r, rank: i + 1 })));
-                                        }}
-                                        className="text-gray-400 hover:text-gray-600 disabled:opacity-30"
-                                    >
-                                        ↑
-                                    </button>
-                                    <button
-                                        type="button"
-                                        disabled={idx === rankings.length - 1}
-                                        onClick={() => {
-                                            if (idx === rankings.length - 1) return;
-                                            const copy = [...rankings];
-                                            const current = copy[idx];
-                                            const next = copy[idx + 1];
-                                            if (current && next) {
-                                                copy[idx + 1] = current;
-                                                copy[idx] = next;
-                                            }
-                                            setRankings(copy.map((r, i) => ({ ...r, rank: i + 1 })));
-                                        }}
-                                        className="text-gray-400 hover:text-gray-600 disabled:opacity-30"
-                                    >
-                                        ↓
-                                    </button>
+                                <div className="md:hidden flex flex-col">
+                                    <button 
+                                        type="button" 
+                                        disabled={idx === 0} 
+                                        aria-label={`Move ${v.label} up`}
+                                        onClick={() => moveItem(idx, idx - 1)}
+                                        className="p-1 hover:bg-gray-100 rounded disabled:opacity-30"
+                                    >↑</button>
+                                    <button 
+                                        type="button" 
+                                        disabled={idx === rankings.length - 1} 
+                                        aria-label={`Move ${v.label} down`}
+                                        onClick={() => moveItem(idx, idx + 1)}
+                                        className="p-1 hover:bg-gray-100 rounded disabled:opacity-30"
+                                    >↓</button>
                                 </div>
                             </div>
                         </div>
                     ))}
 
-                    {err && <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">{err}</div>}
+                    {err && (
+                        <div 
+                            role="alert"
+                            aria-live="polite"
+                            className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm"
+                        >
+                            {err}
+                        </div>
+                    )}
 
                     <div className="flex justify-center pt-6">
-                        <button type="submit" disabled={busy} className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-3 px-8 rounded-xl transition-colors duration-200 disabled:opacity-50">
-                            {busy ? 'Saving…' : 'Complete Profile & Find Matches'}
+                        <button 
+                            type="submit" 
+                            disabled={busy} 
+                            aria-busy={busy}
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-3 px-8 rounded-xl transition-colors duration-200 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500"
+                        >
+                            {busy ? (
+                                <span className="flex items-center justify-center">
+                                    <span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full mr-2" aria-hidden="true"></span>
+                                    Saving…
+                                </span>
+                            ) : (
+                                'Complete Profile & Find Matches'
+                            )}
                         </button>
                     </div>
                 </form>
