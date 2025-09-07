@@ -192,7 +192,7 @@ export class MatchingService {
         minPct: number
     ): Promise<Array<{ user: UserProfile; pct: number; reasons: any[] }>> {
         const out: Array<{ user: UserProfile; pct: number; reasons: any[] }> = [];
-
+        
         for (const candidate of candidates) {
             const candidatePrefs = await this.getCandidatePreferences(candidate.id);
 
@@ -204,7 +204,6 @@ export class MatchingService {
                 out.push({user: candidate, pct: result.pct, reasons: result.reasons});
             }
         }
-
         return out;
     }
 

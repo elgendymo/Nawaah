@@ -56,7 +56,7 @@ export async function POST(req: Request): Promise<Response> {
     }
 
     const communitySeekerId = seekersResult.data
-      .filter(seeker => seeker.communityPoolId === communityPoolId)
+      .filter(seeker => String(seeker.communityPoolId) === String(communityPoolId))
       .map(seeker => seeker.id);
 
     logger.info(`Found ${communitySeekerId.length} seekers in community ${communityPoolId}`);
