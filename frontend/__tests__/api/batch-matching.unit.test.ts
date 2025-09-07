@@ -69,7 +69,7 @@ describe('Batch Matching Business Logic', () => {
       ];
 
       const communitySeekerId = allSeekers
-        .filter(seeker => seeker.communityPoolId === communityPoolId)
+        .filter(seeker => String(seeker.communityPoolId) === String(communityPoolId))
         .map(seeker => seeker.id);
 
       expect(communitySeekerId).toEqual(['user-1', 'user-3']);
@@ -83,7 +83,7 @@ describe('Batch Matching Business Logic', () => {
       ];
 
       const communitySeekerId = allSeekers
-        .filter(seeker => seeker.communityPoolId === communityPoolId)
+        .filter(seeker => String(seeker.communityPoolId) === String(communityPoolId))
         .map(seeker => seeker.id);
 
       expect(communitySeekerId).toHaveLength(0);
