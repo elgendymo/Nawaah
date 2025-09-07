@@ -12,7 +12,7 @@
 
 const fetch = require('node-fetch');
 
-const BASE_URL = process.env.BASE_URL || 'http://localhost:3002';
+const BASE_URL = process.env.BASE_URL || 'http://localhost:3000';
 const API_KEY = process.env.INTERNAL_API_KEY || 'dev-internal-key-not-secure';
 
 // Test user data

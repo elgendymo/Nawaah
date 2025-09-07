@@ -20,6 +20,9 @@ async function resetAccessCodes() {
         data: {
           name: 'Amsterdam Muslim Professionals',
           description: 'Professional Muslim community in Amsterdam',
+          location: 'Amsterdam',
+          organizerName: 'Test Organizer',
+          organizerEmail: 'organizer@nawaah.local',
           isActive: true
         }
       });
@@ -28,6 +31,9 @@ async function resetAccessCodes() {
         data: {
           name: 'London Islamic Society Alumni',
           description: 'Alumni network of London Islamic Society',
+          location: 'London',
+          organizerName: 'Test Organizer 2',
+          organizerEmail: 'organizer2@nawaah.local',
           isActive: true
         }
       });
@@ -42,7 +48,10 @@ async function resetAccessCodes() {
       { code: 'LIS2024', poolId: pools[1]?.id || pools[0].id },
       { code: 'DEMO001', poolId: pools[0].id },
       { code: 'DEMO002', poolId: pools[1]?.id || pools[0].id },
-      { code: 'TEST123', poolId: pools[0].id }
+      { code: 'TEST123', poolId: pools[0].id },
+      { code: 'TEST001', poolId: pools[0].id },
+      { code: 'TEST002', poolId: pools[0].id },
+      { code: 'TEST003', poolId: pools[0].id }
     ];
 
     for (const { code, poolId } of accessCodes) {
@@ -59,6 +68,7 @@ async function resetAccessCodes() {
     console.log('   - AMP2024 (Amsterdam Muslim Professionals)');
     console.log('   - LIS2024 (London Islamic Society Alumni)');
     console.log('   - DEMO001, DEMO002, TEST123 (Demo codes)');
+    console.log('   - TEST001, TEST002, TEST003 (Test codes for matching flow)');
     console.log('');
     console.log('🎉 You can now use any of these codes to test!');
 

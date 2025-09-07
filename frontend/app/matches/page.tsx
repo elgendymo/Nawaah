@@ -150,10 +150,6 @@ export default function MatchesPage() {
     if (suspended) {
         return (
             <div className="p-6" onKeyDown={handleKeyDown} tabIndex={-1}>
-                <div className="card bg-red-50 border-red-200" role="alert" aria-labelledby="suspended-heading">
-                    <h2 id="suspended-heading" className="font-semibold text-red-800 mb-2" role="heading" aria-level={1}>⚠️ Account suspended</h2>
-                    <p className="text-red-700">Please contact support if you believe this is a mistake.</p>
-                </div>
             </div>
         );
     }
